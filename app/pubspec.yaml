@@ -1,0 +1,39 @@
+name: spotlist
+description: Save places from reels, videos and links onto one map.
+publish_to: 'none'
+version: 1.0.0+4
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  http: ^1.2.2
+  provider: ^6.1.2
+  shared_preferences: ^2.3.2
+  flutter_map: ^8.1.1
+  latlong2: ^0.9.1
+  geolocator: ^14.0.0
+  url_launcher: ^6.3.0
+  share_plus: ^11.0.0
+  receive_sharing_intent: ^1.8.1
+  app_links: ^7.2.2
+  google_fonts: ^9.0.0
+  file_picker: ^11.0.3
+  image_picker: ^1.2.4
+  google_sign_in: ^7.2.0
+  speech_to_text: ^7.5.0
+  flutter_tts: ^4.2.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/google_fonts/

@@ -1,0 +1,4 @@
+// The extension's version must match the app's: both come from pubspec.yaml's `version:` via Flutter.
+#include? "../Flutter/Generated.xcconfig"
+MARKETING_VERSION = $(FLUTTER_BUILD_NAME)
+CURRENT_PROJECT_VERSION = $(FLUTTER_BUILD_NUMBER)

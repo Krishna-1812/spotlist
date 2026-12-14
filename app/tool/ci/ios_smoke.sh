@@ -51,7 +51,10 @@ xcrun simctl io "$UDID" screenshot "$OUT/01-open.png"
 xcrun simctl spawn "$UDID" log show --last 3m --style compact \
   --predicate 'process == "Runner"' > "$OUT/log.txt" 2>&1 || true
 
-if ! xcrun simctl spawn "$UDID" launchctl list | grep -q "$BUNDLE"; then
+# Read the whole list first: `| grep -q` stops reading at the first match, and with pipefail the cut-off
+# launchctl then counts as a failure, reporting a running app as gone.
+running=$(xcrun simctl spawn "$UDID" launchctl list || true)
+if ! grep -q "$BUNDLE" <<< "$running"; then
   echo "::error::Spotlist was not running after it was opened"
   exit 1
 fi

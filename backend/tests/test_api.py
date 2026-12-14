@@ -207,6 +207,22 @@ def test_google_maps_link_needs_no_ai(client, monkeypatch):
     assert s["status"] == "done" and s["places"][0]["name"] == "Toit Brewpub"
 
 
+def test_google_maps_link_saves_from_its_pin_when_map_search_is_down(client, monkeypatch):
+    """The link already holds the name and the pin: a slow or failing map search mustn't lose the save."""
+    h = auth(client)
+
+    def down(*a, **k):
+        raise httpx.ReadTimeout("map search timed out")
+    monkeypatch.setattr(places, "find", down)
+    monkeypatch.setattr(places, "reverse", down)
+    url = "https://www.google.com/maps/place/Eiffel+Tower/@48.8583701,2.2944813,17z"
+    sid = client.post("/api/links", json={"url": url}, headers=h).json()["id"]
+    s = client.get(f"/api/links/{sid}", headers=h).json()
+    assert s["status"] == "done", s
+    p = s["places"][0]
+    assert p["name"] == "Eiffel Tower" and abs(p["lat"] - 48.8583701) < 1e-6 and abs(p["lng"] - 2.2944813) < 1e-6
+
+
 def test_place_updates_and_privacy(client, monkeypatch):
     h1, h2 = auth(client, "A"), auth(client, "B")
     p = client.post("/api/places", json={"name": "Lalbagh", "lat": 12.95, "lng": 77.58, "city": "Bengaluru"},

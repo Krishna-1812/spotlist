@@ -647,6 +647,16 @@ def _not_found_message(result, checked: list[dict], hidden: bool) -> str:
     return "No places found in this post. If you know the place, type its name below and try again."
 
 
+def _map_search(fn, *args, **kw) -> places.Match | None:
+    """A map search that counts "the search is slow or down" as "nothing found", so the caller falls back to
+    what it already knows (a Maps link's own name and pin) instead of losing the save."""
+    try:
+        return fn(*args, **kw)
+    except httpx.HTTPError as e:
+        log.warning("map search failed, using the link's own pin: %s", type(e).__name__)
+        return None
+
+
 def _maps_place(url: str, hint: dict, http: httpx.Client) -> places.Match:
     """The place a Google Maps link (or a Takeout entry: name, coordinates, address) points at."""
     pin = None
@@ -659,9 +669,9 @@ def _maps_place(url: str, hint: dict, http: httpx.Client) -> places.Match:
     lat = hint.get("lat") if hint.get("lat") is not None else (pin.lat if pin else None)
     lng = hint.get("lng") if hint.get("lng") is not None else (pin.lng if pin else None)
     near = (lat, lng) if lat is not None and lng is not None else None
-    m = places.find(name, address_hint=hint.get("address", ""), near=near) if name else None
+    m = _map_search(places.find, name, address_hint=hint.get("address", ""), near=near) if name else None
     if m is None and name and hint.get("address"):
-        m = places.find(name, near=near)
+        m = _map_search(places.find, name, near=near)
     if m is not None and near and m.lat is not None:
         d = _haversine_m(m.lat, m.lng, *near)
         if hint and d > 300:
@@ -669,7 +679,7 @@ def _maps_place(url: str, hint: dict, http: httpx.Client) -> places.Match:
         elif d > 5000:
             m.lat, m.lng = near  # trust the pin over a far-away name match
     if m is None and near:
-        m = places.reverse(*near)
+        m = _map_search(places.reverse, *near)
         if m:
             m.provider_id = ""  # the building at the pin, not the place itself: keep only where it is
             m.rating = m.rating_count = None

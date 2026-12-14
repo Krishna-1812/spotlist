@@ -27,6 +27,18 @@ jobs:
       run:
         working-directory: app
     steps:
+      # The runner's disk is too small for Flutter, the Gradle build and an emulator image together
+      # (first run failed with "No space left on device"), so drop preinstalled tools Spotlist never uses.
+      - name: Free disk space
+        working-directory: .
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost \
+            /usr/local/lib/node_modules /usr/share/swift /opt/hostedtoolcache/CodeQL \
+            /opt/hostedtoolcache/go /opt/hostedtoolcache/PyPy /usr/local/share/powershell
+          sudo docker image prune --all --force > /dev/null || true
+          df -h /
+
       - uses: actions/checkout@v5
 
       - uses: actions/setup-java@v5
@@ -57,6 +69,12 @@ jobs:
           name: spotlist-android-${{ github.sha }}
           path: app/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 7
+
+      - name: Clear Gradle build leftovers (keeps the APK)
+        run: |
+          find build -mindepth 1 -maxdepth 1 ! -name app -exec rm -rf {} +
+          find build/app -mindepth 1 -maxdepth 1 ! -name outputs -exec rm -rf {} +
+          df -h /
 
       - name: Let the emulator use KVM
         working-directory: .

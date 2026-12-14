@@ -1530,6 +1530,8 @@ class _FriendScreenState extends State<FriendScreen> {
                         : FlutterMap(
                             mapController: map,
                             options: MapOptions(
+                              backgroundColor: mapLand(context),
+                              backgroundGridOptions: null,
                               initialCenter: LatLng(
                                 pins.first.lat!,
                                 pins.first.lng!,

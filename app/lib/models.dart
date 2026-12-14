@@ -1116,3 +1116,72 @@ class ChatThread {
         .toList(),
   );
 }
+
+// ------------------------------------------------------------------ map tiles
+/// Where the map's tiles come from. The server can move the app to a styled provider without an update; until it
+/// does, maps use OpenStreetMap's own tiles, recoloured to Spotlist's palette.
+class MapStyle {
+  final String url, darkUrl, attribution;
+
+  /// The provider's own colours, light and dark, which the app shows as they are. Otherwise it recolours them.
+  final bool styled, styledDark;
+  const MapStyle({
+    required this.url,
+    required this.darkUrl,
+    required this.attribution,
+    this.styled = false,
+    this.styledDark = false,
+  });
+
+  static const osm = MapStyle(
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    darkUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '© OpenStreetMap contributors',
+  );
+
+  /// The server's choice, or OpenStreetMap when it names nothing usable.
+  factory MapStyle.fromJson(Object? json) {
+    bool usable(Object? u) =>
+        u is String &&
+        u.startsWith('https://') &&
+        u.contains('{z}') &&
+        u.contains('{x}') &&
+        u.contains('{y}');
+    if (json is! Map || !usable(json['url'])) return osm;
+    final url = json['url'] as String;
+    final credit = json['attribution'];
+    return MapStyle(
+      url: url,
+      darkUrl: usable(json['url_dark']) ? json['url_dark'] as String : url,
+      attribution: credit is String && credit.trim().isNotEmpty
+          ? credit.trim()
+          : osm.attribution,
+      styled: json['styled'] == true,
+      styledDark: json['styled_dark'] == true,
+    );
+  }
+
+  Map<String, Object> toJson() => {
+    'url': url,
+    'url_dark': darkUrl,
+    'attribution': attribution,
+    'styled': styled,
+    'styled_dark': styledDark,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is MapStyle &&
+      other.url == url &&
+      other.darkUrl == darkUrl &&
+      other.attribution == attribution &&
+      other.styled == styled &&
+      other.styledDark == styledDark;
+
+  @override
+  int get hashCode =>
+      Object.hash(url, darkUrl, attribution, styled, styledDark);
+}
+
+/// The tiles every map in the app draws: the last ones the server named, from launch.
+final mapStyle = ValueNotifier<MapStyle>(MapStyle.osm);

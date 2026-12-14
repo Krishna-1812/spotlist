@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -104,9 +105,31 @@ class AppState extends ChangeNotifier {
     api = Api(saved ?? defaultServer, token: _prefs.getString('token'));
     themeMode = ThemeMode.values[_prefs.getInt('theme') ?? 0];
     await Haptics.load(_prefs);
+    _loadMapStyle();
     ready = true;
     notifyListeners();
     if (signedIn) await refreshAll();
+  }
+
+  /// Maps open with the tiles the server named last time, so a launch doesn't start on the wrong style. The
+  /// server's current choice is fetched alongside, and maps move to it if it has changed.
+  void _loadMapStyle() {
+    final saved = _prefs.getString('map_style');
+    if (saved != null) {
+      try {
+        mapStyle.value = MapStyle.fromJson(jsonDecode(saved));
+      } catch (_) {
+        // an unreadable copy: OpenStreetMap until the server answers
+      }
+    }
+    api
+        .mapStyle()
+        .then((m) {
+          if (m == mapStyle.value) return;
+          mapStyle.value = m;
+          _prefs.setString('map_style', jsonEncode(m.toJson()));
+        })
+        .catchError((_) {});
   }
 
   Future<void> setServer(String url) async {

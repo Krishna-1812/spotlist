@@ -442,6 +442,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 child: FlutterMap(
                   mapController: map,
                   options: MapOptions(
+                    backgroundColor: mapLand(context),
+                    backgroundGridOptions: null,
                     initialCenter: const LatLng(20.59, 78.96),
                     initialZoom: 4,
                     onMapReady: () {

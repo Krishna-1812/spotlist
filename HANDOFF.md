@@ -77,6 +77,13 @@ sign-in `SPOTLIST_GOOGLE_WEB_CLIENT_ID`, `..._IOS_...`, `..._ANDROID_...`; email
 `SPOTLIST_SMTP_*` + `SPOTLIST_MAIL_FROM`; `SPOTLIST_SECRET`, `SPOTLIST_OPERATOR`. `GOOGLE_PLACES_API_KEY` is only in
 the local `.env`, so production uses OpenStreetMap.
 
+Map tiles: without settings the app draws OpenStreetMap's own tiles, recoloured to its palette. Those servers are for
+light use only, so move to a map provider before many people use the app: set `SPOTLIST_TILES_URL` (a template with
+`{z}`, `{x}`, `{y}`, and `{r}` for sharp tiles), `SPOTLIST_TILES_URL_DARK` (the provider's dark style) and
+`SPOTLIST_TILES_ATTRIBUTION` (the credit it asks for). Phones pick them up at their next launch, with no app update.
+A key in the URL reaches every phone, as with any map provider, so restrict it to the app in the provider's dashboard.
+See `backend/app/maptiles.py`.
+
 ## 4. Secrets: where they are (never print, paste or commit them)
 
 | File (chmod 600) | Holds |

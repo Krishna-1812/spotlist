@@ -16,7 +16,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Re
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import account, autolist, backup, chat, db, extract, friends, identity, importer, invite, legal, locate, netguard, places, polls, ratings
+from . import account, autolist, backup, chat, db, extract, friends, identity, importer, invite, legal, locate, maptiles, netguard, places, polls, ratings
 
 app = FastAPI(title="Spotlist API", version="0.1.0")
 
@@ -1871,6 +1871,12 @@ def chats_delete_all(u=Depends(current_user)):
         for r in c.execute("SELECT id FROM chats WHERE user_id = ?", (u["id"],)).fetchall():
             chat.delete_chat(c, r["id"])
     return Response(status_code=204)
+
+
+@app.get("/api/config")
+def config():
+    """Settings the app picks up at launch, so they can change without an app update. For now, the map's tiles."""
+    return {"map": maptiles.tiles()}
 
 
 @app.get("/api/health")

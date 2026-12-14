@@ -660,3 +660,30 @@ def test_responses_carry_security_headers(client):
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["x-frame-options"] == "DENY"
     assert r.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+
+
+def test_config_gives_the_map_tiles(client, monkeypatch):
+    for k in ("SPOTLIST_TILES_URL", "SPOTLIST_TILES_URL_DARK", "SPOTLIST_TILES_ATTRIBUTION"):
+        monkeypatch.delenv(k, raising=False)
+    # nothing set: OpenStreetMap's own tiles, for the app to recolour; no sign-in needed
+    m = client.get("/api/config").json()["map"]
+    assert m["url"] == m["url_dark"] == "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+    assert m["attribution"] == "© OpenStreetMap contributors"
+    assert m["styled"] is False and m["styled_dark"] is False
+
+    # a styled provider, light only: dark mode darkens the light style
+    monkeypatch.setenv("SPOTLIST_TILES_URL", "https://tiles.example.com/light/{z}/{x}/{y}{r}.png?key=k")
+    monkeypatch.setenv("SPOTLIST_TILES_ATTRIBUTION", "© Example © OpenStreetMap contributors")
+    m = client.get("/api/config").json()["map"]
+    assert m["url"] == m["url_dark"] == "https://tiles.example.com/light/{z}/{x}/{y}{r}.png?key=k"
+    assert m["attribution"] == "© Example © OpenStreetMap contributors"
+    assert m["styled"] is True and m["styled_dark"] is False
+
+    monkeypatch.setenv("SPOTLIST_TILES_URL_DARK", "https://tiles.example.com/dark/{z}/{x}/{y}.png")
+    m = client.get("/api/config").json()["map"]
+    assert m["url_dark"] == "https://tiles.example.com/dark/{z}/{x}/{y}.png" and m["styled_dark"] is True
+
+    # not https, or not a tile template: ignored, back to OpenStreetMap
+    for bad in ("http://tiles.example.com/{z}/{x}/{y}.png", "https://tiles.example.com/map.png", "javascript:x"):
+        monkeypatch.setenv("SPOTLIST_TILES_URL", bad)
+        assert client.get("/api/config").json()["map"]["url"] == "https://tile.openstreetmap.org/{z}/{x}/{y}.png"

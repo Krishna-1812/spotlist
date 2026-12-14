@@ -55,31 +55,58 @@ const _invert = <double>[
   0, 0, 0, 1, 0,
 ];
 
-// Day: soft, with a faint mint tint. Night: inverted to deep ink with a cool teal tint, labels light.
+// Day: quiet, nearly grey roads on a faint mint, so the stamps carry the colour. Night: inverted to deep ink with
+// a cool teal tint, labels light.
 final _dayTiles = ColorFilter.matrix(
-  _then(_saturate(0.42), _scaleShift(0.9, 14, 30, 24)),
+  _then(_saturate(0.3), _scaleShift(0.88, 18, 32, 27)),
 );
 final _nightTiles = ColorFilter.matrix(
   _then(_then(_saturate(0.25), _invert), _scaleShift(0.78, 4, 12, 13)),
 );
 
-/// The base map: standard OpenStreetMap tiles (no key; fine for light use, swap for a keyed provider before a
-/// public launch), restyled to Spotlist's palette with one colour filter over the whole layer.
-Widget spotTiles(BuildContext context) {
-  final dark = Theme.of(context).brightness == Brightness.dark;
-  return ColorFiltered(
-    colorFilter: dark ? _nightTiles : _dayTiles,
-    child: TileLayer(
-      key: ValueKey('tiles-$dark'), // reload every tile when the theme flips
-      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-      userAgentPackageName: 'app.spotlist.spotlist',
-      // Fading tiles in never finished on a cold start (a grey grid until the map was touched); show them at once.
-      tileDisplay: const TileDisplay.instantaneous(),
-    ),
-  );
+bool _ownColours(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? mapStyle.value.styledDark
+    : mapStyle.value.styled;
+
+/// What a map shows while its tiles load: the land colour the recoloured tiles have, so a slow connection shows
+/// calm, empty land rather than a grid. A provider's own style gets the page colour instead.
+Color mapLand(BuildContext context) {
+  if (_ownColours(context)) return Theme.of(context).scaffoldBackgroundColor;
+  return Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFF10181B)
+      : const Color(0xFFE5F2EC);
 }
 
-const mapAttribution = '© OpenStreetMap contributors';
+/// The base map, from the tiles the server names ([mapStyle]). OpenStreetMap's own tiles (no key; fine for light
+/// use, not for a busy public app) are restyled to Spotlist's palette with one colour filter over the layer; a
+/// provider's own style is shown as it is.
+Widget spotTiles(BuildContext context) => ValueListenableBuilder<MapStyle>(
+  valueListenable: mapStyle,
+  builder: (context, style, _) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final url = dark ? style.darkUrl : style.url;
+    final layer = TileLayer(
+      key: ValueKey(
+        'tiles-$dark-$url',
+      ), // reload every tile when the theme or the tiles change
+      urlTemplate: url,
+      userAgentPackageName: 'app.spotlist.spotlist',
+      // sharp tiles on sharp screens, where the provider has them ({r} in its URL)
+      retinaMode: url.contains('{r}') && RetinaMode.isHighDensity(context),
+      // Fading tiles in never finished on a cold start (a grey grid until the map was touched); show them at once.
+      tileDisplay: const TileDisplay.instantaneous(),
+    );
+    if (dark ? style.styledDark : style.styled) return layer;
+    return ColorFiltered(
+      colorFilter: dark ? _nightTiles : _dayTiles,
+      child: layer,
+    );
+  },
+);
+
+/// The credit the map's tiles ask for, shown on every map.
+String get mapAttribution => mapStyle.value.attribution;
 
 /// Keep in step with `version:` in pubspec.yaml.
 const appVersionLabel = '1.0.0 (4)';
@@ -1325,6 +1352,8 @@ class _MiniMapState extends State<MiniMap> {
         height: widget.height,
         child: FlutterMap(
           options: MapOptions(
+            backgroundColor: mapLand(context),
+            backgroundGridOptions: null,
             initialCenter: coords.first,
             initialZoom: widget.zoom,
             initialCameraFit: coords.length > 1

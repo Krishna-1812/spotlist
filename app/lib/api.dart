@@ -141,6 +141,10 @@ class Api {
   Future<AuthOptions> authOptions() async =>
       AuthOptions.fromJson(await _send('GET', '/api/auth/options'));
 
+  /// Settings the server can change without an app update: for now, where the map's tiles come from.
+  Future<MapStyle> mapStyle() async =>
+      MapStyle.fromJson((await _send('GET', '/api/config'))['map']);
+
   /// A new account with an email and password. Returns the session token.
   Future<String> signUpWithEmail(
     String name,

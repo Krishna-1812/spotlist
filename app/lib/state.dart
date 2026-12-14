@@ -96,11 +96,9 @@ class AppState extends ChangeNotifier {
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
     var saved = _prefs.getString('server');
-    if (saved == _oldRailwayServer) saved = null; // the server moved Railway accounts (2026-12-14)
-    api = Api(
-      saved ?? defaultServer,
-      token: _prefs.getString('token'),
-    );
+    // the server moved Railway accounts (2026-12-14)
+    if (saved == _oldRailwayServer) saved = null;
+    api = Api(saved ?? defaultServer, token: _prefs.getString('token'));
     themeMode = ThemeMode.values[_prefs.getInt('theme') ?? 0];
     await Haptics.load(_prefs);
     ready = true;
@@ -611,7 +609,11 @@ class AppState extends ChangeNotifier {
       title,
       emoji: emoji.isEmpty ? null : emoji,
     );
-    await refreshCollections();
+    // The list exists now: show it at once and fetch the full set quietly. A slow or failed refresh must not
+    // turn a list that was made into an error, which would invite a second tap and a duplicate.
+    collections = [c, ...collections.where((x) => x.id != c.id)];
+    notifyListeners();
+    refreshCollections().catchError((_) {});
     return c;
   }
 

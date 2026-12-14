@@ -158,7 +158,13 @@ void main() {
       await wait(t, 400);
       await shot(t, '09-new-list');
       await tapText(t, 'Create');
-      await waitFor(t, find.text('Paris weekend'), what: 'the new list');
+      // the CI emulators draw in software and can be very slow here, so allow a minute
+      await waitFor(
+        t,
+        find.text('Paris weekend'),
+        seconds: 60,
+        what: 'the new list',
+      );
       await wait(t, 1200);
       await shot(t, '10-list');
       await t.binding.handlePopRoute(); // the system back gesture

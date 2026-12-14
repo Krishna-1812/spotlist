@@ -1,0 +1,486 @@
+"""The page an invite link opens, and the preview card WhatsApp, iMessage and others show for it.
+
+GET /i/{code}          a small web page: the list, its places, and an "Open in Spotlist" button
+GET /i/{code}/card.jpg the 1200x630 preview image named in the page's Open Graph tags
+
+The invite code is the secret: anyone holding the link may see what the list holds (they could join it anyway).
+"""
+import functools
+import html
+import io
+import os
+import re
+
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+from . import db
+
+ASSETS = os.path.join(os.path.dirname(__file__), "assets")
+W, H = 1200, 630
+
+# The same muted colours, in the same order, as nameColor() in the app's theme.dart. Flat, never a gradient.
+TONES = ["#D7735A", "#C9964F", "#7D7BB8", "#3E9C86", "#B9748C", "#5A8DB8", "#6E9E5E", "#8C7A6B"]
+TYPE_EMOJI = {
+    # same as the app's placeEmoji, so a place looks the same on a card, a vote page and in the app
+    "restaurant": "🍽️", "cafe": "☕", "bar": "🍸", "food": "🥐", "attraction": "🏛️", "nature": "🌿",
+    "shopping": "🛍️", "accommodation": "🛏️", "event": "🎟️", "activity": "🎯",
+}
+
+
+def name_tone(seed: str) -> str:
+    """nameColor(): a hash over UTF-16 code units, like Dart's String.codeUnits."""
+    h = 7
+    data = seed.encode("utf-16-le")
+    for i in range(0, len(data), 2):
+        h = (h * 31 + int.from_bytes(data[i:i + 2], "little")) & 0x7FFFFFFF
+    return TONES[h % len(TONES)]
+
+
+def load(code: str) -> dict | None:
+    with db.session() as c:
+        col = c.execute("SELECT * FROM collections WHERE invite_code = ?", (code,)).fetchone()
+        if not col:
+            return None
+        owner = c.execute("SELECT display_name FROM users WHERE id = ?", (col["owner_id"],)).fetchone()
+        items = c.execute(
+            "SELECT p.name, p.type, p.city, p.country FROM collection_items ci JOIN places p ON p.id = ci.place_id "
+            "WHERE ci.collection_id = ? ORDER BY ci.created_at DESC", (col["id"],)).fetchall()
+        cities = [r[0] for r in c.execute(
+            "SELECT p.city FROM collection_items ci JOIN places p ON p.id = ci.place_id WHERE ci.collection_id = ? "
+            "AND p.city != '' GROUP BY p.city ORDER BY COUNT(*) DESC LIMIT 3", (col["id"],))]
+    return {
+        "id": col["id"], "title": col["title"], "emoji": col["emoji"] or "🗺️", "code": code,
+        "owner": owner["display_name"] if owner else "A friend", "count": len(items), "cities": cities,
+        "places": [dict(r) for r in items],
+    }
+
+
+def summary_line(d: dict) -> str:
+    n = d["count"]
+    parts = [f"{n} place" + ("" if n == 1 else "s")]
+    if d["cities"]:
+        parts.append(", ".join(d["cities"]))
+    return " · ".join(parts)
+
+
+# ---------------------------------------------------------------- the card image
+@functools.lru_cache(maxsize=8)
+def _font(name: str, size: int) -> ImageFont.FreeTypeFont:
+    return ImageFont.truetype(os.path.join(ASSETS, name), size)
+
+
+def _rgb(hex_: str) -> tuple[int, int, int]:
+    return tuple(int(hex_[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def _text_only(s: str) -> str:
+    """Drop characters the text fonts can't draw (emoji, symbols, scripts they lack)."""
+    s = "".join(ch for ch in s if ord(ch) < 0x2190 and ch not in "️‍")
+    return re.sub(r"\s+", " ", s).strip()
+
+
+@functools.lru_cache(maxsize=64)
+def _emoji(e: str, size: int) -> Image.Image:
+    """An emoji drawn by the colour font (bitmaps at 109px), scaled to size."""
+    f = _font("NotoColorEmoji.ttf", 109)
+    im = Image.new("RGBA", (300, 300), (0, 0, 0, 0))  # roomy: colour bitmaps don't always sit where anchors say
+    ImageDraw.Draw(im).text((80, 80), e, font=f, embedded_color=True)
+    box = im.getbbox() or (0, 0, 300, 300)
+    im = im.crop(box)
+    scale = size / max(im.size)
+    return im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.LANCZOS)
+
+
+def _flat(a: str) -> Image.Image:
+    """The card's background: one flat colour, like the app."""
+    return Image.new("RGB", (W, H), _rgb(a))
+
+
+def _wrap(draw, text: str, font, width: int, max_lines: int) -> list[str] | None:
+    words, lines, cur = text.split(), [], ""
+    for w in words:
+        t = f"{cur} {w}".strip()
+        if draw.textlength(t, font=font) <= width:
+            cur = t
+        elif cur:
+            lines.append(cur)
+            cur = w
+        else:
+            return None  # a single word too wide
+    if cur:
+        lines.append(cur)
+    return lines if len(lines) <= max_lines else None
+
+
+def _ellipsize(draw, text: str, font, width: int) -> str:
+    if draw.textlength(text, font=font) <= width:
+        return text
+    while text and draw.textlength(text + "…", font=font) > width:
+        text = text[:-1]
+    return text.rstrip() + "…"
+
+
+@functools.lru_cache(maxsize=128)
+def render_card(seed: str, title: str, emoji: str, line: str, names: tuple[str, ...], more: int) -> bytes:
+    a = b = name_tone(seed)
+    img = _flat(a).convert("RGBA")
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+
+    # soft light in the top right, and the list's emoji as a big faded texture
+    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(glow).ellipse((700, -380, 1500, 380), fill=(255, 255, 255, 52))
+    img = Image.alpha_composite(img, glow.filter(ImageFilter.GaussianBlur(70)))
+    big = _emoji(emoji, 430)
+    faded = big.filter(ImageFilter.GaussianBlur(1.5))
+    faded.putalpha(faded.getchannel("A").point(lambda v: v * 0.22))
+    img.alpha_composite(faded, (W - big.width + 40, 40))
+
+    # emoji tile
+    d.rounded_rectangle((72, 64, 72 + 140, 64 + 140), radius=40, fill=(255, 255, 255, 72))
+    tile = _emoji(emoji, 88)
+    layer.alpha_composite(tile, (72 + (140 - tile.width) // 2, 64 + (140 - tile.height) // 2))
+
+    # title: as large as fits in two lines
+    text = _text_only(title) or "A Spotlist list"
+    y = 236
+    for size in (96, 86, 76, 66, 58, 50):
+        f = _font("BricolageGrotesque-ExtraBold.ttf", size)
+        lines = _wrap(d, text, f, 1010, 2)
+        if lines:
+            break
+    else:
+        f = _font("BricolageGrotesque-ExtraBold.ttf", 50)
+        lines = [_ellipsize(d, text, f, 1010)]
+    for ln in lines:
+        d.text((72, y), ln, font=f, fill="white")
+        y += int(f.size * 1.08)
+
+    # count and cities
+    f2 = _font("PlusJakartaSans-SemiBold.ttf", 34)
+    d.text((74, y + 14), _ellipsize(d, line, f2, 1050), font=f2, fill=(255, 255, 255, 235))
+
+    # a row of place names
+    f3 = _font("PlusJakartaSans-Bold.ttf", 27)
+    x, cy = 72, 482
+    chips = [_ellipsize(d, _text_only(n) or "Place", f3, 300) for n in names]
+    if more:
+        chips.append(f"+{more} more")
+    for ch in chips:
+        w = int(d.textlength(ch, font=f3)) + 44
+        if x + w > W - 72:
+            break
+        d.rounded_rectangle((x, cy, x + w, cy + 54), radius=27, fill=(255, 255, 255, 56))
+        d.text((x + 22, cy + 27), ch, font=f3, fill="white", anchor="lm")
+        x += w + 12
+
+    # footer: wordmark and call to action
+    f4 = _font("BricolageGrotesque-ExtraBold.ttf", 34)
+    d.ellipse((72, 566, 72 + 30, 566 + 30), fill="white")
+    d.ellipse((72 + 10, 566 + 10, 72 + 20, 566 + 20), fill=_rgb(b))
+    d.text((114, 581), "Spotlist", font=f4, fill="white", anchor="lm")
+    f5 = _font("PlusJakartaSans-Bold.ttf", 28)
+    cta = "Tap to join the list"
+    cw = int(d.textlength(cta, font=f5)) + 48
+    d.rounded_rectangle((W - 72 - cw, 556, W - 72, 606), radius=25, fill="white")
+    d.text((W - 72 - cw // 2, 581), cta, font=f5, fill=_rgb(b), anchor="mm")
+
+    img = Image.alpha_composite(img, layer).convert("RGB")
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=88, optimize=True, progressive=True)
+    return out.getvalue()
+
+
+def card_for(d: dict) -> bytes:
+    names = tuple(p["name"] for p in d["places"][:3])
+    return render_card(f'{d["id"]}{d["title"]}', d["title"], d["emoji"], summary_line(d), names,
+                       max(0, d["count"] - len(names)))
+
+
+def card_version(d: dict) -> str:
+    """Changes whenever the card would look different, so chat apps don't show an old cached picture."""
+    key = f'{d["title"]}|{d["emoji"]}|{d["count"]}|{"|".join(p["name"] for p in d["places"][:3])}|{",".join(d["cities"])}'
+    h = 0
+    for ch in key:
+        h = (h * 131 + ord(ch)) & 0xFFFFFFFF
+    return format(h, "x")
+
+
+# ---------------------------------------------------------------- the page
+def page(d: dict | None, base: str) -> str:
+    e = lambda s: html.escape(str(s), quote=True)  # noqa: E731 - list titles and place names are user text
+    if d is None:
+        return _shell("Invite not found · Spotlist", "", "#34C3A0", "#1F8FD8", """
+<main><div class="tile">🔗</div><h1>This invite isn't valid anymore</h1>
+<p class="sub">The list may have been deleted, or the link was copied wrong. Ask your friend to send it again.</p></main>""")
+    a = b = name_tone(f'{d["id"]}{d["title"]}')
+    url = f'{base}/i/{d["code"]}'
+    img = f'{base}/i/{d["code"]}/card.jpg?v={card_version(d)}'
+    title = f'{d["title"]} {d["emoji"]}'
+    desc = f'{d["owner"]} invited you to their list on Spotlist · {summary_line(d)}'
+    meta = f"""
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Spotlist">
+<meta property="og:title" content="{e(title)}">
+<meta property="og:description" content="{e(desc)}">
+<meta property="og:url" content="{e(url)}">
+<meta property="og:image" content="{e(img)}">
+<meta property="og:image:secure_url" content="{e(img)}">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="{W}">
+<meta property="og:image:height" content="{H}">
+<meta property="og:image:alt" content="{e(title)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="{e(desc)}">"""
+    rows = "".join(
+        f'<li><span class="pe">{TYPE_EMOJI.get(p["type"], "📍")}</span><span><b>{e(p["name"])}</b>'
+        f'<small>{e(", ".join(x for x in (p["city"], p["country"]) if x))}</small></span></li>'
+        for p in d["places"][:20])
+    extra = f'<p class="more">and {d["count"] - 20} more</p>' if d["count"] > 20 else ""
+    body = f"""
+<main>
+  <div class="tile">{e(d["emoji"])}</div>
+  <p class="kicker">{e(d["owner"])} invited you to a list</p>
+  <h1>{e(d["title"])}</h1>
+  <p class="sub">{e(summary_line(d))}</p>
+  <a class="btn" href="spotlist://join/{e(d["code"])}">Open in Spotlist</a>
+  <p class="hint">Already have Spotlist? The button opens the list and adds you to it.<br>
+  Or in the app: Lists, then Join, and enter <code id="code">{e(d["code"])}</code>
+  <button id="copy" type="button">Copy</button></p>
+  {f'<ul>{rows}</ul>{extra}' if rows else '<p class="hint">No places yet: you can add some once you join.</p>'}
+  <p class="foot">Don't have Spotlist yet? It's invite-only for now: ask {e(d["owner"])} to send you the app.</p>
+</main>
+<script>
+document.getElementById('copy').onclick = async function () {{
+  try {{ await navigator.clipboard.writeText(document.getElementById('code').textContent); this.textContent = 'Copied'; }}
+  catch (_) {{ this.textContent = 'Select it'; }}
+}};
+</script>"""
+    return _shell(f"{title} · Spotlist", meta, a, b, body)
+
+
+def _shell(title: str, meta: str, a: str, b: str, body: str) -> str:
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{html.escape(title)}</title>{meta}
+<meta name="theme-color" content="{a}">
+<style>
+:root {{ color-scheme: light; }}
+* {{ box-sizing: border-box; }}
+body {{ margin: 0; min-height: 100vh; font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: #fff; background: {a}; }}
+main {{ max-width: 520px; margin: 0 auto; padding: 48px 22px 40px; }}
+.tile {{ width: 84px; height: 84px; border-radius: 26px; background: rgba(255,255,255,.28); display: grid;
+  place-items: center; font-size: 46px; }}
+.kicker {{ margin: 22px 0 4px; font-weight: 700; opacity: .9; }}
+h1 {{ margin: 0; font-size: 40px; line-height: 1.05; font-weight: 850; letter-spacing: -.02em; overflow-wrap: anywhere; }}
+.sub {{ margin: 8px 0 0; font-weight: 600; opacity: .92; }}
+.btn {{ display: block; margin: 26px 0 12px; padding: 17px; border-radius: 18px; background: #fff; color: {b};
+  text-align: center; font-weight: 800; font-size: 18px; text-decoration: none;
+  box-shadow: 0 10px 30px rgba(0,0,0,.18); }}
+.hint {{ margin: 0 0 22px; font-size: 14px; opacity: .9; }}
+code {{ background: rgba(255,255,255,.25); padding: 2px 7px; border-radius: 7px; font-weight: 700; }}
+button {{ margin-left: 6px; border: 0; border-radius: 8px; padding: 3px 10px; font-weight: 700; color: {b};
+  background: #fff; cursor: pointer; }}
+ul {{ list-style: none; margin: 0; padding: 6px; border-radius: 22px; background: rgba(255,255,255,.16); }}
+li {{ display: flex; gap: 12px; align-items: center; padding: 10px; }}
+li + li {{ border-top: 1px solid rgba(255,255,255,.18); }}
+.pe {{ width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px;
+  background: rgba(255,255,255,.9); font-size: 21px; }}
+li b {{ display: block; }}
+li small {{ opacity: .85; }}
+.more, .foot {{ font-size: 14px; opacity: .85; margin-top: 16px; }}
+</style></head><body>{body}</body></html>"""
+
+
+# ---------------------------------------------------------------- add-me links: /f/<code>
+TYPE_WORDS = {
+    "restaurant": ("restaurant", "restaurants"), "cafe": ("café", "cafés"), "bar": ("bar", "bars"),
+    "food": ("food spot", "food spots"), "attraction": ("sight", "sights"), "nature": ("outdoor spot", "outdoor spots"),
+    "shopping": ("shop", "shops"), "accommodation": ("stay", "stays"), "event": ("event", "events"),
+    "activity": ("thing to do", "things to do"),
+}
+
+
+def load_person(c, code: str) -> dict | None:
+    """What an add-me link shows: only counts, cities and kinds of places, never the places themselves."""
+    from . import friends
+    u = friends.by_code(c, code)
+    if not u:
+        return None
+    shared = {"all": "1", "lists": """EXISTS (SELECT 1 FROM collection_items ci JOIN collections col
+                ON col.id = ci.collection_id WHERE ci.place_id = p.id AND col.owner_id = p.user_id
+                AND col.friends_visible = 1)""", "none": "0"}[u["share_mode"] or "all"]
+    rows = c.execute(f"SELECT p.type, p.city FROM places p WHERE p.user_id = ? AND {shared}", (u["id"],)).fetchall()
+    cities: dict[str, int] = {}
+    types: dict[str, int] = {}
+    for r in rows:
+        if r["city"]:
+            cities[r["city"]] = cities.get(r["city"], 0) + 1
+        types[r["type"]] = types.get(r["type"], 0) + 1
+    return {"id": u["id"], "code": code, "name": u["display_name"], "count": len(rows),
+            "cities": [k for k, _ in sorted(cities.items(), key=lambda kv: -kv[1])][:3],
+            "types": [(k, n) for k, n in sorted(types.items(), key=lambda kv: -kv[1]) if k in TYPE_WORDS][:3]}
+
+
+def person_line(d: dict) -> str:
+    if not d["count"]:
+        return "Just getting started"
+    n = d["count"]
+    bits = [f"{n} saved {'spot' if n == 1 else 'spots'}"]
+    if d["cities"]:
+        bits.append(", ".join(d["cities"]))
+    return " · ".join(bits)
+
+
+def _first(name: str) -> str:
+    t = _text_only(name).split()
+    return t[0] if t else "them"
+
+
+@functools.lru_cache(maxsize=128)
+def render_person_card(seed: str, name: str, line: str, chips: tuple[str, ...]) -> bytes:
+    a = b = name_tone(seed)
+    img = _flat(a).convert("RGBA")
+    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(glow).ellipse((620, -420, 1520, 420), fill=(255, 255, 255, 56))
+    img = Image.alpha_composite(img, glow.filter(ImageFilter.GaussianBlur(80)))
+    # a faint map of dotted pins in the background
+    pins = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    pd = ImageDraw.Draw(pins)
+    h = 7
+    for ch in seed:
+        h = (h * 131 + ord(ch)) & 0xFFFFFFFF
+    for i in range(14):
+        h = (h * 1103515245 + 12345) & 0x7FFFFFFF
+        x, y = 620 + h % 560, 40 + (h >> 9) % 420
+        r = 10 + (h >> 4) % 10
+        pd.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 46))
+        pd.ellipse((x - r // 3, y - r // 3, x + r // 3, y + r // 3), fill=(255, 255, 255, 90))
+    img = Image.alpha_composite(img, pins)
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+
+    # avatar: a white ring with the initial
+    cx, cy, R = 72 + 92, 64 + 92, 92
+    d.ellipse((cx - R, cy - R, cx + R, cy + R), fill=(255, 255, 255, 70))
+    d.ellipse((cx - R + 10, cy - R + 10, cx + R - 10, cy + R - 10), fill="white")
+    initial = (_text_only(name)[:1] or "S").upper()
+    fi = _font("BricolageGrotesque-ExtraBold.ttf", 104)
+    d.text((cx, cy + 4), initial, font=fi, fill=_rgb(b), anchor="mm")
+
+    fk = _font("PlusJakartaSans-Bold.ttf", 32)
+    d.text((300, 92), "Let's swap maps on Spotlist", font=fk, fill=(255, 255, 255, 235))
+    text = f"{_text_only(name) or 'A friend'}'s map"
+    for size in (84, 74, 64, 56, 48):
+        f = _font("BricolageGrotesque-ExtraBold.ttf", size)
+        lines = _wrap(d, text, f, 830, 2)
+        if lines:
+            break
+    else:
+        f = _font("BricolageGrotesque-ExtraBold.ttf", 48)
+        lines = [_ellipsize(d, text, f, 830)]
+    y = 138
+    for ln in lines:
+        d.text((298, y), ln, font=f, fill="white")
+        y += int(f.size * 1.06)
+    f2 = _font("PlusJakartaSans-SemiBold.ttf", 34)
+    d.text((74, max(y + 40, 300)), _ellipsize(d, line, f2, 1050), font=f2, fill=(255, 255, 255, 235))
+
+    f3 = _font("PlusJakartaSans-Bold.ttf", 28)
+    x, cy2 = 72, 470
+    for ch in chips:
+        label = _ellipsize(d, ch, f3, 330)
+        em, rest = (label.split(" ", 1) + [""])[:2] if label and not label[0].isalnum() else ("", label)
+        tile = _emoji(em, 30) if em else None
+        w = int(d.textlength(rest, font=f3)) + 44 + (40 if tile else 0)
+        if x + w > W - 72:
+            break
+        d.rounded_rectangle((x, cy2, x + w, cy2 + 58), radius=29, fill=(255, 255, 255, 56))
+        tx = x + 22
+        if tile:
+            layer.alpha_composite(tile, (tx, cy2 + (58 - tile.height) // 2))
+            tx += 40
+        d.text((tx, cy2 + 29), rest, font=f3, fill="white", anchor="lm")
+        x += w + 12
+
+    f4 = _font("BricolageGrotesque-ExtraBold.ttf", 34)
+    d.ellipse((72, 566, 102, 596), fill="white")
+    d.ellipse((82, 576, 92, 586), fill=_rgb(b))
+    d.text((114, 581), "Spotlist", font=f4, fill="white", anchor="lm")
+    f5 = _font("PlusJakartaSans-Bold.ttf", 28)
+    cta = _ellipsize(d, f"Tap to add {_first(name)}", f5, 520)
+    cw = int(d.textlength(cta, font=f5)) + 48
+    d.rounded_rectangle((W - 72 - cw, 556, W - 72, 606), radius=25, fill="white")
+    d.text((W - 72 - cw // 2, 581), cta, font=f5, fill=_rgb(b), anchor="mm")
+
+    img = Image.alpha_composite(img, layer).convert("RGB")
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=88, optimize=True, progressive=True)
+    return out.getvalue()
+
+
+def _person_chips(d: dict) -> tuple[str, ...]:
+    out = []
+    for t, n in d["types"]:
+        one, many = TYPE_WORDS[t]
+        out.append(f"{TYPE_EMOJI.get(t, '📍')} {n} {one if n == 1 else many}")
+    return tuple(out)
+
+
+def person_card_for(d: dict) -> bytes:
+    return render_person_card(f'{d["id"]}{d["name"]}', d["name"], person_line(d), _person_chips(d))
+
+
+def person_version(d: dict) -> str:
+    key = f'{d["name"]}|{person_line(d)}|{"|".join(_person_chips(d))}'
+    h = 0
+    for ch in key:
+        h = (h * 131 + ord(ch)) & 0xFFFFFFFF
+    return format(h, "x")
+
+
+def person_page(d: dict | None, base: str) -> str:
+    e = lambda s: html.escape(str(s), quote=True)  # noqa: E731 - names are user text
+    if d is None:
+        return _shell("Link not found · Spotlist", "", "#34C3A0", "#1F8FD8", """
+<main><div class="tile">🔗</div><h1>This link isn't valid anymore</h1>
+<p class="sub">Your friend may have made a new one. Ask them to send it again.</p></main>""")
+    a = b = name_tone(f'{d["id"]}{d["name"]}')
+    url = f'{base}/f/{d["code"]}'
+    img = f'{base}/f/{d["code"]}/card.jpg?v={person_version(d)}'
+    title = f'{d["name"]}\'s map on Spotlist'
+    desc = f'{d["name"]} wants to swap saved places with you · {person_line(d)}'
+    meta = f"""
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Spotlist">
+<meta property="og:title" content="{e(title)}">
+<meta property="og:description" content="{e(desc)}">
+<meta property="og:url" content="{e(url)}">
+<meta property="og:image" content="{e(img)}">
+<meta property="og:image:secure_url" content="{e(img)}">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="{W}">
+<meta property="og:image:height" content="{H}">
+<meta property="og:image:alt" content="{e(title)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="{e(desc)}">"""
+    chips = "".join(f'<li><span class="pe">{e(c.split(" ", 1)[0])}</span><b>{e(c.split(" ", 1)[1])}</b></li>'
+                    for c in _person_chips(d))
+    first = _first(d["name"])
+    body = f"""
+<main>
+  <div class="tile av">{e((_text_only(d["name"])[:1] or "S").upper())}</div>
+  <p class="kicker">Let's swap maps</p>
+  <h1>{e(d["name"])}'s map</h1>
+  <p class="sub">{e(person_line(d))}</p>
+  <a class="btn" href="spotlist://friend/{e(d["code"])}">Add {e(first)} on Spotlist</a>
+  <p class="hint">Friends see the places each other saved, where they've been and what they loved.
+  Notes stay private.</p>
+  {f'<ul>{chips}</ul>' if chips else ''}
+  <p class="foot">Don't have Spotlist yet? It's invite-only for now: ask {e(first)} to send you the app.</p>
+</main>
+<style>.av {{ background: #fff; color: {b}; font-weight: 850; font-size: 44px; border-radius: 50%; }}
+li b {{ display: inline; }}</style>"""
+    return _shell(f"{title}", meta, a, b, body)

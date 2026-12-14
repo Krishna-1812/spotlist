@@ -221,6 +221,14 @@ Every push that touches `app/` runs two workflows (or start them by hand from th
 - Friends "same place" match radius is 300 m (150 m missed real duplicates).
 - Removing a place is instant with a 5 s Undo; pending removals sit in `_pendingRemoval` (`state.dart`).
 - iOS 27 drops the share sheet unless `share_plus` gets a `sharePositionOrigin`.
+- Android CI: the runner ran out of disk installing the emulator image, then shut down mid-boot because the Gradle
+  and Kotlin daemons (8 GB allowed by `gradle.properties`) were still resident on a 7 GB machine. The workflow frees
+  disk, caps Gradle at 3 GB through `~/.gradle/gradle.properties` and stops the daemons before the emulator starts.
+- Cloud sessions: Maven Central answers HTTP 429 to Gradle there. A local `~/.gradle/init.d` script pointing
+  `repo.maven.apache.org` at Google's mirror (`maven-central.storage-download.googleapis.com/maven2/`) fixes it;
+  don't commit that to the project.
+- Android status bar on the welcome screen: the clock and icons are white on the light background (nearly
+  invisible). iPhone is fine. Not fixed yet.
 
 ## 11. Continuing on a different Mac
 

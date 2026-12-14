@@ -1,0 +1,35 @@
+# Secrets and local-only files: never commit
+.railway-new-token
+.github-token
+.migrate-secret
+.test-accounts.local
+.env
+.env.*
+.demo_token
+key.properties
+*.jks
+*.keystore
+local.properties
+
+# Local tools, builds, databases
+.toolchain/
+.downloads/
+dist/
+.claude/
+.idea/
+.venv/
+__pycache__/
+.pytest_cache/
+.dart_tool/
+.gradle/
+.kotlin/
+build/
+Pods/
+DerivedData/
+*.db
+*.db-wal
+*.db-shm
+*.log
+*.iml
+.DS_Store
+shot*.png

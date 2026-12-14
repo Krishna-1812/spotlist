@@ -1,0 +1,200 @@
+# Spotlist handoff
+
+Last updated 2026-12-14. Read this, then `README.md` (run, deploy and iPhone steps) and `SIGN_IN_SETUP.md` (what is
+needed to switch on Google sign-in and emailed codes). This file holds everything that isn't written in the code:
+where things live, the rules the owner set, what is finished, what isn't, and the traps already hit.
+
+## 1. What Spotlist is
+
+A personal "save places from reels" app. You share an Instagram reel, TikTok, YouTube video, article or Google Maps
+link to Spotlist; the server reads it, works out which places it mentions (Claude), finds them on the map, and files
+them into your saves and lists. Friends can see each other's maps, vote on where to go, and rate places they've been.
+
+It is our own app, built after studying a similar travel-saver app's features (notes in `~/glide-re/FINDINGS.md`).
+No code, keys, artwork, fonts, name or look from that app may be used, and its look must not be recreated.
+
+Audience today: the owner and a few friends ("friends first"). Android is the main target; the iPhone build runs on
+the owner's own phone through a free Apple ID (no $99 developer account, on purpose).
+
+## 2. Where everything is
+
+| Path | What |
+|---|---|
+| `~/spotlist/backend/` | Python 3.12 FastAPI server, one process, SQLite. `app/main.py` holds most routes. |
+| `~/spotlist/app/` | Flutter app. `lib/screens/*` screens, `lib/ui.dart` design components, `lib/theme.dart` colours, `lib/state.dart` app state, `lib/api.dart` server calls. |
+| `~/spotlist/dist/Spotlist.apk` | Last APK shared with the owner. Only replace or send it when asked (see rules). |
+| `~/spotlist/.toolchain/` | Local Flutter SDK and JDK (4 GB). There is no system Java. |
+| `~/glide-re/` | Research notes on the app we studied. Reference only. |
+
+`~/spotlist` is NOT a git repository (there is an empty, broken `.git` folder; `git status` fails). Don't commit
+unless the owner asks; if they do, set it up properly first.
+
+Backend modules worth knowing: `extract.py` (reads a link, asks Claude), `locate.py` + `places.py` (map lookup,
+OpenStreetMap Nominatim), `autolist.py` (files saves into lists), `friends.py`, `polls.py` (group votes),
+`ratings.py` (been/loved/rank), `importer.py` (bring in old saves), `chat.py` (Ask), `invite.py` (invite page and
+share card image), `account.py` + `identity.py` (passwords, sessions, Google, email codes), `backup.py` (daily DB
+copies), `legal.py` (the public /privacy page).
+
+## 3. Live server (Railway)
+
+- URL: https://server-production-124c3b40.up.railway.app (health: `/api/health`).
+- Railway workspace "krishna-1812's Projects" (Pro). Project **spotlist**, service **server**, Singapore region,
+  volume at `/data` (SQLite file `/data/spotlist.db`, daily copies in `/data/backups`, 7 kept).
+- That workspace also holds 7 unrelated projects. Only ever touch **spotlist**.
+- IDs: project `d5d15e79-9b1c-4d2b-a74c-7e51351b82cb`, environment `4893ddac-4f52-4881-9145-815e40d83c63`,
+  service `91379c0c-2f18-4e03-bfed-57f91a5282bf`.
+- The app listens on Railway's PORT (8080); the public domain targets port 8080.
+- Moved on 2026-12-14 from a shared company Railway account. The old URL (`server-production-330c3ce2`) is dead.
+  Never deploy to or change anything on that shared account. The app ignores a saved copy of the old URL
+  (`_oldRailwayServer` in `lib/state.dart`).
+
+Deploy (from `backend/`):
+
+```bash
+cd ~/spotlist/backend && RAILWAY_API_TOKEN=$(cat ~/spotlist/.railway-new-token) railway up --ci -p d5d15e79-9b1c-4d2b-a74c-7e51351b82cb -e 4893ddac-4f52-4881-9145-815e40d83c63 -s 91379c0c-2f18-4e03-bfed-57f91a5282bf
+```
+
+The token is a workspace token: `railway whoami` and `railway list` answer "Unauthorized" with it, but `up`, `logs`
+(same `-p -e -s` flags) and the GraphQL API (`Authorization: Bearer`) work. The Railway CLI on this Mac may still be
+signed in to the shared account; to keep that login untouched, run token commands with `HOME` pointed at a scratch
+folder. `railway ssh` isn't set up (no SSH key), so fix data through the API, not a shell.
+
+Server variables set on Railway: `ANTHROPIC_API_KEY`, `APIFY_TOKEN`, `SPOTLIST_CONTACT_EMAIL`. Optional ones (all
+read in `backend/app/*.py`): spend limits `SPOTLIST_DIG_DAILY` (15/person), `SPOTLIST_DIG_DAILY_ALL` (300),
+`SPOTLIST_LINKS_DAILY` (100), `SPOTLIST_CHAT_DAILY` (60/person), `SPOTLIST_CHAT_DAILY_ALL` (1500); model
+`SPOTLIST_MODEL` (default `claude-opus-5-5`), `SPOTLIST_EFFORT` / `SPOTLIST_CHAT_EFFORT` (default low); Google
+sign-in `SPOTLIST_GOOGLE_WEB_CLIENT_ID`, `..._IOS_...`, `..._ANDROID_...`; email codes `RESEND_API_KEY` or
+`SPOTLIST_SMTP_*` + `SPOTLIST_MAIL_FROM`; `SPOTLIST_SECRET`, `SPOTLIST_OPERATOR`. `GOOGLE_PLACES_API_KEY` is only in
+the local `.env`, so production uses OpenStreetMap.
+
+## 4. Secrets: where they are (never print, paste or commit them)
+
+| File (chmod 600) | Holds |
+|---|---|
+| `~/spotlist/.railway-new-token` | Railway workspace token for deploys. |
+| `~/spotlist/backend/.env` | Local dev keys: Anthropic, Apify, Google Places. |
+| `~/spotlist/app/android/key.properties` + `app/android/spotlist-release.jks` | Android release signing. Losing these means friends must uninstall to update. Keep a private backup. |
+| `~/spotlist/.test-accounts.local` | Passwords of the test accounts used on the simulator/emulator (main one: `@iphone_tester`). Read from the file; never type them into chat. |
+
+When checking that a secret works, print only its length. In curl, keep secrets in a header file
+(`-H @file`) rather than on the command line.
+
+## 5. Build, run and test
+
+Environment for every Flutter command (they need the sandbox off in Claude Code):
+
+```bash
+export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 PATH=$HOME/spotlist/.toolchain/flutter/bin:$PATH
+# Android builds also need:
+export JAVA_HOME=$HOME/spotlist/.toolchain/jdk/Contents/Home ANDROID_HOME=$HOME/Library/Android/sdk
+```
+
+| Task | Command |
+|---|---|
+| Server tests (132) | `cd ~/spotlist/backend && uv run pytest -q` |
+| Server locally | `cd ~/spotlist/backend && uv run uvicorn app.main:app --host 0.0.0.0 --port 8787 --env-file .env --reload` |
+| App checks | `cd ~/spotlist/app && flutter analyze` (baseline: 69 infos, 0 warnings/errors) and `flutter test` (12 pass) |
+| iPhone simulator build (~2 min) | `flutter build ios --simulator --debug --dart-define=SPOTLIST_SERVER=https://server-production-124c3b40.up.railway.app` then launch `app/build/ios/iphonesimulator/Runner.app` |
+| Android release APK (~4 min) | `flutter build apk --release --dart-define=SPOTLIST_SERVER=https://server-production-124c3b40.up.railway.app` |
+| Install on emulator | `$ANDROID_HOME/platform-tools/adb install -r build/app/outputs/flutter-apk/app-release.apk`, launch with `adb shell monkey -p app.spotlist.spotlist -c android.intent.category.LAUNCHER 1`, screenshot with `adb exec-out screencap -p > shot.png` |
+
+Devices: iOS simulator "iPhone 17" (UDID `558287C2-2379-458E-8FD0-0B8BDD917F33`, iOS 27), Android emulator AVD
+`glide` (start: `$ANDROID_HOME/emulator/emulator -avd glide -no-boot-anim -gpu host -no-audio`). The emulator has the
+release-signed app, so debug APKs won't install over it: test with `--release`. App id `app.spotlist.spotlist`,
+version `1.0.0+4` (keep `appVersionLabel` in `lib/ui.dart` in step with `pubspec.yaml`).
+
+Simulator driving tips: the debug build sits on the splash screen for ~20 s after launch; the first tap after a
+launch or screen change is often dropped (tap again, duration 0.2); screenshot or pause between typing and tapping
+submit, or Flutter can submit a half-typed field; `simctl openurl` shows an "Open in Spotlist?" prompt to tap.
+
+## 6. What is built (all live unless marked)
+
+- Saving: links from Instagram, TikTok, YouTube, articles, Google Maps. Instagram comment reading via Apify (sends
+  `"isNewestComments": false`, because the default is newest-first and skips the creator's old "location" replies).
+  A link already saved returns the saved result without paying again.
+- Auto lists, lists shared with friends, invite page `/i/{code}` with a 1200x630 card image.
+- Friends' maps (`spotlist://friend` link; verdicts and ranks stay private), group vote links (`/v/{code}`).
+- Been / rating: verdict band (loved 7-10, fine 4-6.9, meh 0-3.9) then "which did you like more?" ranking.
+- Year recap: built but hidden until next year (Home banner and Settings row removed; backend left in place).
+- "Bring in old saves" import (Instagram export, Google Maps lists, screenshots, pasted links). The Instagram export
+  format was never tested against a real export.
+- Accounts: username + optional password, per-phone sessions, sign-up/login rate limits, delete account in app and
+  on the web (`/account/delete`), public `/privacy` page (must stay true to the code).
+- Email + Google sign-in: built and deployed but hidden until the owner supplies the three Google OAuth client IDs
+  and picks Resend or Gmail SMTP (checklist: `SIGN_IN_SETUP.md`).
+- Ask (chat about your saves): saved chats, pin/rename/search/delete, photo and PDF questions, follow-up chips,
+  voice input (speech_to_text) and read-aloud (flutter_tts). Lives in the Home search pill ("Ask" chip).
+- Daily database backups on the volume; `/api/health` shows `backup_age_h`.
+- iPhone share extension (opens `spotlist://share?text=...` plus a clipboard fallback, since a free Apple ID has no
+  App Groups).
+
+## 7. Look and feel (current design)
+
+- Flat, muted, "postage stamp / travel scrapbook" style. Components in `lib/ui.dart`: `Stamp` / `Stamp.type` /
+  `paperStamp` (perforated stamp shape, slight tilt by id via `stampTilt`), `Ticket` (two halves, dashed tear line,
+  side notches), `RubberStamp` ("BEEN HERE" / "LOVED IT" ink mark), `tagStyle` (small-caps labels), `MainButton`.
+- Map pins are white paper stamps; place rows, list postcards, the place sheet ticket, the Settings "SPOTLIST
+  PASSPORT", a friend's map ticket and Ask's compass stamp all use this language.
+- Fonts bundled: Bricolage Grotesque (display) + Plus Jakarta Sans. Colours: mint brand, muted "postage ink" type
+  colours (`typeColors`, `nameColor()` in `theme.dart`), `danger` for errors (never mint, which reads as success).
+- Maps: OpenStreetMap tiles under ONE ColorFiltered around the whole TileLayer (per-tile filtering broke mini maps).
+- Not yet restyled to the stamp look: sign-in, Import, vote and recap screens.
+
+## 8. The owner's rules (follow every time)
+
+1. **No gradients anywhere in the app.** Flat, subtle colours only. Coloured glows, blurred blobs, shine sweeps and
+   see-through frosted glass count as gradients. Shadows are neutral black at low alpha. After UI work, grep `lib/`
+   for `LinearGradient`, `RadialGradient`, `SweepGradient`, `ShaderMask` and coloured `BoxShadow`.
+2. **It must look hand-built, not AI-made.** User-facing copy never mentions AI, Claude or models. No sparkle icons
+   (`auto_awesome`) or ✨.
+3. **Never send the APK unless the owner asks for it** in that message. Build and check it on the emulator, then just
+   report what changed.
+4. **No em dashes** in anything written (UI copy, docs, messages). Use commas, colons or full stops.
+5. British spelling in the app (locale `en_GB`: "favourite", "licences").
+6. Errors shown to people go through `friendlyError()` / `ApiException` (`lib/api.dart`), never raw `e.toString()`.
+7. Never print or paste secrets; never put the owner's email on public pages without asking.
+8. Only the Google "G" may appear as a third-party logo (on the Google button). No Instagram or other logos.
+9. Check changes on the iPhone simulator and the Android emulator before saying they're done, and say plainly what
+   wasn't checked.
+10. Ask before anything destructive or outward-facing (deleting data, deploying something risky, messaging people).
+
+## 9. Open items
+
+- **Voice input on a real iPhone** is untested (the simulator's audio crashes on the second mic tap; simulator-only).
+- **iPhone install on the owner's phone**: waits on adding their Apple ID in Xcode and plugging the phone in
+  (README "iPhone" section). Free-ID installs expire after 7 days.
+- **Google sign-in and email codes**: waiting on the owner (see `SIGN_IN_SETUP.md`). Apple's App Store would also
+  require Sign in with Apple.
+- **Stamp look** for sign-in, Import, vote and recap screens (offered, not requested yet).
+- Parks and Bars lists can get the same dusty-rose colour (a `nameColor` collision).
+- Not verified: WhatsApp rendering the invite preview; a fresh reel save showing "Filed in" on production; the
+  Instagram export import against a real export.
+- Turn on Railway's own volume backups (the app's copies live on the same disk).
+- Before opening to strangers: paid map tiles and place search (OpenStreetMap's free servers are for light use),
+  possibly Postgres instead of SQLite.
+- Railway warns that `railway.json` (config as code) stops being read on 2027-01-01: migrate with
+  `railway config migrate` before then.
+
+## 10. Traps already hit (don't repeat them)
+
+- `theme.dart` sets `showDragHandle: true` for all sheets; sheets that draw their own handle pass
+  `showDragHandle: false`.
+- In sheets, unfocus with `FocusManager.instance.primaryFocus?.unfocus()`, not `FocusScope.of(context).unfocus()`
+  (the keyboard reopens when a child sheet closes).
+- The Ask chat list builds lazily, so jumping to the bottom repeats until `maxScrollExtent` stops changing.
+- A motion curve fed a value outside 0..1 once broke every place-sheet button: `test/motion_test.dart` guards it.
+- Transparent app bars read as dark to Flutter; `AppBarTheme` sets `systemOverlayStyle` by brightness.
+- Android build fixes are in place for file_picker (Kotlin plugin applied in `android/build.gradle.kts`) and
+  image_picker (lint off for release). Don't remove them.
+- Pillow draws colour emoji only from the bundled CBDT `NotoColorEmoji.ttf` (`backend/app/assets`).
+- Railway rewrites `X-Real-IP`, so the server trusts it for rate limits.
+- Friends "same place" match radius is 300 m (150 m missed real duplicates).
+- Removing a place is instant with a 5 s Undo; pending removals sit in `_pendingRemoval` (`state.dart`).
+- iOS 27 drops the share sheet unless `share_plus` gets a `sharePositionOrigin`.
+
+## 11. Continuing on a different Mac
+
+Copy the whole `~/spotlist` folder privately (AirDrop or an encrypted drive, not chat or a public repo), including
+the hidden files in section 4. Then install Xcode (for iPhone), Android Studio's SDK + an emulator, and `uv`
+(Python). The `.toolchain` folder holds Flutter and the JDK; if it doesn't copy cleanly, install Flutter stable and a
+JDK 17+ and update the paths in section 5. Install the Railway CLI to deploy.

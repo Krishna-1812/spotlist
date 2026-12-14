@@ -9,6 +9,16 @@ OUT=$2
 BUNDLE=app.spotlist.spotlist
 mkdir -p "$OUT"
 
+# App Store uploads are refused when the share extension's version differs from the app's.
+plist() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Info.plist"; }
+app_v="$(plist "$APP" CFBundleShortVersionString) ($(plist "$APP" CFBundleVersion))"
+ext_v="$(plist "$APP/PlugIns/ShareExtension.appex" CFBundleShortVersionString) ($(plist "$APP/PlugIns/ShareExtension.appex" CFBundleVersion))"
+echo "App $app_v, share extension $ext_v" | tee "$OUT/versions.txt"
+if [ "$app_v" != "$ext_v" ]; then
+  echo "::error::The share extension's version ($ext_v) differs from the app's ($app_v)"
+  exit 1
+fi
+
 # Newest iOS runtime, first iPhone on it.
 read -r UDID NAME < <(xcrun simctl list devices available -j | python3 -c '
 import json, re, sys

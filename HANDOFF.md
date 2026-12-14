@@ -26,8 +26,18 @@ the owner's own phone through a free Apple ID (no $99 developer account, on purp
 | `~/spotlist/.toolchain/` | Local Flutter SDK and JDK (4 GB). There is no system Java. |
 | `~/glide-re/` | Research notes on the app we studied. Reference only. |
 
-`~/spotlist` is NOT a git repository (there is an empty, broken `.git` folder; `git status` fails). Don't commit
-unless the owner asks; if they do, set it up properly first.
+`~/spotlist` is a git repo, pushed on 2026-12-14 to the PRIVATE GitHub repo https://github.com/Krishna-1812/spotlist
+(branch `main`, small commits, authored Krishna Ladha). The owner's account also holds 14 unrelated repos: touch only
+this one. `.gitignore` keeps out the secrets in section 4, `dist/`, `.toolchain/` and all build output; the Android
+signing key (`key.properties`, `spotlist-release.jks`) is deliberately NOT in GitHub, so copy it by hand.
+To push, use a fine-grained GitHub token limited to this one repo (Contents: Read and write) saved in
+`~/spotlist/.github-token` (chmod 600), passed for one command only so it is never stored in `.git/config`:
+
+```bash
+cd ~/spotlist && git -c "http.extraheader=Authorization: Basic $(printf 'x-access-token:%s' "$(cat .github-token)" | base64)" push
+```
+
+Only commit or push when the owner asks. Never put a token in a remote URL.
 
 Backend modules worth knowing: `extract.py` (reads a link, asks Claude), `locate.py` + `places.py` (map lookup,
 OpenStreetMap Nominatim), `autolist.py` (files saves into lists), `friends.py`, `polls.py` (group votes),
@@ -72,6 +82,7 @@ the local `.env`, so production uses OpenStreetMap.
 | File (chmod 600) | Holds |
 |---|---|
 | `~/spotlist/.railway-new-token` | Railway workspace token for deploys. |
+| `~/spotlist/.github-token` | GitHub token for pushing the repo (revoke it when the owner says the push is done). |
 | `~/spotlist/backend/.env` | Local dev keys: Anthropic, Apify, Google Places. |
 | `~/spotlist/app/android/key.properties` + `app/android/spotlist-release.jks` | Android release signing. Losing these means friends must uninstall to update. Keep a private backup. |
 | `~/spotlist/.test-accounts.local` | Passwords of the test accounts used on the simulator/emulator (main one: `@iphone_tester`). Read from the file; never type them into chat. |
@@ -194,7 +205,7 @@ submit, or Flutter can submit a half-typed field; `simctl openurl` shows an "Ope
 
 ## 11. Continuing on a different Mac
 
-Copy the whole `~/spotlist` folder privately (AirDrop or an encrypted drive, not chat or a public repo), including
-the hidden files in section 4. Then install Xcode (for iPhone), Android Studio's SDK + an emulator, and `uv`
+Clone the GitHub repo (section 2), then copy the hidden files in section 4 privately (AirDrop or an encrypted drive, not
+chat or a public repo): none of them are in GitHub. Then install Xcode (for iPhone), Android Studio's SDK + an emulator, and `uv`
 (Python). The `.toolchain` folder holds Flutter and the JDK; if it doesn't copy cleanly, install Flutter stable and a
 JDK 17+ and update the paths in section 5. Install the Railway CLI to deploy.

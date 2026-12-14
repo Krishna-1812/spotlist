@@ -1,0 +1,399 @@
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+import 'package:receive_sharing_intent/receive_sharing_intent.dart';
+
+import 'haptics.dart';
+import 'models.dart';
+import 'screens/add_link.dart';
+import 'screens/collections.dart';
+import 'screens/friends.dart';
+import 'screens/home.dart';
+import 'screens/import.dart';
+import 'screens/onboarding.dart';
+import 'share_inbox.dart';
+import 'state.dart';
+import 'theme.dart';
+
+final navKey = GlobalKey<NavigatorState>();
+final messengerKey = GlobalKey<ScaffoldMessengerState>();
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // The fonts ship inside the app; building the theme once queues them, so the first frame is already in them.
+  buildTheme(Brightness.light);
+  final state = AppState();
+  await Future.wait([
+    state.init(),
+    GoogleFonts.pendingFonts().timeout(
+      const Duration(seconds: 2),
+      onTimeout: () => [],
+    ),
+  ]);
+  runApp(
+    ChangeNotifierProvider.value(value: state, child: const SpotlistApp()),
+  );
+}
+
+class SpotlistApp extends StatefulWidget {
+  const SpotlistApp({super.key});
+  @override
+  State<SpotlistApp> createState() => _SpotlistAppState();
+}
+
+class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
+  StreamSubscription? _shareSub;
+  StreamSubscription? _linkSub;
+  String? _queuedShare;
+  String? _queuedInvite; // a spotlist://join link that arrived before sign-up
+  String? _queuedFriend; // an add-me code that arrived before sign-up
+  String?
+  _lastLinkText; // app_links can report the launch link twice (initial + stream)
+
+  Timer? _inboxCheck;
+  bool _inboxBannerUp = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _scheduleInboxCheck();
+    context.read<AppState>().onBackgroundSettled = _onBackgroundSettled;
+    context.read<AppState>().onImportFinished = _onImportFinished;
+    // A link shared from another app while Spotlist is running...
+    _shareSub = ReceiveSharingIntent.instance.getMediaStream().listen(
+      _onShared,
+      onError: (_) {},
+    );
+    // ...or the one that launched it.
+    ReceiveSharingIntent.instance.getInitialMedia().then((files) {
+      _onShared(files);
+      ReceiveSharingIntent.instance.reset();
+    });
+    // iPhone: the share extension opens spotlist://share?text=<what was shared>.
+    final links = AppLinks();
+    _linkSub = links.uriLinkStream.listen(_onLink, onError: (_) {});
+    links.getInitialLink().then((u) {
+      if (u != null) _onLink(u);
+    });
+  }
+
+  void _onLink(Uri uri) {
+    // The link came straight through, so the copy the share extension left on the clipboard is dealt with.
+    ShareInbox.markHandled();
+    _hideInboxBanner();
+    _onSharedText(uri.toString());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _scheduleInboxCheck();
+      context.read<AppState>().refreshIfStale();
+    }
+  }
+
+  /// iPhone: if the share sheet couldn't open Spotlist, offer to save the link it left behind. Waits a moment so a
+  /// link that is arriving the normal way gets here first and cancels this.
+  void _scheduleInboxCheck() {
+    _inboxCheck?.cancel();
+    _inboxCheck = Timer(const Duration(milliseconds: 1500), () async {
+      if (!mounted || _inboxBannerUp || !context.read<AppState>().signedIn)
+        return;
+      if (!await ShareInbox.hasNew() || !mounted) return;
+      _inboxBannerUp = true;
+      messengerKey.currentState?.showMaterialBanner(
+        MaterialBanner(
+          leading: Container(
+            width: 40,
+            height: 40,
+            decoration: const BoxDecoration(
+              color: brand,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.ios_share_rounded,
+              color: Colors.white,
+              size: 20,
+            ),
+          ),
+          content: const Text(
+            'Save the link you just shared?',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+          actions: [
+            TextButton(
+              onPressed: () {
+                ShareInbox.markHandled();
+                _hideInboxBanner();
+              },
+              child: const Text('Not now'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                _hideInboxBanner();
+                final text = await ShareInbox.take();
+                if (!mounted) return;
+                if (text == null) {
+                  messengerKey.currentState?.showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        "Couldn't read the link. Tap Save a link and paste it there.",
+                      ),
+                    ),
+                  );
+                } else {
+                  _onSharedText(text);
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  /// A link left to finish in the background is done: say so with a feel and a way to see it.
+  void _onBackgroundSettled(LinkSource s) {
+    final m = messengerKey.currentState;
+    if (s.failed || s.places.isEmpty) {
+      Haptics.warning();
+      m?.showSnackBar(
+        SnackBar(
+          content: Text(
+            s.author.isNotEmpty
+                ? "Couldn't pin @${s.author}'s post. Open Save a link to try again with the place name."
+                : "Couldn't pin a link you saved. Open Save a link to try again with the place name.",
+          ),
+        ),
+      );
+      return;
+    }
+    Haptics.celebrate();
+    final n = s.places.length;
+    m?.showSnackBar(
+      SnackBar(
+        content: Text(
+          n == 1 ? '📍 Pinned ${s.places.first.name}' : '📍 Pinned $n places',
+        ),
+        action: SnackBarAction(
+          label: 'See it',
+          onPressed: () {
+            final app = context.read<AppState>();
+            navKey.currentState?.popUntil((r) => r.isFirst);
+            app.showOnMap(s.places);
+          },
+        ),
+      ),
+    );
+  }
+
+  /// An import of old saves finished while its screen wasn't showing.
+  void _onImportFinished(ImportJob j) {
+    Haptics.celebrate();
+    messengerKey.currentState?.showSnackBar(
+      SnackBar(
+        content: Text(
+          j.places == 0
+              ? '${j.label}: finished, no new places'
+              : '📍 ${j.label}: ${j.places} ${j.places == 1 ? 'place' : 'places'} pinned',
+        ),
+        action: SnackBarAction(
+          label: 'Open',
+          onPressed: () {
+            final nav = navKey.currentState;
+            if (nav == null) return;
+            nav.popUntil((r) => r.isFirst);
+            nav.push(
+              MaterialPageRoute(builder: (_) => ImportProgressScreen(id: j.id)),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  void _hideInboxBanner() {
+    if (!_inboxBannerUp) return;
+    _inboxBannerUp = false;
+    messengerKey.currentState?.hideCurrentMaterialBanner();
+  }
+
+  /// A spotlist://share?text=... link can arrive through app_links and, on Android, through the share plugin too
+  /// (it reports the opening link as shared text), so unwrap it here and handle each shared text only once.
+  void _onSharedText(String raw) {
+    var text = raw.trim();
+    if (text.startsWith('spotlist:')) {
+      final uri = Uri.tryParse(text);
+      if (uri == null) return;
+      if (uri.host == 'friend') {
+        // "Add <name> on Spotlist" on someone's add-me page
+        if (text == _lastLinkText) return;
+        _lastLinkText = text;
+        final code = friendCodeFrom(text);
+        if (code != null) _openFriendCode(code);
+        return;
+      }
+      if (uri.host == 'join') {
+        // "Open in Spotlist" on a list's invite page
+        if (text == _lastLinkText) return;
+        _lastLinkText = text;
+        _openInvite(text);
+        return;
+      }
+      if (uri.host != 'share') return;
+      text = (uri.queryParameters['text'] ?? '').trim();
+      if (text.isEmpty || text == _lastLinkText) return;
+      _lastLinkText = text;
+    }
+    _openShared(text);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _inboxCheck?.cancel();
+    _shareSub?.cancel();
+    _linkSub?.cancel();
+    super.dispose();
+  }
+
+  void _onShared(List<SharedMediaFile> files) {
+    final text = files
+        .where(
+          (f) =>
+              f.type == SharedMediaType.text || f.type == SharedMediaType.url,
+        )
+        .map((f) => f.path)
+        .join('\n')
+        .trim();
+    _onSharedText(text);
+  }
+
+  void _openShared(String text) {
+    if (text.isEmpty) return;
+    final s = context.read<AppState>();
+    // someone's add-me link shared into Spotlist: add them rather than reading it as a place
+    if (text.startsWith('${s.api.baseUrl}/f/') && !text.contains(' ')) {
+      final code = friendCodeFrom(text);
+      if (code != null) return _openFriendCode(code);
+    }
+    if (!s.signedIn) {
+      _queuedShare = text; // handle after onboarding
+      return;
+    }
+    _openAddLink(text);
+  }
+
+  void _openFriendCode(String code) {
+    if (!context.read<AppState>().signedIn) {
+      _queuedFriend = code;
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = navKey.currentContext;
+      if (ctx != null) addFriendFromLink(ctx, code);
+    });
+  }
+
+  void _openInvite(String link) {
+    if (!context.read<AppState>().signedIn) {
+      _queuedInvite = link; // join once they've signed up
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = navKey.currentContext;
+      if (ctx != null) joinWithInvite(ctx, link);
+    });
+  }
+
+  void _openAddLink(String text) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final app = context.read<AppState>();
+      navKey.currentState
+          ?.push(
+            MaterialPageRoute(builder: (_) => AddLinkScreen(initialText: text)),
+          )
+          .then((r) async {
+            if (r is LinkSource && r.places.isNotEmpty) {
+              await app.refreshPlaces();
+              app.showOnMap(r.places);
+            }
+          });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    if (s.signedIn && _queuedInvite != null) {
+      final l = _queuedInvite!;
+      _queuedInvite = null;
+      _openInvite(l);
+    }
+    if (s.signedIn && _queuedFriend != null) {
+      final c = _queuedFriend!;
+      _queuedFriend = null;
+      _openFriendCode(c);
+    }
+    if (s.signedIn && _queuedShare != null) {
+      final t = _queuedShare!;
+      _queuedShare = null;
+      _openAddLink(t);
+    }
+    return MaterialApp(
+      title: 'Spotlist',
+      navigatorKey: navKey,
+      scaffoldMessengerKey: messengerKey,
+      debugShowCheckedModeBanner: false,
+      // Spotlist writes British English ("favourite", "licences"), so system pages should too.
+      locale: const Locale('en', 'GB'),
+      supportedLocales: const [Locale('en', 'GB'), Locale('en', 'US')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: buildTheme(Brightness.light),
+      darkTheme: buildTheme(Brightness.dark),
+      themeMode: s.themeMode,
+      home: !s.ready
+          ? const _Splash()
+          : s.signedIn
+          ? const HomeScreen()
+          : const OnboardingScreen(),
+    );
+  }
+}
+
+/// While the app reads its saved state: the logo on a flat mint tile.
+class _Splash extends StatelessWidget {
+  const _Splash();
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(
+      child: Container(
+        width: 84,
+        height: 84,
+        decoration: BoxDecoration(
+          color: brand,
+          borderRadius: BorderRadius.circular(26),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.14),
+              blurRadius: 36,
+              offset: const Offset(0, 14),
+            ),
+          ],
+        ),
+        child: const Icon(
+          Icons.location_on_rounded,
+          color: Colors.white,
+          size: 46,
+        ),
+      ),
+    ),
+  );
+}

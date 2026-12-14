@@ -1,0 +1,253 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+/// Spotlist's look: "fresh mint". Cool mint-white in the day, midnight at night, flat mint as the signature,
+/// and no gradients anywhere. Headlines in Bricolage Grotesque, everything else in Plus Jakarta Sans.
+
+// ---- palette
+const brand = Color(0xFF12B886); // mint
+const brandDeep = Color(0xFF0A9470);
+const danger = Color(
+  0xFFF0505A,
+); // errors only; never mint, which reads as success
+const aqua = Color(0xFF3DD9B8);
+const rose = Color(0xFFE0607E); // liked: a softer raspberry
+const ink = Color(0xFF17151A);
+const paper = Color(0xFFF4FAF7); // light background
+const paperCard = Color(0xFFFFFFFF);
+const midnight = Color(0xFF0D0E12); // dark background
+const midnightCard = Color(0xFF181A20);
+const leaf = Color(0xFF1FA971); // visited / done
+
+/// Each kind of place has its own colour, used for pins, tiles and filters.
+const typeColors = <String, Color>{
+  // postage inks: each kind keeps its own hue, but all of them muted to the same quiet strength
+  'restaurant': Color(0xFFD7735A), // clay
+  'cafe': Color(0xFFA97A55), // roast
+  'bar': Color(0xFF8A78B8), // plum
+  'food': Color(0xFFC9964F), // ochre
+  'attraction': Color(0xFF5A8DB8), // dusty blue
+  'nature': Color(0xFF5E9C6A), // moss
+  'shopping': Color(0xFFB9748C), // dusty rose
+  'accommodation': Color(0xFF3E9C8E), // teal
+  'event': Color(0xFFC4645F), // brick
+  'activity': Color(0xFF6F7DB8), // indigo
+  'other': Color(0xFF7E8590), // pewter
+};
+
+Color typeColor(String type) => typeColors[type] ?? typeColors['other']!;
+
+/// A flat, muted colour for anything with a name (lists, avatars). Same name, same colour.
+Color nameColor(String seed) {
+  const tones = [
+    Color(0xFFD7735A), // clay
+    Color(0xFFC9964F), // ochre
+    Color(0xFF7D7BB8), // slate lavender
+    Color(0xFF3E9C86), // sea green
+    Color(0xFFB9748C), // dusty rose
+    Color(0xFF5A8DB8), // dusty blue
+    Color(0xFF6E9E5E), // sage
+    Color(0xFF8C7A6B), // stone
+  ];
+  final h = seed.codeUnits.fold<int>(7, (a, b) => (a * 31 + b) & 0x7fffffff);
+  return tones[h % tones.length];
+}
+
+// ---- type
+TextStyle display(
+  double size, {
+  FontWeight weight = FontWeight.w700,
+  Color? color,
+  double? height,
+}) => GoogleFonts.bricolageGrotesque(
+  fontSize: size,
+  fontWeight: weight,
+  color: color,
+  height: height ?? 1.08,
+  letterSpacing: -size * 0.025,
+);
+
+ThemeData buildTheme(Brightness b) {
+  final dark = b == Brightness.dark;
+  final bg = dark ? midnight : paper;
+  final card = dark ? midnightCard : paperCard;
+  final fg = dark ? const Color(0xFFF4F1EC) : ink;
+  final muted = dark ? const Color(0xFF9A9AA6) : const Color(0xFF66766F);
+  final scheme = ColorScheme.fromSeed(
+    seedColor: brand,
+    brightness: b,
+    primary: dark ? const Color(0xFF5BE0B5) : brandDeep,
+    onPrimary: Colors.white,
+    secondary: aqua,
+    surface: card,
+    onSurface: fg,
+    surfaceContainerHighest: dark
+        ? const Color(0xFF23252D)
+        : const Color(0xFFE6F2EC),
+    outlineVariant: dark ? const Color(0xFF2C2E36) : const Color(0xFFD9E9E1),
+  );
+  final base = ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    brightness: b,
+  );
+  // google_fonts' own TextTheme helper is typed against the standalone material_ui package, so map each style.
+  TextStyle? j(TextStyle? t) =>
+      t == null ? null : GoogleFonts.plusJakartaSans(textStyle: t);
+  final bt = base.textTheme;
+  final body = TextTheme(
+    displayLarge: j(bt.displayLarge),
+    displayMedium: j(bt.displayMedium),
+    displaySmall: j(bt.displaySmall),
+    headlineLarge: j(bt.headlineLarge),
+    headlineMedium: j(bt.headlineMedium),
+    headlineSmall: j(bt.headlineSmall),
+    titleLarge: j(bt.titleLarge),
+    titleMedium: j(bt.titleMedium),
+    titleSmall: j(bt.titleSmall),
+    bodyLarge: j(bt.bodyLarge),
+    bodyMedium: j(bt.bodyMedium),
+    bodySmall: j(bt.bodySmall),
+    labelLarge: j(bt.labelLarge),
+    labelMedium: j(bt.labelMedium),
+    labelSmall: j(bt.labelSmall),
+  ).apply(bodyColor: fg, displayColor: fg);
+  final text = body.copyWith(
+    displayLarge: display(44, color: fg),
+    displayMedium: display(36, color: fg),
+    displaySmall: display(30, color: fg),
+    headlineLarge: display(28, color: fg),
+    headlineMedium: display(24, color: fg),
+    headlineSmall: display(21, color: fg),
+    titleLarge: body.titleLarge?.copyWith(
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.2,
+    ),
+    titleMedium: body.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+    bodyMedium: body.bodyMedium?.copyWith(height: 1.4),
+    bodySmall: body.bodySmall?.copyWith(color: muted, height: 1.35),
+  );
+  return base.copyWith(
+    scaffoldBackgroundColor: bg,
+    canvasColor: bg,
+    hintColor: muted,
+    dividerColor: dark ? Colors.white12 : const Color(0x14000000),
+    textTheme: text,
+    splashFactory: InkSparkle.splashFactory,
+    appBarTheme: AppBarTheme(
+      backgroundColor: Colors.transparent,
+      // a clear bar reads as dark to Flutter, so say which status icons to use
+      systemOverlayStyle: dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      foregroundColor: fg,
+      titleTextStyle: display(22, color: fg),
+    ),
+    cardTheme: CardThemeData(
+      color: card,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+    ),
+    chipTheme: base.chipTheme.copyWith(
+      shape: const StadiumBorder(),
+      side: BorderSide(color: scheme.outlineVariant),
+      backgroundColor: card,
+      labelStyle: GoogleFonts.plusJakartaSans(
+        fontWeight: FontWeight.w600,
+        fontSize: 13.5,
+        color: fg,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(48, 54),
+        shape: const StadiumBorder(),
+        textStyle: GoogleFonts.plusJakartaSans(
+          fontWeight: FontWeight.w700,
+          fontSize: 16,
+        ),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(48, 54),
+        shape: const StadiumBorder(),
+        foregroundColor: fg,
+        side: BorderSide(color: scheme.outlineVariant, width: 1.5),
+        textStyle: GoogleFonts.plusJakartaSans(
+          fontWeight: FontWeight.w700,
+          fontSize: 15,
+        ),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        textStyle: GoogleFonts.plusJakartaSans(
+          fontWeight: FontWeight.w700,
+          fontSize: 14.5,
+        ),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: dark ? const Color(0xFF20222A) : const Color(0xFFEAF4EF),
+      hintStyle: TextStyle(color: muted),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide(color: scheme.primary, width: 1.6),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: card,
+      showDragHandle: true,
+      dragHandleColor: muted.withValues(alpha: 0.4),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      titleTextStyle: display(22, color: fg),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: dark ? const Color(0xFF2A2C34) : ink,
+      actionTextColor: const Color(0xFF63E6BE),
+      contentTextStyle: GoogleFonts.plusJakartaSans(
+        color: Colors.white,
+        fontWeight: FontWeight.w600,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
+        selectedBackgroundColor: brand.withValues(alpha: dark ? 0.25 : 0.14),
+        selectedForegroundColor: dark ? Colors.white : brandDeep,
+        side: BorderSide(color: scheme.outlineVariant),
+        textStyle: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
+      ),
+    ),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      },
+    ),
+  );
+}
+
+String fmtDistance(int m) =>
+    m < 1000 ? '$m m' : '${(m / 1000).toStringAsFixed(1)} km';

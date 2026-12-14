@@ -1,4 +1,4 @@
-# Builds the Android app and opens it on an emulator. Screens and logs land on the ci-screens-android branch;
+# Builds the Android app, opens it on an emulator, then runs the full device test (integration_test/) there. Screens and logs land on the ci-screens-android branch;
 # the APK (signed with the throwaway debug key, since the release key is never in GitHub) is a run artifact.
 name: Android
 
@@ -41,6 +41,9 @@ jobs:
 
       - uses: actions/checkout@v5
 
+      - name: uv (runs the test server)
+        run: pipx install uv
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -72,6 +75,11 @@ jobs:
       - name: Build APK
         run: flutter build apk --release --dart-define=SPOTLIST_SERVER=$SPOTLIST_SERVER
 
+      # The full device test runs against a throwaway server on this runner (10.0.2.2 from the emulator).
+      # Built now, before the emulator starts, so Gradle and the emulator never need memory at the same time.
+      - name: Build the device-test APK
+        run: flutter build apk --debug -t integration_test/app_flow_test.dart --dart-define=SPOTLIST_SERVER=http://10.0.2.2:8787
+
       - name: Stop the Gradle and Kotlin background processes
         run: |
           (cd android && ./gradlew --stop) || true
@@ -98,7 +106,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Open on the emulator
+      - name: Open on the emulator, then run the full device test
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -110,7 +118,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           working-directory: app
-          script: bash tool/ci/android_smoke.sh build/app/outputs/flutter-apk/app-release.apk ${{ runner.temp }}/screens
+          script: bash tool/ci/android_smoke.sh build/app/outputs/flutter-apk/app-release.apk ${{ runner.temp }}/screens && bash tool/ci/android_flow.sh build/app/outputs/flutter-apk/app-debug.apk ${{ runner.temp }}/screens/flow
 
       - name: Publish screens
         if: always()

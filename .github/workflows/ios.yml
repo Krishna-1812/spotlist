@@ -1,4 +1,5 @@
-# Builds the iPhone app on a Mac: a simulator build that is opened and screenshotted, and an unsigned release
+# Builds the iPhone app on a Mac: a simulator build that is opened and screenshotted, the full device test
+# (integration_test/) on the same simulator, and an unsigned release
 # build to prove the release target (with the share extension) still compiles. Screens and logs land on the
 # ci-screens-ios branch. Mac minutes count 10x against GitHub's free allowance, so this runs only when app/
 # changes, or by hand.
@@ -48,6 +49,12 @@ jobs:
 
       - name: Open on the simulator
         run: bash tool/ci/ios_smoke.sh build/ios/iphonesimulator/Runner.app ${{ runner.temp }}/screens
+
+      - name: uv (runs the test server)
+        run: pipx install uv
+
+      - name: Full device test
+        run: bash tool/ci/ios_flow.sh ${{ runner.temp }}/screens/flow
 
       - name: Release build (unsigned)
         run: flutter build ios --release --no-codesign --dart-define=SPOTLIST_SERVER=$SPOTLIST_SERVER

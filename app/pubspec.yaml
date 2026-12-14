@@ -31,6 +31,11 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_driver:
+    sdk: flutter
+  geolocator_platform_interface: any # the device test swaps in "location off" on desktop
   flutter_lints: ^6.0.0
 
 flutter:

@@ -124,8 +124,22 @@ Every push that touches `app/` runs two workflows (or start them by hand from th
 
 | Workflow | Runs on | What it does |
 |---|---|---|
-| `.github/workflows/android.yml` | Linux | `flutter analyze --no-fatal-infos`, `flutter test`, release APK, then opens it on an API 35 emulator (`app/tool/ci/android_smoke.sh`): screenshot, and fails on a crash or `E/flutter` in the log. |
-| `.github/workflows/ios.yml` | macOS (`macos-26`) | Simulator debug build opened on the newest iPhone simulator (`app/tool/ci/ios_smoke.sh`) with a screenshot, then an unsigned release build (`--no-codesign`) to prove the release target and share extension compile. |
+| `.github/workflows/android.yml` | Linux | `flutter analyze --no-fatal-infos`, `flutter test`, release APK, then opens it on an API 35 emulator (`app/tool/ci/android_smoke.sh`): screenshot, and fails on a crash or `E/flutter` in the log. Then the full device test (below). |
+| `.github/workflows/ios.yml` | macOS (`macos-26`) | Simulator debug build opened on the newest iPhone simulator (`app/tool/ci/ios_smoke.sh`) with a screenshot and a check that the share extension's version matches the app's, then the full device test, then an unsigned release build (`--no-codesign`) to prove the release target and share extension compile. |
+
+The full device test is `app/integration_test/app_flow_test.dart`: welcome pages, a new account ("Skip for now"),
+saving a Google Maps link (Eiffel Tower), the place on the map, a new list, Settings, then deleting the account,
+with a screenshot at each step (`screens/flow/` on the screens branches). It runs against a throwaway server started
+on the runner (`app/tool/ci/start_test_server.sh`: empty database, no Claude or Apify keys), never the live one.
+Run it yourself the same way: start that script, then
+
+```bash
+cd app && flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_flow_test.dart --dart-define=SPOTLIST_SERVER=http://10.0.2.2:8787
+```
+
+(`http://127.0.0.1:8787` on the iPhone simulator). On a Linux machine with no phone, `flutter create --platforms=linux .`
+(don't commit `app/linux/`) and `xvfb-run flutter test integration_test/app_flow_test.dart -d linux` runs the same
+flow; the test fakes the share plugin and location there.
 
 - Screens and logs are force-pushed to the branches `ci-screens-android` and `ci-screens-ios` (one commit, replaced
   each run; the README there names the commit and run). Read them with `git fetch origin ci-screens-android`.
@@ -227,8 +241,13 @@ Every push that touches `app/` runs two workflows (or start them by hand from th
 - Cloud sessions: Maven Central answers HTTP 429 to Gradle there. A local `~/.gradle/init.d` script pointing
   `repo.maven.apache.org` at Google's mirror (`maven-central.storage-download.googleapis.com/maven2/`) fixes it;
   don't commit that to the project.
-- Android status bar on the welcome screen: the clock and icons are white on the light background (nearly
-  invisible). iPhone is fine. Not fixed yet.
+- Android status bar: screens without an app bar (welcome, sign-in) set no style, so Android drew white icons on
+  the light background. `MaterialApp.builder` in `main.dart` now sets a default that follows the theme.
+- Plain http: Android allows it only to `10.0.2.2`, `localhost` and `127.0.0.1`
+  (`res/xml/network_security_config.xml`), for a server on the developer's computer. Pointing a real phone at the
+  Mac's LAN address over http no longer works; use the emulator or https.
+- Link reading refuses private addresses (`backend/app/netguard.py`, on every redirect too), so a shared link can't
+  make the server read localhost, Railway's private network or cloud metadata.
 
 ## 11. Continuing on a different Mac
 

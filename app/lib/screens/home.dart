@@ -17,14 +17,11 @@ import '../widgets.dart';
 import 'add_link.dart';
 import 'ask.dart';
 import 'auth.dart';
-import 'collections.dart';
-import 'friends.dart';
+import 'cities.dart';
 import 'home_map.dart';
 import 'import.dart';
 import 'place_sheet.dart';
 import 'search.dart';
-import 'settings.dart';
-import 'vote.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -44,7 +41,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   double _lastExtent =
       _rest; // for the detent clicks as the sheet passes its snap heights
 
-  int tab = 0; // 0 saves, 1 places, 2 lists, 3 friends
   int? selectedId;
   LatLng? me;
   bool _fitted = false;
@@ -171,6 +167,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   // ---------------------------------------------------------------- camera
+  /// The map's own height: the screen less the tab bar under it.
+  double get _mapHeight => _mapReady
+      ? map.camera.nonRotatedSize.height
+      : MediaQuery.of(context).size.height;
+
   /// Room the map keeps clear when it frames places: the search bar on top, the resting sheet and the map
   /// buttons below it.
   EdgeInsets get _fitPadding {
@@ -179,7 +180,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       56,
       mq.padding.top + 110,
       72,
-      mq.size.height * _rest + 96,
+      _mapHeight * _rest + 40,
     );
   }
 
@@ -215,7 +216,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     bool animate = true,
   }) {
     final mq = MediaQuery.of(context);
-    final h = mq.size.height;
+    final h = _mapHeight;
     final y = (mq.padding.top + 70 + h * (1 - share)) / 2;
     final cam = map.camera;
     final centre = cam.unprojectAtZoom(
@@ -288,7 +289,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     return o.dx >= -6 &&
         o.dx <= v.nonRotatedSize.width + 6 &&
         o.dy >= mq.padding.top + 56 &&
-        o.dy <= mq.size.height * (1 - _rest) + 16;
+        o.dy <= v.nonRotatedSize.height * (1 - _rest) + 16;
   }
 
   // ---------------------------------------------------------------- actions
@@ -338,32 +339,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     if (p != null && mounted) _select(p);
   }
 
-  Future<void> _openAddLink() async {
-    final r = await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const AddLinkScreen()),
-    );
-    if (r is LinkSource && r.places.isNotEmpty && mounted) {
-      final app = context.read<AppState>();
-      await app.refreshPlaces();
-      app.showOnMap(r.places);
-    }
-  }
-
   /// Where new-place search should look first: your location, else the area the map shows
   /// (once zoomed in past country level).
   LatLng? _searchNear() {
     if (me != null) return me;
     final cam = map.camera;
     return cam.zoom >= 8 ? cam.center : null;
-  }
-
-  void _setTab(int i) {
-    if (i == tab) return;
-    Haptics.select();
-    setState(() => tab = i);
-    if (i == 3) context.read<AppState>().refreshFriends().catchError((_) {});
-    if (i == 2) context.read<AppState>().refreshPolls().catchError((_) {});
   }
 
   /// Settles the sheet at its resting height with its list back at the top, so the heading always shows.
@@ -380,40 +361,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   /// The city switcher behind the sheet's title.
   Future<void> _pickCity(AppState s, String? current) async {
-    final pick = await showModalBottomSheet<_CityPick>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _CitySheet(
-        countries: s.countries,
-        total: s.places.length,
-        near: s.nearbyNow.length,
-        current: current,
-      ),
-    );
+    final pick = await pickCity(context, s, current: current);
     if (pick == null || !mounted) return;
     Haptics.select();
     setState(() => typeFilter = null);
     _restSheet();
-    switch (pick) {
-      case _CityPick(near: true):
-        _fitTo(s.nearbyNow);
-      case _CityPick(city: null):
-        _fitTo(s.places);
-      case _CityPick(:final city?, :final country):
-        _fitTo([
-          for (final p in s.places)
-            if (p.city == city && p.country == country) p,
-        ]);
-    }
-  }
-
-  void _openCity(AppState s, String city) {
-    setState(() {
-      typeFilter = null;
-      tab = 0;
-    });
-    _fitTo(s.places.where((p) => p.city == city).toList());
-    _restSheet();
+    _fitTo(placesFor(s, pick));
   }
 
   /// Once, when the fifth save lands: a moment to add a way back in, before there's much to lose.
@@ -438,17 +391,18 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
     if (s.focusRequest != null) {
       final ps = s.focusRequest!;
+      final fresh = s.focusFresh;
       s.focusRequest = null;
       _fitted = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         setState(() {
-          tab = 0;
           typeFilter = null;
-          _fresh = {for (final p in ps) p.id};
+          if (fresh) _fresh = {for (final p in ps) p.id};
         });
         _fitTo(ps);
         _restSheet();
+        if (!fresh) return; // just going to a city: no ripples, no fanfare
         Haptics.drops(ps.where((p) => p.hasLocation).length);
         _freshTimer?.cancel();
         _freshTimer = Timer(const Duration(seconds: 6), () {
@@ -563,35 +517,27 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Pressable(
-                              onTap: _locate,
-                              child: Panel(
-                                radius: BorderRadius.circular(30),
-                                child: SizedBox(
-                                  width: 50,
-                                  height: 50,
-                                  child: Icon(
-                                    Icons.near_me_rounded,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onSurface,
-                                    size: 22,
-                                  ),
+                        Semantics(
+                          button: true,
+                          label: 'Show where I am',
+                          excludeSemantics: true,
+                          child: Pressable(
+                            onTap: _locate,
+                            child: Panel(
+                              radius: BorderRadius.circular(30),
+                              child: SizedBox(
+                                width: 50,
+                                height: 50,
+                                child: Icon(
+                                  Icons.near_me_rounded,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurface,
+                                  size: 22,
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 12),
-                            MainButton(
-                              label: 'Save a link',
-                              icon: Icons.add_rounded,
-                              expand: false,
-                              height: 54,
-                              onTap: _openAddLink,
-                            ),
-                          ],
+                          ),
                         ),
                       ],
                     ),
@@ -644,7 +590,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   Widget _topBar(AppState s) {
     final theme = Theme.of(context);
-    final name = s.me?.displayName ?? '';
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -700,69 +645,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         ],
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                // The key is for the device tests (integration_test/).
-                Pressable(
-                  key: const ValueKey('open-settings'),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const SettingsScreen()),
-                  ),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: theme.colorScheme.surface,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.12),
-                              blurRadius: 16,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        child: Container(
-                          width: 46,
-                          height: 46,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: nameColor(name),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            name.isNotEmpty ? name[0].toUpperCase() : '?',
-                            style: display(
-                              20,
-                              color: Colors.white,
-                              weight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ),
-                      // the account has no way back in yet: a quiet dot, not a banner
-                      if (s.needsSecuring)
-                        Positioned(
-                          right: 1,
-                          top: 1,
-                          child: Container(
-                            width: 14,
-                            height: 14,
-                            decoration: BoxDecoration(
-                              color: attention,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: theme.colorScheme.surface,
-                                width: 2.5,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
                   ),
                 ),
               ],
@@ -821,7 +703,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
-  /// The sheet's heading on the saves tab: the part of the world the map shows, and what's saved there.
+  /// The sheet's heading: the part of the world the map shows, and what's saved there.
   (String, List<(int, String, String)>) _describe(
     AppState s,
     List<Place> inView,
@@ -861,55 +743,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       fontWeight: FontWeight.w600,
       fontSize: 13.5,
     );
-    late final String title;
-    Widget sub;
-    var canPick = false;
-    switch (tab) {
-      case 1:
-        title = 'Your world';
-        sub = _Tally(
-          parts: [
-            (s.places.length, 'spot', 'spots'),
-            (
-              s.countries.fold<int>(0, (a, c) => a + c.cities.length),
-              'city',
-              'cities',
-            ),
-            (s.countries.length, 'country', 'countries'),
-          ],
-          style: muted,
-        );
-      case 2:
-        title = 'Your lists';
-        sub = Text(
-          s.collections.isEmpty
-              ? 'Trips, cravings and date ideas'
-              : '${s.collections.length} ${s.collections.length == 1 ? 'list' : 'lists'}',
-          style: muted,
-        );
-      case 3:
-        title = 'Your friends';
-        sub = Text(
-          [
-            s.friendsInfo.friends.isEmpty
-                ? 'Swap maps with the people you go out with'
-                : '${s.friendsInfo.friends.length} ${s.friendsInfo.friends.length == 1 ? 'friend' : 'friends'}',
-            if (s.friendRequests > 0)
-              '${s.friendRequests} ${s.friendRequests == 1 ? 'request' : 'requests'}',
-          ].join(' · '),
-          style: muted,
-        );
-      default:
-        final (name, parts) = _describe(s, inView, shown);
-        title = name;
-        canPick = s.places.isNotEmpty;
-        sub = s.places.isEmpty
-            ? Text('Your map is waiting', style: muted)
-            : parts.isEmpty
-            ? Text('Zoom out, or pick one of your cities', style: muted)
-            : _Tally(parts: parts, style: muted);
-    }
-    final near = tab == 0 ? s.nearbyNow : const <Place>[];
+    final (title, parts) = _describe(s, inView, shown);
+    final canPick = s.places.isNotEmpty;
+    final sub = s.places.isEmpty
+        ? Text('Your map is waiting', style: muted)
+        : parts.isEmpty
+        ? Text('Zoom out, or pick one of your cities', style: muted)
+        : _Tally(parts: parts, style: muted);
+    final near = s.nearbyNow;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 16, 12),
       child: Row(
@@ -1006,37 +847,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 ),
               ),
               _header(s, inView, shown),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _Segmented(
-                  labels: const ['Saves', 'Places', 'Lists', 'Friends'],
-                  icons: const [
-                    Icons.bookmark_rounded,
-                    Icons.public_rounded,
-                    Icons.collections_bookmark_rounded,
-                    Icons.people_alt_rounded,
-                  ],
-                  badges: [0, 0, 0, s.friendRequests],
-                  index: tab,
-                  onChanged: _setTab,
-                ),
-              ),
-              const SizedBox(height: 6),
             ],
           ),
         ),
-        ...switch (tab) {
-          0 => _savesTab(s, inView),
-          1 => _placesTab(s),
-          2 => _listsTab(s),
-          _ => friendsTab(context, s),
-        },
-        const SliverToBoxAdapter(child: SizedBox(height: 110)),
+        ..._saves(s, inView),
+        const SliverToBoxAdapter(child: SizedBox(height: 32)),
       ],
     );
   }
 
-  List<Widget> _savesTab(AppState s, List<Place> inView) {
+  List<Widget> _saves(AppState s, List<Place> inView) {
     final types = <String>{for (final p in s.visiblePlaces) p.type}.toList()
       ..sort();
     final filtering = s.filter != SaveFilter.all || typeFilter != null;
@@ -1107,7 +927,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   label: 'Save your first link',
                   icon: Icons.add_rounded,
                   expand: false,
-                  onTap: _openAddLink,
+                  onTap: () => openAddLink(context),
                 ),
                 const SizedBox(height: 10),
                 TextButton.icon(
@@ -1157,10 +977,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     ];
   }
 
+  /// How far a save is from you, for its row. Past a day trip away the number means nothing, so it's left off.
   int? _metresTo(Place p) {
     final here = me;
     if (here == null || !p.hasLocation) return null;
-    return (kmBetween(here, pointOf(p)) * 1000).round();
+    final km = kmBetween(here, pointOf(p));
+    return km > 150 ? null : (km * 1000).round();
   }
 
   /// The saves in view, grouped: the ones within a short walk first (nearest first), then a group per city when
@@ -1204,213 +1026,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       out.add(('$c · ${byCity[c]!.length}', byCity[c]!));
     }
     return out;
-  }
-
-  List<Widget> _placesTab(AppState s) => [
-    if (s.countries.isEmpty)
-      const SliverToBoxAdapter(
-        child: EmptyState(
-          emoji: '🌍',
-          title: 'Your world, sorted',
-          body: 'Saved places are grouped here by country and city.',
-        ),
-      ),
-    SliverList.list(
-      children: [
-        for (final (i, c) in s.countries.indexed)
-          FadeSlideIn(
-            index: i,
-            child: _CountryCard(
-              country: c,
-              onCity: (city) => _openCity(s, city),
-            ),
-          ),
-      ],
-    ),
-  ];
-
-  List<Widget> _listsTab(AppState s) => [
-    SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-        child: Row(
-          children: [
-            Expanded(
-              child: MainButton(
-                label: 'New list',
-                icon: Icons.add_rounded,
-                height: 50,
-                onTap: () async {
-                  final c = await showNewListDialog(context);
-                  if (c != null && mounted) {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => CollectionScreen(id: c.id),
-                      ),
-                    );
-                  }
-                },
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: SoftButton(
-                label: 'Join a list',
-                icon: Icons.group_add_rounded,
-                height: 50,
-                onTap: () => showJoinDialog(context),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-    if (s.places.length >= 2)
-      SliverToBoxAdapter(child: VotesStrip(polls: s.polls)),
-    if (s.collections.isEmpty)
-      const SliverToBoxAdapter(
-        child: EmptyState(
-          emoji: '📒',
-          title: 'Make your first list',
-          body:
-              'Group saves into trips, cravings or date ideas, and plan them with friends.',
-        ),
-      ),
-    SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      sliver: SliverGrid.count(
-        crossAxisCount: 2,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        childAspectRatio: 0.92,
-        children: [
-          for (final (i, c) in s.collections.indexed)
-            FadeSlideIn(
-              index: i,
-              child: CollectionCard(
-                c: c,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => CollectionScreen(id: c.id)),
-                ).then((_) => s.refreshCollections()),
-              ),
-            ),
-        ],
-      ),
-    ),
-  ];
-}
-
-/// Three tabs on a track, with a flat mint pill that slides to the chosen one.
-class _Segmented extends StatelessWidget {
-  final List<String> labels;
-  final List<IconData> icons;
-  final List<int> badges;
-  final int index;
-  final ValueChanged<int> onChanged;
-  const _Segmented({
-    required this.labels,
-    required this.icons,
-    this.badges = const [],
-    required this.index,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final n = labels.length;
-    return Container(
-      height: 46,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(23),
-      ),
-      child: Stack(
-        children: [
-          AnimatedAlign(
-            duration: const Duration(milliseconds: 320),
-            curve: Curves.easeOutBack,
-            alignment: Alignment(-1 + 2 * index / (n - 1), 0),
-            child: FractionallySizedBox(
-              widthFactor: 1 / n,
-              heightFactor: 1,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: brand,
-                  borderRadius: BorderRadius.circular(19),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.14),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Row(
-            children: [
-              for (var i = 0; i < n; i++)
-                Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => onChanged(i),
-                    child: Center(
-                      child: AnimatedDefaultTextStyle(
-                        duration: const Duration(milliseconds: 200),
-                        style: TextStyle(
-                          fontFamily: theme.textTheme.bodyMedium?.fontFamily,
-                          fontWeight: FontWeight.w800,
-                          fontSize: n > 3 ? 13 : 14,
-                          color: i == index
-                              ? Colors.white
-                              : theme.colorScheme.onSurface.withValues(
-                                  alpha: 0.7,
-                                ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Badge(
-                              isLabelVisible:
-                                  i < badges.length && badges[i] > 0,
-                              smallSize: 8,
-                              offset: const Offset(3, -3),
-                              backgroundColor: rose,
-                              child: Icon(
-                                icons[i],
-                                size: 16,
-                                color: i == index
-                                    ? Colors.white
-                                    : theme.colorScheme.onSurface.withValues(
-                                        alpha: 0.55,
-                                      ),
-                              ),
-                            ),
-                            SizedBox(width: n > 3 ? 4 : 6),
-                            Flexible(
-                              child: Text(
-                                labels[i],
-                                maxLines: 1,
-                                overflow: TextOverflow.fade,
-                                softWrap: false,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
   }
 }
 
@@ -1481,117 +1096,6 @@ class _FilterChip extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _CountryCard extends StatelessWidget {
-  final CountryGroup country;
-  final ValueChanged<String> onCity;
-  const _CountryCard({required this.country, required this.onCity});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = country;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: nameColor(c.country),
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: Text(c.flag, style: const TextStyle(fontSize: 24)),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      c.country.isEmpty ? 'Somewhere' : c.country,
-                      style: display(20),
-                    ),
-                    Text(
-                      '${c.count} ${c.count == 1 ? 'spot' : 'spots'} · ${c.cities.length} ${c.cities.length == 1 ? 'city' : 'cities'}',
-                      style: TextStyle(
-                        color: theme.hintColor,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final city in c.cities)
-                Pressable(
-                  onTap: () => onCity(city.city),
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          city.city.isEmpty ? 'Unknown' : city.city,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: brand,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            '${city.count}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ],
       ),
     );
   }
@@ -1779,204 +1283,3 @@ class _NothingHere extends StatelessWidget {
 }
 
 /// Where the city picker sends the map: near you, everywhere, or one city.
-class _CityPick {
-  final String? city, country;
-  final bool near;
-  const _CityPick({this.city, this.country, this.near = false});
-}
-
-/// "Your cities": every city with saves, grouped by country, plus everywhere and near you.
-class _CitySheet extends StatelessWidget {
-  final List<CountryGroup> countries;
-  final int total, near;
-  final String? current;
-  const _CitySheet({
-    required this.countries,
-    required this.total,
-    required this.near,
-    this.current,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    String real(String s) => s == 'Unknown' ? '' : s;
-    return SafeArea(
-      top: false,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.8,
-        ),
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(6, 0, 6, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Your cities', style: display(26)),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Pick where the map goes',
-                    style: TextStyle(
-                      color: theme.hintColor,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            _CityGroup(
-              children: [
-                if (near > 0)
-                  _CityRow(
-                    icon: Icons.near_me_rounded,
-                    title: 'Near you',
-                    count: near,
-                    onTap: () =>
-                        Navigator.pop(context, const _CityPick(near: true)),
-                  ),
-                _CityRow(
-                  icon: Icons.public_rounded,
-                  title: 'Everywhere',
-                  count: total,
-                  current: current == 'Everywhere',
-                  onTap: () => Navigator.pop(context, const _CityPick()),
-                ),
-              ],
-            ),
-            for (final c in countries) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
-                child: Row(
-                  children: [
-                    Text(c.flag, style: const TextStyle(fontSize: 14)),
-                    const SizedBox(width: 8),
-                    Text(
-                      (real(c.country).isEmpty ? 'Somewhere' : c.country)
-                          .toUpperCase(),
-                      style: tagStyle(context, size: 11.5),
-                    ),
-                  ],
-                ),
-              ),
-              _CityGroup(
-                children: [
-                  for (final city in c.cities)
-                    _CityRow(
-                      title: real(city.city).isEmpty
-                          ? 'Elsewhere in ${real(c.country).isEmpty ? 'the world' : c.country}'
-                          : city.city,
-                      count: city.count,
-                      current: current == city.city,
-                      onTap: () => Navigator.pop(
-                        context,
-                        _CityPick(
-                          city: real(city.city),
-                          country: real(c.country),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CityGroup extends StatelessWidget {
-  final List<Widget> children;
-  const _CityGroup({required this.children});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(
-          alpha: 0.55,
-        ),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        children: [
-          for (final (i, c) in children.indexed) ...[
-            if (i > 0)
-              Divider(
-                height: 1,
-                thickness: 1,
-                indent: 18,
-                endIndent: 18,
-                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.8),
-              ),
-            c,
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _CityRow extends StatelessWidget {
-  final IconData? icon;
-  final String title;
-  final int count;
-  final bool current;
-  final VoidCallback onTap;
-  const _CityRow({
-    this.icon,
-    required this.title,
-    required this.count,
-    this.current = false,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final mint = dark ? const Color(0xFF5BE0B5) : brandDeep;
-    return Pressable(
-      scale: 0.985,
-      onTap: onTap,
-      child: SizedBox(
-        height: 58,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          child: Row(
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 20, color: mint),
-                const SizedBox(width: 12),
-              ],
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                    color: current ? mint : null,
-                  ),
-                ),
-              ),
-              if (current) ...[
-                Icon(Icons.check_rounded, size: 20, color: mint),
-                const SizedBox(width: 10),
-              ],
-              Text('$count', style: display(17, color: theme.hintColor)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}

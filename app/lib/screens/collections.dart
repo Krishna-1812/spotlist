@@ -898,3 +898,126 @@ Future<void> joinWithInvite(BuildContext context, String invite) async {
     }
   }
 }
+
+// ------------------------------------------------------------------ the Lists tab
+/// Every list you keep or share: the ones you made and the ones Spotlist started for you.
+class ListsScreen extends StatelessWidget {
+  const ListsScreen({super.key});
+
+  Future<void> _newList(BuildContext context) async {
+    final c = await showNewListDialog(context);
+    if (c != null && context.mounted) _open(context, c.id);
+  }
+
+  void _open(BuildContext context, int id) {
+    final s = context.read<AppState>();
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => CollectionScreen(id: id)),
+    ).then((_) => s.refreshCollections().catchError((_) {}));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final lists = s.collections;
+    final shared = lists.where((c) => c.members.length > 1).length;
+    return TabPage(
+      title: 'Lists',
+      subtitle: lists.isEmpty
+          ? 'Trips, cravings and plans, shared with friends'
+          : [
+              '${lists.length} ${lists.length == 1 ? 'list' : 'lists'}',
+              if (shared > 0) '$shared shared',
+            ].join(' · '),
+      action: lists.isEmpty
+          ? null
+          : HeaderButton(
+              icon: Icons.add_rounded,
+              label: 'New list',
+              onTap: () => _newList(context),
+            ),
+      onRefresh: () async {
+        await guard(
+          context,
+          () => Future.wait([s.refreshCollections(), s.refreshPolls()]),
+        );
+      },
+      slivers: [
+        if (s.places.length >= 2)
+          SliverToBoxAdapter(child: VotesStrip(polls: s.polls)),
+        if (lists.isEmpty)
+          SliverToBoxAdapter(
+            child: EmptyState(
+              emoji: '📒',
+              title: 'Make your first list',
+              body:
+                  'Group saves into trips, cravings or date ideas, and plan them with friends.',
+              action: MainButton(
+                label: 'New list',
+                icon: Icons.add_rounded,
+                onTap: () => _newList(context),
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            sliver: SliverGrid.count(
+              crossAxisCount: 2,
+              mainAxisSpacing: 14,
+              crossAxisSpacing: 14,
+              childAspectRatio: 0.92,
+              children: [
+                for (final (i, c) in lists.indexed)
+                  FadeSlideIn(
+                    index: i,
+                    child: CollectionCard(
+                      c: c,
+                      onTap: () => _open(context, c.id),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
+            child: Center(
+              child: Semantics(
+                button: true,
+                label: "Join a friend's list",
+                excludeSemantics: true,
+                child: Pressable(
+                  onTap: () => showJoinDialog(context),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          const TextSpan(text: 'Got an invite?  '),
+                          TextSpan(
+                            text: "Join a friend's list",
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.primary,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                      style: TextStyle(
+                        color: Theme.of(context).hintColor,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

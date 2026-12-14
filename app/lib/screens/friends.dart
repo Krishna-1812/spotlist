@@ -168,7 +168,40 @@ void openFriend(BuildContext context, int id) {
   ).push(MaterialPageRoute(builder: (_) => FriendScreen(friendId: id)));
 }
 
-// ------------------------------------------------------------------ the Friends tab on home
+// ------------------------------------------------------------------ the Friends tab
+/// Friends' maps: who's asking, who you swap with, and what they've been saving lately.
+class FriendsScreen extends StatelessWidget {
+  const FriendsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final friends = s.friendsInfo.friends;
+    final spots = friends.fold(0, (n, f) => n + f.places);
+    return TabPage(
+      title: 'Friends',
+      subtitle: friends.isEmpty
+          ? null
+          : [
+              '${friends.length} ${friends.length == 1 ? 'friend' : 'friends'}',
+              if (spots > 0)
+                '$spots ${spots == 1 ? 'spot' : 'spots'} between them',
+            ].join(' · '),
+      action: friends.isEmpty
+          ? null
+          : HeaderButton(
+              icon: Icons.person_add_alt_1_rounded,
+              label: 'Add',
+              onTap: () => showAddFriends(context),
+            ),
+      onRefresh: () async {
+        await guard(context, () => s.refreshFriends().then((_) => true));
+      },
+      slivers: friendsTab(context, s),
+    );
+  }
+}
+
 List<Widget> friendsTab(BuildContext context, AppState s) {
   final info = s.friendsInfo;
   if (!s.friendsLoaded) {

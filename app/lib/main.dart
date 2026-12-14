@@ -13,9 +13,9 @@ import 'models.dart';
 import 'screens/add_link.dart';
 import 'screens/collections.dart';
 import 'screens/friends.dart';
-import 'screens/home.dart';
 import 'screens/import.dart';
 import 'screens/onboarding.dart';
+import 'screens/shell.dart';
 import 'share_inbox.dart';
 import 'state.dart';
 import 'theme.dart';
@@ -144,7 +144,7 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
                   messengerKey.currentState?.showSnackBar(
                     const SnackBar(
                       content: Text(
-                        "Couldn't read the link. Tap Save a link and paste it there.",
+                        "Couldn't read the link. Tap Save and paste it there.",
                       ),
                     ),
                   );
@@ -169,8 +169,8 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
         SnackBar(
           content: Text(
             s.author.isNotEmpty
-                ? "Couldn't pin @${s.author}'s post. Open Save a link to try again with the place name."
-                : "Couldn't pin a link you saved. Open Save a link to try again with the place name.",
+                ? "Couldn't pin @${s.author}'s post. Tap Save to try again with the place name."
+                : "Couldn't pin a link you saved. Tap Save to try again with the place name.",
           ),
         ),
       );
@@ -316,17 +316,8 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
 
   void _openAddLink(String text) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final app = context.read<AppState>();
-      navKey.currentState
-          ?.push(
-            MaterialPageRoute(builder: (_) => AddLinkScreen(initialText: text)),
-          )
-          .then((r) async {
-            if (r is LinkSource && r.places.isNotEmpty) {
-              await app.refreshPlaces();
-              app.showOnMap(r.places);
-            }
-          });
+      final ctx = navKey.currentContext;
+      if (ctx != null) openAddLink(ctx, text: text);
     });
   }
 
@@ -372,7 +363,7 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
       home: !s.ready
           ? const _Splash()
           : s.signedIn
-          ? const HomeScreen()
+          ? const AppShell()
           : const OnboardingScreen(),
     );
   }

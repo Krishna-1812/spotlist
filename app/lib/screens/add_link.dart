@@ -12,11 +12,31 @@ import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
 import 'collections.dart';
+import 'import.dart';
 import 'place_sheet.dart';
 
 enum _Step { input, processing, done, failed }
 
 /// Paste or share a link -> we read it -> places land on your map.
+/// Opens Save a spot, sliding up over the app. When the link pins places, the map flies to them.
+Future<void> openAddLink(BuildContext context, {String? text}) async {
+  final app = context.read<AppState>();
+  final r = await Navigator.of(context).push(
+    MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) => AddLinkScreen(initialText: text),
+    ),
+  );
+  if (r is LinkSource && r.places.isNotEmpty) {
+    try {
+      await app.refreshPlaces();
+    } catch (_) {
+      // the map still flies to what the link found
+    }
+    app.showOnMap(r.places);
+  }
+}
+
 class AddLinkScreen extends StatefulWidget {
   final String? initialText;
   const AddLinkScreen({super.key, this.initialText});
@@ -460,6 +480,8 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
             ),
           ),
         ),
+        const SizedBox(height: 12),
+        FadeSlideIn(index: 6, child: const _OldSaves()),
       ],
     );
   }
@@ -1247,6 +1269,74 @@ class _PostPreview extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The way in for saves kept elsewhere: Instagram's saved posts, Google Maps lists, screenshots.
+class _OldSaves extends StatelessWidget {
+  const _OldSaves();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    const ink = Color(0xFFB9748C);
+    return Semantics(
+      button: true,
+      label: 'Bring in your old saves',
+      child: Pressable(
+        feel: Haptics.tap,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ImportScreen()),
+        ),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: theme.colorScheme.outlineVariant),
+          ),
+          child: Row(
+            children: [
+              Stamp(
+                size: 48,
+                tilt: -4,
+                color: Color.alphaBlend(
+                  ink.withValues(alpha: dark ? 0.30 : 0.16),
+                  theme.colorScheme.surface,
+                ),
+                child: Icon(
+                  Icons.move_to_inbox_rounded,
+                  color: dark ? const Color(0xFFE3A9BD) : ink,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Bring in your old saves', style: display(17.5)),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Instagram saved posts, Google Maps lists, screenshots or a pile of links',
+                      style: TextStyle(
+                        color: theme.hintColor,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: theme.hintColor),
+            ],
+          ),
+        ),
       ),
     );
   }

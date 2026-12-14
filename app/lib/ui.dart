@@ -1468,3 +1468,214 @@ Widget paperStamp(
   elevation: elevation,
   child: Text(emoji, style: TextStyle(fontSize: size * 0.46)),
 );
+
+// ------------------------------------------------------------------ tab pages
+/// A page behind one of the bottom bar's tabs. Its big title scrolls away under a flat bar that then shows the
+/// title small, so the page always says where you are and nothing ever runs under the status bar. Pull down
+/// to [onRefresh].
+class TabPage extends StatefulWidget {
+  final String title;
+  final String? subtitle;
+  final Widget? action;
+  final List<Widget> slivers;
+  final Future<void> Function()? onRefresh;
+  const TabPage({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.action,
+    required this.slivers,
+    this.onRefresh,
+  });
+
+  @override
+  State<TabPage> createState() => _TabPageState();
+}
+
+class _TabPageState extends State<TabPage> {
+  final _scroll = ScrollController();
+
+  /// 0 while the big title shows, 1 once it has gone under the bar.
+  final _small = ValueNotifier<double>(0);
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      final t = ((_scroll.offset - 30) / 24).clamp(0.0, 1.0);
+      if (t != _small.value) _small.value = t;
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    _small.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final top = MediaQuery.paddingOf(context).top;
+    final bg = theme.scaffoldBackgroundColor;
+    Widget list = CustomScrollView(
+      controller: _scroll,
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, top + 16, 16, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          widget.title,
+                          style: display(36, weight: FontWeight.w800),
+                        ),
+                      ),
+                      if (widget.subtitle != null) ...[
+                        const SizedBox(height: 5),
+                        Text(
+                          widget.subtitle!,
+                          style: TextStyle(
+                            color: theme.hintColor,
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            height: 1.3,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (widget.action != null) ...[
+                  const SizedBox(width: 12),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: widget.action!,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        ...widget.slivers,
+        const SliverToBoxAdapter(child: SizedBox(height: 32)),
+      ],
+    );
+    if (widget.onRefresh != null) {
+      list = RefreshIndicator(
+        onRefresh: widget.onRefresh!,
+        edgeOffset: top + 8,
+        color: theme.colorScheme.primary,
+        backgroundColor: theme.colorScheme.surface,
+        child: list,
+      );
+    }
+    return Scaffold(
+      body: Stack(
+        children: [
+          list,
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              child: ValueListenableBuilder<double>(
+                valueListenable: _small,
+                builder: (context, t, _) => Column(
+                  children: [
+                    Container(height: top, color: bg),
+                    Opacity(
+                      opacity: t,
+                      child: Container(
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: bg,
+                          border: Border(
+                            bottom: BorderSide(
+                              color: theme.colorScheme.outlineVariant,
+                              width: 0.8,
+                            ),
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: ExcludeSemantics(
+                          child: Transform.translate(
+                            offset: Offset(0, (1 - t) * 6),
+                            child: Text(
+                              widget.title,
+                              style: display(17, weight: FontWeight.w800),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The one action a tab's title carries ("Join", "Add"): a small tinted pill, quieter than a main button.
+class HeaderButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const HeaderButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final fg = dark ? brand : brandDeep;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Pressable(
+        onTap: onTap,
+        feel: Haptics.tap,
+        child: Container(
+          height: 40,
+          padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
+          decoration: BoxDecoration(
+            color: brand.withValues(alpha: dark ? 0.18 : 0.12),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 18, color: fg),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  color: fg,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

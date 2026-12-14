@@ -40,10 +40,13 @@ class AppState extends ChangeNotifier {
   List<CountryGroup> countries = [];
   List<Collection> collections = [];
 
-  /// Places the map should zoom to next (set after "See on map"); the map clears it once shown.
+  /// Places the map should zoom to next (set after "See on map"); the map clears it once shown. The app's
+  /// frame switches to the map for it. [focusFresh]: they were just saved, so their pins ripple.
   List<Place>? focusRequest;
-  void showOnMap(List<Place> ps) {
+  bool focusFresh = true;
+  void showOnMap(List<Place> ps, {bool fresh = true}) {
     focusRequest = ps;
+    focusFresh = fresh;
     notifyListeners();
   }
 

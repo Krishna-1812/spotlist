@@ -396,8 +396,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   icon: Icons.lock_open_rounded,
                   color: const Color(0xFFC9964F),
                   title: 'Keep your account safe',
-                  subtitle:
-                      'Add Google or an email. Without one, a new phone means starting over',
+                  subtitle: s.googleReady
+                      ? 'Add Google or an email. Without one, a new phone means starting over'
+                      : 'Add an email and password. Without one, a new phone means starting over',
                   onTap: () => showSecureSheet(context),
                 ),
               if (me?.google == true)
@@ -409,7 +410,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ? 'Continue with Google on any phone'
                       : 'Continue with Google as ${me.email}',
                 ),
-              if (me != null && me.canSignInElsewhere && !me.google)
+              if (me != null &&
+                  me.canSignInElsewhere &&
+                  !me.google &&
+                  s.googleReady)
                 _Row(
                   icon: Icons.add_moderator_rounded,
                   color: const Color(0xFF5A8DB8),

@@ -204,6 +204,8 @@ flow; the test fakes the share plugin and location there.
 
 ## 9. Open items
 
+- **Production readiness:** `PRODUCTION_READINESS.md` (audit of 2026-12-14) lists what was checked, fixed and is
+  still left. Its server fixes (SSRF guard, Maps pin fallback) are live only once the server is deployed.
 - **Voice input on a real iPhone** is untested (the simulator's audio crashes on the second mic tap; simulator-only).
 - **iPhone install on the owner's phone**: waits on adding their Apple ID in Xcode and plugging the phone in
   (README "iPhone" section). Free-ID installs expire after 7 days.

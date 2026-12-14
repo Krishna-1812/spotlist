@@ -488,8 +488,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(width: 10),
+                // The key is for the device tests (integration_test/).
                 Pressable(
-                  key: const ValueKey('open-settings'), // used by the device tests
+                  key: const ValueKey('open-settings'),
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(builder: (_) => const SettingsScreen()),

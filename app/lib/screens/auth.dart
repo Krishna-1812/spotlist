@@ -365,11 +365,15 @@ class _AuthViewState extends State<AuthView> {
 
   Widget _chooseStage(ThemeData theme) {
     final s = context.read<AppState>();
+    // Only once the server has Google's client IDs (SIGN_IN_SETUP.md); until then the button could only say no.
+    final google = context.select<AppState, bool>((s) => s.googleReady);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        GoogleButton(busy: googleBusy, onTap: busy ? null : _google),
-        const SizedBox(height: 12),
+        if (google) ...[
+          GoogleButton(busy: googleBusy, onTap: busy ? null : _google),
+          const SizedBox(height: 12),
+        ],
         MainButton(
           label: 'Continue with email',
           icon: Icons.mail_rounded,
@@ -1555,14 +1559,15 @@ class _SecureSheetState extends State<_SecureSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final me = context.watch<AppState>().me;
+    final app = context.watch<AppState>();
+    final me = app.me;
     final theme = Theme.of(context);
     return SheetCard(
       title: 'Keep your places safe',
       subtitle:
           'Add a way back in, so a new phone or a lost one never costs you a save.',
       children: [
-        if (me?.google != true) ...[
+        if (me?.google != true && app.googleReady) ...[
           GoogleButton(busy: googleBusy, onTap: _google),
           const SizedBox(height: 12),
         ],

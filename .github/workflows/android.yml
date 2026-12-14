@@ -61,8 +61,23 @@ jobs:
       - name: Tests
         run: flutter test
 
+      # gradle.properties asks for 8 GB (fine on the Mac); private-repo runners have about 7 GB in all, and the
+      # emulator needs room after the build. The user-level file wins over the project's, for CI only.
+      - name: Fit Gradle to the runner's memory
+        run: |
+          mkdir -p ~/.gradle
+          echo 'org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError' >> ~/.gradle/gradle.properties
+          free -h
+
       - name: Build APK
         run: flutter build apk --release --dart-define=SPOTLIST_SERVER=$SPOTLIST_SERVER
+
+      - name: Stop the Gradle and Kotlin background processes
+        run: |
+          (cd android && ./gradlew --stop) || true
+          pkill -f GradleDaemon || true
+          pkill -f KotlinCompileDaemon || true
+          free -h
 
       - uses: actions/upload-artifact@v5
         with:
@@ -90,6 +105,8 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_7
+          cores: 2
+          ram-size: 2048M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           working-directory: app

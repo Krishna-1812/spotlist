@@ -16,9 +16,24 @@ from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Re
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import account, autolist, backup, chat, db, extract, friends, identity, importer, invite, legal, locate, places, polls, ratings
+from . import account, autolist, backup, chat, db, extract, friends, identity, importer, invite, legal, locate, netguard, places, polls, ratings
 
 app = FastAPI(title="Spotlist API", version="0.1.0")
+
+_SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-Frame-Options": "DENY",  # the invite, vote and account pages are never meant to be framed
+}
+
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    response = await call_next(request)
+    for k, v in _SECURITY_HEADERS.items():
+        response.headers.setdefault(k, v)
+    return response
+
 log = logging.getLogger("spotlist")
 db.init()
 
@@ -689,7 +704,9 @@ def process_source(source_id: int, pasted: str = "", *, dig: bool = True) -> Non
     meta: dict = {}
     checked: list[dict] = []
     try:
-        with httpx.Client(timeout=20, headers={"User-Agent": extract.BROWSER_UA}) as http:
+        # Every request, redirects included, must stay on the public internet (see netguard).
+        with httpx.Client(timeout=20, headers={"User-Agent": extract.BROWSER_UA},
+                          event_hooks={"request": [netguard.guard]}) as http:
             if s["kind"] == "google_maps":
                 m = _maps_place(s["url"], hint, http)
                 found.append((m, TYPE_FROM_PROVIDER.get(m.primary_type, "other"), "", {}, locate.Evidence(via="maps")))

@@ -629,3 +629,10 @@ def test_privacy_page_is_public_and_names_the_delete_path(client):
     r = client.get("/privacy")
     assert r.status_code == 200 and "text/html" in r.headers["content-type"]
     assert "Delete account" in r.text and "—" not in r.text
+
+
+def test_responses_carry_security_headers(client):
+    r = client.get("/privacy")
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["x-frame-options"] == "DENY"
+    assert r.headers["referrer-policy"] == "strict-origin-when-cross-origin"

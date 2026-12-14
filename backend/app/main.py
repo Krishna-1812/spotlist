@@ -954,7 +954,7 @@ def get_place(pid: int, u=Depends(current_user)):
         out["sources"] = [dict(r) for r in c.execute(
             "SELECT s.id, s.url, s.kind, s.title, s.author, s.thumbnail_url, ps.evidence FROM sources s "
             "JOIN place_sources ps ON ps.source_id = s.id WHERE ps.place_id = ?" + ("" if mine else
-            " AND s.kind != 'screenshot'"), (pid,))]
+            " AND s.kind != 'screenshot'") + " ORDER BY s.created_at, s.id", (pid,))]
         for src in out["sources"]:
             src["evidence"] = json.loads(src["evidence"]) if src["evidence"] else {}
         out["collections"] = [dict(r) for r in c.execute(

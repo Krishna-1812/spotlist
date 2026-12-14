@@ -151,6 +151,21 @@ void main() {
       await wait(t, 3000); // map tiles at the new spot
       await shot(t, '08-home-with-place');
 
+      // the place's own sheet: why it was saved, Directions first, and a quiet Like that fills in
+      final row = find.textContaining('Eiffel').last;
+      await t.ensureVisible(row);
+      await wait(t, 300);
+      await t.tap(row);
+      await waitFor(t, find.text('Directions'), what: 'the place sheet');
+      await wait(t, 1500);
+      await shot(t, '08b-place');
+      await tapText(t, 'Like');
+      await waitFor(t, find.text('Liked'), what: 'the like to land');
+      await wait(t, 800);
+      await t.binding
+          .handlePopRoute(); // the system back gesture closes the sheet
+      await wait(t, 1200);
+
       await tapText(t, 'Lists');
       await tapText(t, 'New list');
       await waitFor(t, find.text('Create'));

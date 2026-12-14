@@ -103,6 +103,7 @@ class Place {
   final double?
   rank; // order among places with the same verdict (higher is better)
   final double? visitedAt; // epoch seconds
+  final double? createdAt; // when it was saved, epoch seconds
   final int? distanceM;
   final List<SourceRef> sources;
   final List<CollectionRef> collections;
@@ -143,6 +144,7 @@ class Place {
     this.verdict = '',
     this.rank,
     this.visitedAt,
+    this.createdAt,
     this.distanceM,
     this.sources = const [],
     this.collections = const [],
@@ -191,6 +193,7 @@ class Place {
       verdict: _s(j['verdict']),
       rank: (j['rank'] as num?)?.toDouble(),
       visitedAt: (j['visited_at'] as num?)?.toDouble(),
+      createdAt: (j['created_at'] as num?)?.toDouble(),
       distanceM: j['distance_m'] as int?,
       sources: sources,
       sourceKind: first('source_kind', (s) => s.kind),
@@ -209,6 +212,9 @@ class Place {
     );
   }
 
+  /// Who posted what it was saved from, as people know them ("@blrfood", "Bangalore Food Walks").
+  String get creator => creatorName(sourceKind, sourceAuthor);
+
   /// Came from a video post (a reel, a TikTok, a YouTube video).
   bool get fromVideo =>
       const {'instagram', 'tiktok', 'youtube'}.contains(sourceKind);
@@ -224,7 +230,7 @@ class Place {
               .first
               .replaceAll(RegExp(r'[.]$'), '');
     final line = [
-      if (sourceAuthor.isNotEmpty) sourceAuthor,
+      if (creator.isNotEmpty) creator,
       if (what.isNotEmpty) what,
     ].join(' · ');
     return line.isNotEmpty
@@ -251,6 +257,11 @@ class SourceRef {
     this.thumbnailUrl,
     this.evidence,
   );
+  String get creator => creatorName(kind, author);
+
+  /// "Instagram", "TikTok", "YouTube", "Google Maps", a website's name, or "Your screenshot".
+  String get label => sourceLabel(kind, url);
+
   factory SourceRef.fromJson(Map<String, dynamic> j) => SourceRef(
     j['id'] as int,
     _s(j['url']),
@@ -261,6 +272,25 @@ class SourceRef {
     Evidence.fromJson(j['evidence']),
   );
 }
+
+/// An Instagram author is a username, shown with its @; TikTok and YouTube give a display name, shown as it is.
+String creatorName(String kind, String author) {
+  final a = author.trim();
+  if (a.isEmpty) return '';
+  return kind == 'instagram' && !a.startsWith('@') ? '@$a' : a;
+}
+
+String sourceLabel(String kind, String url) => switch (kind) {
+  'instagram' => 'Instagram',
+  'tiktok' => 'TikTok',
+  'youtube' => 'YouTube',
+  'google_maps' || 'maps' => 'Google Maps',
+  'screenshot' => 'Your screenshot',
+  _ => switch (Uri.tryParse(url)?.host ?? '') {
+    '' => 'The web',
+    final host => host.replaceFirst(RegExp(r'^(www|m)\.'), ''),
+  },
+};
 
 class CollectionRef {
   final int id;

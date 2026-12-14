@@ -284,79 +284,91 @@ class SoftButton extends StatelessWidget {
   }
 }
 
-/// A round icon button with a caption under it (the place sheet's action row).
-class RoundAction extends StatelessWidget {
+/// One of a row of equal tiles under a place: an icon over a short label. The row's main action is [filled]; the
+/// others are quiet, and a toggle that is on ([active]) takes a tint of [activeColor] and pops as it turns on.
+class ActionTile extends StatelessWidget {
   final IconData icon;
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final bool filled;
   final bool active;
-  final Color? activeColor;
-  final Color? idleColor;
+  final Color activeColor;
+
+  /// For a toggle: whether it is on (read out by screen readers); null for a plain button.
+  final bool? toggled;
   final void Function()? feel;
-  const RoundAction({
+  const ActionTile({
     super.key,
     required this.icon,
     required this.label,
     required this.onTap,
+    this.filled = false,
     this.active = false,
-    this.activeColor,
-    this.idleColor,
+    this.activeColor = brand,
+    this.toggled,
     this.feel = Haptics.tap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final c = activeColor ?? brand;
-    return Pressable(
-      onTap: onTap,
-      feel: feel,
-      child: SizedBox(
-        width: 74,
-        child: Column(
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutBack,
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: active
-                    ? c
-                    : (idleColor ?? scheme.surfaceContainerHighest),
-                shape: BoxShape.circle,
-                boxShadow: active
-                    ? [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.14),
-                          blurRadius: 14,
-                          offset: const Offset(0, 6),
-                        ),
-                      ]
-                    : null,
-              ),
-              child: _Burst(
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final bg = filled
+        ? brandDeep
+        : active
+        ? Color.alphaBlend(
+            activeColor.withValues(alpha: dark ? 0.26 : 0.15),
+            scheme.surface,
+          )
+        : scheme.surfaceContainerHighest;
+    final fg = filled ? Colors.white : scheme.onSurface;
+    return Semantics(
+      button: true,
+      toggled: toggled,
+      label: label,
+      excludeSemantics: true,
+      child: Pressable(
+        onTap: onTap,
+        feel: feel,
+        scale: 0.94,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+          height: 64,
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _Burst(
                 on: active,
-                color: c,
+                color: activeColor,
                 child: Icon(
                   icon,
-                  color: active ? Colors.white : scheme.onSurface,
-                  size: 24,
+                  size: 23,
+                  color: filled ? Colors.white : (active ? activeColor : fg),
                 ),
               ),
-            ),
-            const SizedBox(height: 7),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurface,
+              const SizedBox(height: 5),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.1,
+                    color: fg,
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -19,18 +19,22 @@ class _Toggle extends StatefulWidget {
 class _ToggleState extends State<_Toggle> {
   bool on = false;
   @override
-  Widget build(BuildContext context) => RoundAction(
-    icon: Icons.favorite,
-    label: 'Like',
-    active: on,
-    onTap: () => setState(() => on = !on),
+  Widget build(BuildContext context) => SizedBox(
+    width: 90,
+    child: ActionTile(
+      icon: Icons.favorite,
+      label: 'Like',
+      active: on,
+      toggled: on,
+      onTap: () => setState(() => on = !on),
+    ),
   );
 }
 
 void main() {
   setUp(() => Haptics.enabled = false);
 
-  testWidgets('a round action draws at rest and through its burst', (t) async {
+  testWidgets('an action tile draws at rest and through its burst', (t) async {
     await t.pumpWidget(_host(const _Toggle()));
     expect(t.takeException(), isNull);
     await t.tap(find.text('Like'));

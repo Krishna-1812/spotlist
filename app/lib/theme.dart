@@ -252,5 +252,8 @@ ThemeData buildTheme(Brightness b) {
   );
 }
 
-String fmtDistance(int m) =>
-    m < 1000 ? '$m m' : '${(m / 1000).toStringAsFixed(1)} km';
+String fmtDistance(int m) => m < 1000
+    ? '$m m'
+    : m < 10000
+    ? '${(m / 1000).toStringAsFixed(1)} km'
+    : '${(m / 1000).round()} km';

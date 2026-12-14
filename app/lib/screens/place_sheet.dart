@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:provider/provider.dart';
 
 import '../api.dart';
 import '../haptics.dart';
+import '../hours.dart';
 import '../models.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -10,6 +12,7 @@ import '../ui.dart';
 import '../widgets.dart';
 import 'collections.dart';
 import 'friends.dart';
+import 'home_map.dart' show kmBetween, pointOf;
 import 'rate.dart';
 
 Future<void> showPlaceSheet(BuildContext context, int placeId) =>
@@ -39,6 +42,7 @@ class _PlaceDetailState extends State<PlaceDetail> {
   Place? place;
   String? error;
   bool _stampNow = false; // just ticked "been": the ink mark lands with a thump
+  bool _copying = false; // saving a friend's place to my own map
 
   @override
   void initState() {
@@ -66,8 +70,9 @@ class _PlaceDetailState extends State<PlaceDetail> {
           controller: ctl,
           autofocus: true,
           maxLines: 5,
+          textCapitalization: TextCapitalization.sentences,
           decoration: const InputDecoration(
-            hintText: 'Add a note about this place',
+            hintText: 'Who told you about it, what to order, when to go',
           ),
         ),
         actions: [
@@ -93,18 +98,53 @@ class _PlaceDetailState extends State<PlaceDetail> {
     }
   }
 
+  /// A friend's place onto my own map.
+  Future<void> _copy() async {
+    final s = context.read<AppState>();
+    final p = place!;
+    setState(() => _copying = true);
+    final mine = await guard(context, () => s.api.copyPlace(p.id));
+    if (!mounted) return;
+    setState(() => _copying = false);
+    if (mine == null) return;
+    Haptics.celebrate();
+    s.refreshPlaces().catchError((_) {});
+    toast(context, '${p.name} is on your map now');
+    _load();
+  }
+
+  /// Metres from where the phone last was, when it let us look.
+  int? _metres(Place p) {
+    final here = context.read<AppState>().here;
+    if (here == null || !p.hasLocation) return null;
+    return (kmBetween(LatLng(here.lat, here.lng), pointOf(p)) * 1000).round();
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (error != null) return Center(child: Text(error!));
+    if (error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text(error!, textAlign: TextAlign.center),
+        ),
+      );
+    }
     final p = place;
-    if (p == null)
+    if (p == null) {
       return const Center(child: CircularProgressIndicator(color: brand));
+    }
     final state = context.read<AppState>();
     final theme = Theme.of(context);
-    final hint = theme.hintColor;
-    final tc = typeColor(p.type);
+    final metres = _metres(p);
+    // Open or closed only when the place keeps the phone's time: near enough to be in the same time zone.
+    final hours = openState(
+      p.openingHours,
+      DateTime.now(),
+      local: metres != null && metres < 150000,
+    );
 
-    // Optimistic: the button flips (with its feel and burst) the moment it's tapped; the server catches up, and a
+    // Optimistic: the tile flips (with its feel and burst) the moment it's tapped; the server catches up, and a
     // failure puts it back.
     Future<void> toggle({required bool like}) async {
       final before = place!;
@@ -134,449 +174,274 @@ class _PlaceDetailState extends State<PlaceDetail> {
       }
     }
 
+    final first = p.sources.firstOrNull;
+    final others = p.sources.skip(1).toList();
+    final dugUp = [
+      for (final s in p.sources)
+        if (s.evidence.isDugUp) s,
+    ];
+    final hasWhere =
+        p.hasLocation ||
+        p.address.isNotEmpty ||
+        p.openingHours.isNotEmpty ||
+        p.website.isNotEmpty ||
+        p.phone.isNotEmpty;
+
     return ListView(
       controller: widget.scroll,
-      padding: const EdgeInsets.fromLTRB(0, 0, 0, 40),
+      padding: const EdgeInsets.fromLTRB(0, 2, 0, 44),
       children: [
-        if (p.hasLocation)
-          FadeSlideIn(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Pressable(
-                scale: 0.98,
-                onTap: () => openUrl(context, mapsLinkFor(p)),
-                child: MiniMap(
-                  places: [p],
-                  height: 150,
-                  radius: BorderRadius.circular(24),
-                  zoom: 15.5,
-                ),
-              ),
-            ),
-          ),
+        if (!p.mine && p.owner != null) _FromFriend(place: p),
         FadeSlideIn(
-          index: 1,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Ticket(
-                  top: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      18,
-                      20,
-                      p.visited ? 84 : 18,
-                      18,
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Stamp.type(
-                          context,
-                          type: p.type,
-                          emoji: p.emoji,
-                          size: 66,
-                          tilt: stampTilt(p.id, max: 5),
-                          elevation: 1.5,
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                p.typeLabel.toUpperCase(),
-                                style: tagStyle(context, color: tc),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                p.name,
-                                style: display(26, weight: FontWeight.w800),
-                              ),
-                              if (p.rating != null ||
-                                  p.priceHint.isNotEmpty) ...[
-                                const SizedBox(height: 9),
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
-                                  children: [
-                                    if (p.rating != null)
-                                      Pill(
-                                        '${p.rating!.toStringAsFixed(1)}${p.ratingCount != null ? ' · ${_compact(p.ratingCount!)}' : ''}',
-                                        icon: Icons.star_rounded,
-                                        color: const Color(0xFFC9964F),
-                                      ),
-                                    if (p.priceHint.isNotEmpty)
-                                      Pill(p.priceHint, color: leaf),
-                                  ],
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  bottom: Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (p.where.isNotEmpty)
-                          Row(
-                            children: [
-                              Icon(Icons.place_rounded, size: 14, color: hint),
-                              const SizedBox(width: 5),
-                              Expanded(
-                                child: Text(
-                                  p.where.toUpperCase(),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: tagStyle(context),
-                                ),
-                              ),
-                            ],
-                          ),
-                        if (p.mine) ...[
-                          const SizedBox(height: 16),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              RoundAction(
-                                icon: p.liked
-                                    ? Icons.favorite_rounded
-                                    : Icons.favorite_border_rounded,
-                                label: p.liked ? 'Liked' : 'Like',
-                                active: p.liked,
-                                activeColor: rose,
-                                idleColor: theme.colorScheme.surface,
-                                feel: null,
-                                onTap: () => toggle(like: true),
-                              ),
-                              RoundAction(
-                                icon: p.visited
-                                    ? Icons.check_circle_rounded
-                                    : Icons.check_circle_outline_rounded,
-                                label: p.visited ? 'Been here' : 'Been?',
-                                active: p.visited,
-                                activeColor: leaf,
-                                idleColor: theme.colorScheme.surface,
-                                feel: null,
-                                onTap: () => toggle(like: false),
-                              ),
-                              RoundAction(
-                                icon: Icons.playlist_add_rounded,
-                                label: 'Add to list',
-                                idleColor: theme.colorScheme.surface,
-                                onTap: () async {
-                                  await showAddToListSheet(context, [p.id]);
-                                  _load();
-                                },
-                              ),
-                              RoundAction(
-                                icon: Icons.directions_rounded,
-                                label: 'Directions',
-                                active: true,
-                                activeColor: const Color(0xFF5A8DB8),
-                                onTap: () => openUrl(context, mapsLinkFor(p)),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                if (p.visited)
-                  Positioned(
-                    right: 12,
-                    top: 18,
-                    child: RubberStamp(
-                      key: ValueKey('been-${p.verdict}'),
-                      text: p.verdict == 'loved' ? 'LOVED IT' : 'BEEN HERE',
-                      sub: _stampDate(p.visitedAt),
-                      color: p.verdict == 'loved' ? rose : leaf,
-                      animate: _stampNow,
-                    ),
-                  ),
-              ],
+            child: Ticket(
+              top: _TicketTop(
+                place: p,
+                metres: metres,
+                hours: hours,
+                mark: !p.visited
+                    ? null
+                    : RubberStamp(
+                        key: ValueKey('been-${p.verdict}'),
+                        text: p.verdict == 'loved' ? 'LOVED IT' : 'BEEN HERE',
+                        sub: _stampDate(p.visitedAt),
+                        color: p.verdict == 'loved' ? rose : leaf,
+                        animate: _stampNow,
+                      ),
+              ),
+              bottom: _TicketMemory(place: p, source: first),
             ),
           ),
         ),
-        const SizedBox(height: 18),
-        if (!p.mine && p.owner != null)
-          FadeSlideIn(
-            index: 2,
-            child: _FriendsSave(place: p, onSaved: _load),
+        FadeSlideIn(
+          index: 1,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: p.mine
+                ? Row(
+                    children: [
+                      Expanded(
+                        child: ActionTile(
+                          icon: Icons.directions_rounded,
+                          label: 'Directions',
+                          filled: true,
+                          onTap: () => openUrl(context, mapsLinkFor(p)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ActionTile(
+                          icon: p.liked
+                              ? Icons.favorite_rounded
+                              : Icons.favorite_border_rounded,
+                          label: p.liked ? 'Liked' : 'Like',
+                          active: p.liked,
+                          toggled: p.liked,
+                          activeColor: rose,
+                          feel: null,
+                          onTap: () => toggle(like: true),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ActionTile(
+                          icon: p.visited
+                              ? Icons.check_circle_rounded
+                              : Icons.check_circle_outline_rounded,
+                          label: p.visited ? 'Been' : 'Been?',
+                          active: p.visited,
+                          toggled: p.visited,
+                          activeColor: leaf,
+                          feel: null,
+                          onTap: () => toggle(like: false),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ActionTile(
+                          icon: Icons.playlist_add_rounded,
+                          label: p.collections.isEmpty
+                              ? 'Add to list'
+                              : 'Lists',
+                          onTap: () async {
+                            await showAddToListSheet(context, [p.id]);
+                            _load();
+                          },
+                        ),
+                      ),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: p.myCopy != null
+                            ? ActionTile(
+                                icon: Icons.check_rounded,
+                                label: 'On your map too',
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  showPlaceSheet(context, p.myCopy!);
+                                },
+                              )
+                            : ActionTile(
+                                icon: _copying
+                                    ? Icons.hourglass_top_rounded
+                                    : Icons.bookmark_add_rounded,
+                                label: 'Save to my map',
+                                filled: true,
+                                onTap: _copying ? null : _copy,
+                              ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ActionTile(
+                          icon: Icons.directions_rounded,
+                          label: 'Directions',
+                          onTap: () => openUrl(context, mapsLinkFor(p)),
+                        ),
+                      ),
+                    ],
+                  ),
           ),
+        ),
         if (p.friends.any((f) => f.placeId != p.id))
           FadeSlideIn(
-            index: 3,
-            child: _FriendsWhoSaved(
-              friends: [
-                for (final f in p.friends)
-                  if (f.placeId != p.id) f,
-              ],
+            index: 2,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: _FriendsWhoSaved(
+                friends: [
+                  for (final f in p.friends)
+                    if (f.placeId != p.id) f,
+                ],
+              ),
             ),
           ),
         if (p.mine && p.visited) ...[
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
           FadeSlideIn(
-            index: 3,
+            index: 2,
             child: PlaceScoreCard(
               place: p,
               onRated: (u) => setState(() => place = _merge(u)),
             ),
           ),
         ],
-        if (p.summary.isNotEmpty)
-          _Card(
-            title: 'Why it was saved',
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 3.5,
-                  height: 44,
-                  margin: const EdgeInsets.only(right: 12, top: 2),
-                  decoration: BoxDecoration(
-                    color: brand,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    p.summary,
-                    style: const TextStyle(fontSize: 15.5, height: 1.5),
-                  ),
-                ),
-              ],
-            ),
-          ),
         if (p.recommended.isNotEmpty)
-          _Card(
-            title: 'What to try',
+          _Section(
+            label: 'What to try',
             child: Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
                 for (final r in p.recommended)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: tc.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Text(
-                      r,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13.5,
-                      ),
-                    ),
-                  ),
+                  _TryChip(r, color: typeColor(p.type)),
               ],
             ),
           ),
         if (p.mine)
-          _Card(
-            title: 'Your note',
-            onTap: _editNote,
-            trailing: Icon(Icons.edit_rounded, size: 18, color: hint),
-            child: Text(
-              p.note.isEmpty
-                  ? 'Add a note: who told you about it, what to order, when to go…'
-                  : p.note,
-              style: TextStyle(
-                color: p.note.isEmpty ? hint : null,
-                fontSize: 15,
-                height: 1.45,
-                fontStyle: p.note.isEmpty ? FontStyle.italic : null,
-              ),
-            ),
-          ),
-        if (p.openingHours.isNotEmpty)
-          _Card(
-            title: 'Opening hours',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final h in p.openingHours)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2.5),
+          _Section(
+            label: 'Your note',
+            action: p.note.isEmpty ? null : 'Edit',
+            onAction: _editNote,
+            child: p.note.isEmpty
+                ? _AddNote(onTap: _editNote)
+                : Pressable(
+                    scale: 0.99,
+                    onTap: _editNote,
                     child: Text(
-                      h,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurface.withValues(
-                          alpha: 0.8,
-                        ),
+                      p.note,
+                      style: const TextStyle(fontSize: 15.5, height: 1.5),
+                    ),
+                  ),
+          ),
+        if (hasWhere)
+          _Section(
+            label: 'Where',
+            child: Column(
+              children: [
+                if (p.hasLocation)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Pressable(
+                      scale: 0.98,
+                      onTap: () => openUrl(context, mapsLinkFor(p)),
+                      child: MiniMap(
+                        places: [p],
+                        height: 150,
+                        radius: BorderRadius.circular(20),
+                        zoom: 15.5,
                       ),
                     ),
                   ),
-              ],
-            ),
-          ),
-        if (p.address.isNotEmpty || p.website.isNotEmpty || p.phone.isNotEmpty)
-          _Card(
-            title: 'Details',
-            padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
-            child: Column(
-              children: [
                 if (p.address.isNotEmpty)
-                  _DetailRow(
-                    icon: Icons.place_rounded,
+                  _InfoRow(
+                    icon: Icons.place_outlined,
                     text: p.address,
-                    color: brand,
                     onTap: () => openUrl(context, mapsLinkFor(p)),
                   ),
+                if (p.openingHours.isNotEmpty)
+                  _HoursRow(lines: p.openingHours, now: hours),
                 if (p.website.isNotEmpty)
-                  _DetailRow(
+                  _InfoRow(
                     icon: Icons.language_rounded,
-                    text: p.website.replaceFirst(
-                      RegExp(r'^https?://(www\.)?'),
-                      '',
-                    ),
-                    color: const Color(0xFF5A8DB8),
+                    text: p.website
+                        .replaceFirst(RegExp(r'^https?://(www\.)?'), '')
+                        .replaceFirst(RegExp(r'/$'), ''),
                     onTap: () => openUrl(context, p.website),
                   ),
                 if (p.phone.isNotEmpty)
-                  _DetailRow(
-                    icon: Icons.call_rounded,
+                  _InfoRow(
+                    icon: Icons.call_outlined,
                     text: p.phone,
-                    color: leaf,
                     onTap: () => openUrl(context, 'tel:${p.phone}'),
                   ),
               ],
             ),
           ),
         if (p.collections.isNotEmpty)
-          _Card(
-            title: 'In your lists',
+          _Section(
+            label: 'In your lists',
             child: Wrap(
               spacing: 8,
               runSpacing: 8,
+              children: [for (final c in p.collections) _ListChip(c)],
+            ),
+          ),
+        if (others.isNotEmpty || dugUp.isNotEmpty)
+          _Section(
+            label: others.isNotEmpty ? 'Also saved from' : 'How it was found',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final c in p.collections)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: nameColor('${c.id}${c.title}'),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Text(
-                      '${c.emoji} ${c.title}'.trim(),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13.5,
-                      ),
-                    ),
+                for (final s in others)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _SourceLine(source: s),
+                  ),
+                for (final s in dugUp)
+                  EvidenceCard(
+                    evidence: s.evidence,
+                    margin: const EdgeInsets.only(bottom: 10),
                   ),
               ],
             ),
           ),
-        if (p.sources.isNotEmpty) ...[
-          const SectionLabel('Saved from'),
-          for (final src in p.sources) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Pressable(
-                scale: 0.98,
-                onTap: () => openUrl(context, src.url),
-                child: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(
-                      alpha: 0.7,
-                    ),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: SizedBox(
-                          width: 48,
-                          height: 60,
-                          child: src.thumbnailUrl.isEmpty
-                              ? Container(
-                                  decoration: const BoxDecoration(color: brand),
-                                  child: const Icon(
-                                    Icons.link_rounded,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : Image.network(
-                                  src.thumbnailUrl,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => Container(
-                                    decoration: const BoxDecoration(
-                                      color: brand,
-                                    ),
-                                    child: const Icon(
-                                      Icons.play_arrow_rounded,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              src.title.isNotEmpty ? src.title : src.url,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
-                              ),
-                            ),
-                            if (src.author.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 3),
-                                child: Text(
-                                  '@${src.author}',
-                                  style: TextStyle(
-                                    color: hint,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      Icon(Icons.open_in_new_rounded, size: 18, color: hint),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            if (src.evidence.isDugUp)
-              EvidenceCard(
-                evidence: src.evidence,
-                margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-              ),
-          ],
-        ],
         if (p.mine)
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+            padding: const EdgeInsets.only(top: 26),
             child: Center(
               child: TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: brandDeep),
-                icon: const Icon(Icons.delete_outline_rounded),
+                style: TextButton.styleFrom(
+                  foregroundColor: theme.hintColor,
+                  textStyle: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
+                icon: const Icon(Icons.delete_outline_rounded, size: 19),
                 label: const Text('Remove from my saves'),
                 onPressed: () {
                   Haptics.thud();
@@ -590,10 +455,6 @@ class _PlaceDetailState extends State<PlaceDetail> {
     );
   }
 
-  static String _compact(int n) =>
-      n >= 1000 ? '${(n / 1000).toStringAsFixed(n >= 10000 ? 0 : 1)}k' : '$n';
-
-  // PATCH returns the bare place; keep the detail-only fields we already have.
   static const _mon = [
     'JAN',
     'FEB',
@@ -615,6 +476,7 @@ class _PlaceDetailState extends State<PlaceDetail> {
     return '${d.day} ${_mon[d.month - 1]} ${d.year}';
   }
 
+  // PATCH returns the bare place; keep the detail-only fields we already have.
   Place _merge(Place u, {bool? liked, bool? visited}) {
     final p = place!;
     return Place(
@@ -642,7 +504,10 @@ class _PlaceDetailState extends State<PlaceDetail> {
       verdict: visited == false ? '' : u.verdict,
       rank: visited == false ? null : u.rank,
       visitedAt: u.visitedAt,
+      createdAt: u.createdAt ?? p.createdAt,
       sources: p.sources,
+      sourceKind: p.sourceKind,
+      sourceAuthor: p.sourceAuthor,
       collections: p.collections,
       mine: p.mine,
       friends: p.friends,
@@ -652,205 +517,784 @@ class _PlaceDetailState extends State<PlaceDetail> {
   }
 }
 
-/// A titled section of the place sheet.
-class _Card extends StatelessWidget {
-  final String title;
-  final Widget child;
-  final Widget? trailing;
-  final VoidCallback? onTap;
-  final EdgeInsets padding;
-  const _Card({
-    required this.title,
-    required this.child,
-    this.trailing,
-    this.onTap,
-    this.padding = const EdgeInsets.fromLTRB(16, 14, 16, 16),
-  });
+const _nb = '\u00a0'; // a space a line never breaks at
+
+String _compact(int n) =>
+    n >= 1000 ? '${(n / 1000).toStringAsFixed(n >= 10000 ? 0 : 1)}k' : '$n';
+
+/// "today", "yesterday", "3 weeks ago": when a save went on the map.
+String savedWhen(double at) {
+  final days = DateTime.now()
+      .difference(DateTime.fromMillisecondsSinceEpoch((at * 1000).round()))
+      .inDays;
+  if (days < 1) return 'today';
+  if (days < 2) return 'yesterday';
+  if (days < 14) return '$days days ago';
+  if (days < 60) return '${days ~/ 7} weeks ago';
+  if (days < 365) return '${days ~/ 30} months ago';
+  final years = days ~/ 365;
+  return years == 1 ? 'a year ago' : '$years years ago';
+}
+
+/// The ticket's top half: the stamp, what and where it is, its name, and the line that helps decide whether to go
+/// (open or not, how far, how it's rated).
+class _TicketTop extends StatelessWidget {
+  final Place place;
+  final int? metres;
+  final OpenState? hours;
+
+  /// The rubber stamp once it's been visited, inked beside the name.
+  final Widget? mark;
+  const _TicketTop({required this.place, this.metres, this.hours, this.mark});
 
   @override
   Widget build(BuildContext context) {
+    final p = place;
     final theme = Theme.of(context);
-    final body = Container(
-      width: double.infinity,
-      padding: padding,
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(
-          alpha: 0.55,
-        ),
-        borderRadius: BorderRadius.circular(22),
-      ),
+    final hint = theme.hintColor;
+    final tc = typeColor(p.type);
+    // a fact never breaks inside itself; a long line wraps after a dot
+    final dot = TextSpan(
+      text: '$_nb$_nb·  ',
+      style: TextStyle(color: hint.withValues(alpha: 0.6)),
+    );
+    final facts = <List<InlineSpan>>[
+      if (hours != null)
+        [
+          if (hours!.lead.isNotEmpty)
+            TextSpan(
+              text: hours!.lead,
+              style: TextStyle(
+                color: switch (hours!.kind) {
+                  OpenKind.open => leaf,
+                  OpenKind.closingSoon || OpenKind.openingSoon => attention,
+                  _ => rose,
+                },
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          if (hours!.lead.isNotEmpty && hours!.rest.isNotEmpty)
+            const TextSpan(text: _nb),
+          if (hours!.rest.isNotEmpty)
+            TextSpan(text: hours!.rest.replaceAll(' ', _nb)),
+        ],
+      if (p.rating != null)
+        [
+          const WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: EdgeInsets.only(right: 2),
+              child: Icon(Icons.star_rounded, size: 16, color: attention),
+            ),
+          ),
+          TextSpan(
+            text: p.rating!.toStringAsFixed(1),
+            style: TextStyle(color: theme.colorScheme.onSurface),
+          ),
+          if (p.ratingCount != null)
+            TextSpan(text: '$_nb(${_compact(p.ratingCount!)})'),
+        ],
+      if (metres != null && metres! < 50000)
+        [TextSpan(text: fmtDistance(metres!).replaceAll(' ', _nb))],
+      if (p.priceHint.isNotEmpty)
+        [TextSpan(text: p.priceHint.replaceAll(' ', _nb))],
+    ];
+    final tag = [
+      p.typeLabel,
+      if (p.city.isNotEmpty) p.city,
+    ].join(' · ').toUpperCase();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: EdgeInsets.only(
-              left: padding.left < 16 ? 16 - padding.left : 0,
-              bottom: 10,
-            ),
-            child: Row(
-              children: [
-                Expanded(child: Text(title, style: display(17))),
-                if (trailing != null) trailing!,
-              ],
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stamp.type(
+                context,
+                type: p.type,
+                emoji: p.emoji,
+                size: 62,
+                tilt: stampTilt(p.id, max: 5),
+                elevation: 1.5,
+              ),
+              const SizedBox(width: 15),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 3),
+                    Text(
+                      tag,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: tagStyle(context, color: tc),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      p.name,
+                      style: display(
+                        p.name.length > 18 ? 22 : 26,
+                        weight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              // the rubber stamp keeps its own room, so a long name wraps instead of running under the ink
+              if (mark != null)
+                SizedBox(
+                  width: 92,
+                  height: 62,
+                  child: OverflowBox(
+                    maxWidth: 160,
+                    alignment: Alignment.topRight,
+                    child: Transform.scale(
+                      scale: 0.9,
+                      alignment: Alignment.topRight,
+                      child: mark,
+                    ),
+                  ),
+                ),
+            ],
           ),
-          child,
+          // the facts that help decide, across the ticket's full width
+          if (facts.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Text.rich(
+              TextSpan(
+                children: [
+                  for (final (i, f) in facts.indexed) ...[if (i > 0) dot, ...f],
+                ],
+              ),
+              style: TextStyle(
+                color: hint,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                height: 1.4,
+              ),
+            ),
+          ],
         ],
       ),
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-      child: onTap == null
-          ? body
-          : Pressable(scale: 0.98, onTap: onTap, child: body),
     );
   }
 }
 
-class _DetailRow extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  final Color color;
-  final VoidCallback onTap;
-  const _DetailRow({
-    required this.icon,
-    required this.text,
-    required this.color,
-    required this.onTap,
+/// The ticket's bottom half: why it was saved, in a sentence, and the post it came from.
+class _TicketMemory extends StatelessWidget {
+  final Place place;
+  final SourceRef? source;
+  const _TicketMemory({required this.place, this.source});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = place;
+    final hint = Theme.of(context).hintColor;
+    final src = source;
+    final why = p.summary.trim();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (why.isNotEmpty)
+            Text(
+              why,
+              style: display(
+                why.length > 110 ? 16.5 : 18.5,
+                weight: FontWeight.w600,
+                height: 1.3,
+              ),
+            ),
+          if (src != null) ...[
+            if (why.isNotEmpty) const SizedBox(height: 14),
+            _SourceLine(source: src, savedAt: p.createdAt),
+          ] else if (why.isEmpty)
+            Row(
+              children: [
+                Icon(Icons.bookmark_rounded, size: 16, color: hint),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    [
+                      p.mine ? 'Saved by you' : 'On their map',
+                      if (p.createdAt != null) savedWhen(p.createdAt!),
+                    ].join(' · '),
+                    style: TextStyle(
+                      color: hint,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The post a save came from: a small picture of it, who posted it, where, and when it was saved. Opens the post.
+class _SourceLine extends StatelessWidget {
+  final SourceRef source;
+  final double? savedAt;
+  const _SourceLine({required this.source, this.savedAt});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = source;
+    final theme = Theme.of(context);
+    final hint = theme.hintColor;
+    final who = s.creator.isNotEmpty
+        ? s.creator
+        : s.title.isNotEmpty && s.kind != 'google_maps' && s.kind != 'maps'
+        ? s.title
+        : s.label;
+    final sub = [
+      if (who != s.label) s.label,
+      if (savedAt != null) 'saved ${savedWhen(savedAt!)}',
+    ].join(' · ');
+    final canOpen = s.url.startsWith('http');
+    return Semantics(
+      button: canOpen,
+      label: 'From $who${sub.isEmpty ? '' : ', $sub'}',
+      excludeSemantics: true,
+      child: Pressable(
+        scale: 0.98,
+        onTap: canOpen ? () => openUrl(context, s.url) : null,
+        child: Row(
+          children: [
+            _SourceThumb(source: s),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    who,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14.5,
+                    ),
+                  ),
+                  if (sub.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      sub,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: hint,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (canOpen) ...[
+              const SizedBox(width: 8),
+              Icon(Icons.north_east_rounded, size: 18, color: hint),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A still from the post, or (when there's none, or it has expired) a tile with a mark for the kind of post.
+class _SourceThumb extends StatelessWidget {
+  final SourceRef source;
+  const _SourceThumb({required this.source});
+
+  static const double _size = 46;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = source;
+    final video = const {'instagram', 'tiktok', 'youtube'}.contains(s.kind);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    Widget tile() => Container(
+      color: dark ? const Color(0xFF2E3038) : ink,
+      alignment: Alignment.center,
+      child: Icon(
+        switch (s.kind) {
+          'instagram' || 'tiktok' || 'youtube' => Icons.play_arrow_rounded,
+          'google_maps' || 'maps' => Icons.map_rounded,
+          'screenshot' => Icons.image_rounded,
+          _ => Icons.link_rounded,
+        },
+        color: Colors.white,
+        size: 24,
+      ),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox.square(
+        dimension: _size,
+        child: s.thumbnailUrl.isEmpty
+            ? tile()
+            : Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.network(
+                    s.thumbnailUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => tile(),
+                  ),
+                  if (video)
+                    Center(
+                      child: Container(
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.45),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.play_arrow_rounded,
+                          color: Colors.white,
+                          size: 16,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+/// On a friend's place, above its ticket: whose map it is from and what they made of it.
+class _FromFriend extends StatelessWidget {
+  final Place place;
+  const _FromFriend({required this.place});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = place;
+    final o = p.owner!;
+    final hint = Theme.of(context).hintColor;
+    final verdict = p.visited
+        ? (p.liked ? 'they loved it' : "they've been")
+        : (p.liked ? 'they want to go' : 'on their wish list');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      child: Pressable(
+        scale: 0.98,
+        onTap: () => openFriend(context, o.id),
+        child: Row(
+          children: [
+            Avatar(o, size: 30),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    const TextSpan(text: 'From '),
+                    TextSpan(
+                      text: "${o.first}'s map",
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    TextSpan(text: '  ·  $verdict'),
+                  ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: hint,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: hint),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A part of the sheet under the ticket: a small-caps label, maybe a text action on the right, and its content.
+class _Section extends StatelessWidget {
+  final String label;
+  final Widget child;
+  final String? action;
+  final VoidCallback? onAction;
+  const _Section({
+    required this.label,
+    required this.child,
+    this.action,
+    this.onAction,
   });
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    borderRadius: BorderRadius.circular(14),
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.14),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 18, color: color),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 24,
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    label.toUpperCase(),
+                    style: tagStyle(context, size: 11.5),
+                  ),
+                ),
+              ),
+              if (action != null)
+                Pressable(
+                  onTap: onAction,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    child: Text(
+                      action!,
+                      style: const TextStyle(
+                        color: brandDeep,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              text,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-          ),
-          Icon(
-            Icons.chevron_right_rounded,
-            color: Theme.of(context).hintColor.withValues(alpha: 0.6),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 8),
+        child,
+      ],
     ),
   );
 }
 
-/// On a friend's place: whose it is, and a button to save it to my own map.
-class _FriendsSave extends StatefulWidget {
-  final Place place;
-  final VoidCallback onSaved;
-  const _FriendsSave({required this.place, required this.onSaved});
-  @override
-  State<_FriendsSave> createState() => _FriendsSaveState();
-}
-
-class _FriendsSaveState extends State<_FriendsSave> {
-  bool busy = false;
-
-  Future<void> _save() async {
-    final s = context.read<AppState>();
-    setState(() => busy = true);
-    final mine = await guard(context, () => s.api.copyPlace(widget.place.id));
-    if (!mounted) return;
-    setState(() => busy = false);
-    if (mine == null) return;
-    Haptics.celebrate();
-    s.refreshPlaces().catchError((_) {});
-    toast(context, '${widget.place.name} is on your map now');
-    widget.onSaved();
-  }
+class _TryChip extends StatelessWidget {
+  final String text;
+  final Color color;
+  const _TryChip(this.text, {required this.color});
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.place;
-    final o = p.owner!;
-    final theme = Theme.of(context);
-    final mine = p.myCopy;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        color: brand.withValues(alpha: 0.10),
+        color: Color.alphaBlend(
+          color.withValues(alpha: dark ? 0.22 : 0.13),
+          Theme.of(context).colorScheme.surface,
+        ),
+        borderRadius: BorderRadius.circular(14),
       ),
-      child: Column(
-        children: [
-          Pressable(
-            onTap: () => openFriend(context, o.id),
+      child: Text(
+        text,
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+      ),
+    );
+  }
+}
+
+/// No note yet: a dashed space that asks for one.
+class _AddNote extends StatelessWidget {
+  final VoidCallback onTap;
+  const _AddNote({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final hint = Theme.of(context).hintColor;
+    return Semantics(
+      button: true,
+      label: 'Add a note',
+      excludeSemantics: true,
+      child: Pressable(
+        scale: 0.98,
+        onTap: onTap,
+        child: CustomPaint(
+          painter: _DashedBox(hint.withValues(alpha: 0.45)),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
             child: Row(
               children: [
-                Avatar(o, size: 42),
-                const SizedBox(width: 12),
+                Icon(Icons.edit_outlined, size: 18, color: hint),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text("From ${o.first}'s map", style: display(17)),
-                      const SizedBox(height: 2),
-                      Text(
-                        [
-                          if (p.visited) "they've been",
-                          if (p.liked) 'they loved it',
-                          if (!p.visited && !p.liked) 'on their wish list',
-                        ].join(' · '),
-                        style: TextStyle(
-                          color: theme.hintColor,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    'Add a note: who told you, what to order, when to go',
+                    style: TextStyle(
+                      color: hint,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                      height: 1.35,
+                    ),
                   ),
                 ),
-                if (p.liked)
-                  const Icon(Icons.favorite_rounded, color: rose, size: 20),
-                if (p.visited) ...[
-                  const SizedBox(width: 6),
-                  const Icon(Icons.check_circle_rounded, color: leaf, size: 20),
-                ],
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          if (mine != null)
-            SoftButton(
-              label: 'On your map too',
-              icon: Icons.check_rounded,
-              height: 48,
-              onTap: () {
-                Navigator.pop(context);
-                showPlaceSheet(context, mine);
-              },
-            )
-          else
-            MainButton(
-              label: 'Save to my map',
-              icon: Icons.bookmark_add_rounded,
-              height: 50,
-              busy: busy,
-              onTap: _save,
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedBox extends CustomPainter {
+  final Color color;
+  _DashedBox(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4;
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(16)),
+      );
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 9) {
+        canvas.drawPath(m.extractPath(d, d + 5), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBox old) => old.color != color;
+}
+
+/// A line of the Where part: an icon, the text, maybe a quieter line under it, and an arrow when it opens something.
+class _InfoRow extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final InlineSpan? rich;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+  const _InfoRow({
+    required this.icon,
+    required this.text,
+    this.rich,
+    this.onTap,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hint = Theme.of(context).hintColor;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        child: Row(
+          children: [
+            Icon(icon, size: 21, color: hint),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text.rich(
+                rich ?? TextSpan(text: text),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 15,
+                ),
+              ),
             ),
-        ],
+            trailing ??
+                (onTap == null
+                    ? const SizedBox.shrink()
+                    : Icon(
+                        Icons.chevron_right_rounded,
+                        color: hint.withValues(alpha: 0.7),
+                      )),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Today's hours (open or not, when it can tell), opening into the whole week.
+class _HoursRow extends StatefulWidget {
+  final List<String> lines;
+  final OpenState? now;
+  const _HoursRow({required this.lines, this.now});
+
+  @override
+  State<_HoursRow> createState() => _HoursRowState();
+}
+
+class _HoursRowState extends State<_HoursRow> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final hint = theme.hintColor;
+    final week = weekLines(widget.lines, DateTime.now());
+    final s = widget.now;
+    final head = s == null
+        ? TextSpan(text: week == null ? widget.lines.first : 'Opening hours')
+        : TextSpan(
+            children: [
+              if (s.lead.isNotEmpty)
+                TextSpan(
+                  text: s.lead,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: switch (s.kind) {
+                      OpenKind.open => leaf,
+                      OpenKind.closingSoon || OpenKind.openingSoon => attention,
+                      _ => rose,
+                    },
+                  ),
+                ),
+              if (s.lead.isNotEmpty && s.rest.isNotEmpty)
+                const TextSpan(text: ' '),
+              TextSpan(text: s.rest),
+            ],
+          );
+    final canOpen = week != null || widget.lines.length > 1;
+    return Column(
+      children: [
+        _InfoRow(
+          icon: Icons.schedule_rounded,
+          text: '',
+          rich: head,
+          onTap: canOpen ? () => setState(() => _open = !_open) : null,
+          trailing: canOpen
+              ? AnimatedRotation(
+                  turns: _open ? 0.5 : 0,
+                  duration: const Duration(milliseconds: 200),
+                  child: Icon(
+                    Icons.expand_more_rounded,
+                    color: hint.withValues(alpha: 0.7),
+                  ),
+                )
+              : null,
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: !_open
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(35, 0, 0, 10),
+                  child: Column(
+                    children: [
+                      if (week == null)
+                        for (final l in widget.lines)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 3),
+                              child: Text(
+                                l,
+                                style: const TextStyle(fontSize: 14),
+                              ),
+                            ),
+                          )
+                      else
+                        for (final (i, (day, h)) in week.$1.indexed)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 3.5),
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 96,
+                                  child: Text(
+                                    day,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: i == week.$2
+                                          ? FontWeight.w800
+                                          : FontWeight.w600,
+                                      color: i == week.$2 ? null : hint,
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    h,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: i == week.$2
+                                          ? FontWeight.w800
+                                          : FontWeight.w500,
+                                      color: i == week.$2 ? null : hint,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                    ],
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One of your lists this place is in: its emoji and name on a tint of the list's colour.
+class _ListChip extends StatelessWidget {
+  final CollectionRef list;
+  const _ListChip(this.list);
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final c = nameColor('${list.id}${list.title}');
+    return Pressable(
+      scale: 0.96,
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => CollectionScreen(id: list.id)),
+      ),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 8, 13, 8),
+        decoration: BoxDecoration(
+          color: Color.alphaBlend(
+            c.withValues(alpha: dark ? 0.24 : 0.14),
+            Theme.of(context).colorScheme.surface,
+          ),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (list.emoji.isEmpty)
+              Container(
+                width: 8,
+                height: 8,
+                margin: const EdgeInsets.only(right: 8),
+                decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+              ),
+            Text(
+              '${list.emoji} ${list.title}'.trim(),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+            ),
+          ],
+        ),
       ),
     );
   }

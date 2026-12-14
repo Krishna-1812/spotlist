@@ -305,6 +305,8 @@ class AppState extends ChangeNotifier {
     await _prefs.remove('secure_prompted');
     me = null;
     places = [];
+    nearbyNow = [];
+    here = null;
     _pendingRemoval.clear();
     countries = [];
     collections = [];
@@ -595,7 +597,11 @@ class AppState extends ChangeNotifier {
     return p;
   }
 
+  /// Where the phone last was, when it let us look: for distances and whether a place keeps the phone's time.
+  ({double lat, double lng})? here;
+
   Future<void> checkNearby(double lat, double lng) async {
+    here = (lat: lat, lng: lng);
     try {
       nearbyNow = await api.nearby(lat, lng);
       notifyListeners();

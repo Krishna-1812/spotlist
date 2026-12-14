@@ -102,7 +102,8 @@ def test_web_page_retries_with_app_name_when_refused():
 
 def test_link_to_places_flow(client, monkeypatch):
     h = auth(client)
-    monkeypatch.setattr(extract, "read_link", lambda url, kind, http: extract.Content(caption="Go to CTR and Toit"))
+    monkeypatch.setattr(extract, "read_link",
+                        lambda url, kind, http: extract.Content(caption="Go to CTR and Toit", author="@blrfood"))
     monkeypatch.setattr(extract, "extract_places", lambda text: extract.Extraction(summary="Bengaluru food", places=[
         extract.ExtractedPlace(name="CTR", type="restaurant", city="Bengaluru", country="India", address_hint="Malleshwaram",
                                why="Famous benne dosa", recommended=["benne masala dosa"], price_hint="₹150"),
@@ -124,7 +125,14 @@ def test_link_to_places_flow(client, monkeypatch):
     # same link again -> already saved, no duplicate source
     again = client.post("/api/links", json={"url": "https://www.instagram.com/reel/abc/"}, headers=h).json()
     assert again["already_saved"] is True
-    assert len(client.get("/api/places", headers=h).json()) == 2
+    listed = client.get("/api/places", headers=h).json()
+    assert len(listed) == 2
+    # each save says where it first came from, for the memory line in the app's lists
+    assert {(p["source_kind"], p["source_author"]) for p in listed} == {("instagram", "@blrfood")}
+    col = client.post("/api/collections", json={"title": "Bengaluru eats"}, headers=h).json()
+    client.post(f"/api/collections/{col['id']}/items", json={"place_ids": [p["id"] for p in listed]}, headers=h)
+    items = client.get(f"/api/collections/{col['id']}", headers=h).json()["items"]
+    assert {(i["source_kind"], i["source_author"]) for i in items} == {("instagram", "@blrfood")}
 
     cities = client.get("/api/places/cities", headers=h).json()
     assert cities[0]["country"] == "India" and cities[0]["cities"][0]["count"] == 2

@@ -682,6 +682,7 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
                 index: 4 + i,
                 child: PlaceTile(
                   place: p,
+                  divider: i > 0,
                   onTap: () => showPlaceSheet(context, p.id),
                 ),
               ),

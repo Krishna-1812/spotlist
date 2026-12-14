@@ -462,8 +462,8 @@ def _source_out(c, s: sqlite3.Row) -> dict:
     d = dict(s)
     d.pop("user_id", None)
     rows = c.execute(
-        "SELECT p.*, ps.evidence AS _evidence FROM places p JOIN place_sources ps ON ps.place_id = p.id "
-        "WHERE ps.source_id = ? ORDER BY p.id", (s["id"],)).fetchall()
+        f"SELECT p.*, {db.first_source('p')}, ps.evidence AS _evidence FROM places p "
+        "JOIN place_sources ps ON ps.place_id = p.id WHERE ps.source_id = ? ORDER BY p.id", (s["id"],)).fetchall()
     d["checked"] = json.loads(d["checked"]) if d.get("checked") else []
     d["list"] = None
     if d.get("list_id"):
@@ -862,7 +862,8 @@ def _can_see_place(c, user_id: int, pid: int) -> sqlite3.Row | None:
 @app.get("/api/places")
 def list_places(q: str = "", city: str = "", country: str = "", type: str = "", liked: bool | None = None,
                 visited: bool | None = None, u=Depends(current_user)):
-    sql, args = "SELECT * FROM places WHERE user_id = ?", [u["id"]]
+    sql = f"SELECT places.*, {db.first_source()} FROM places WHERE user_id = ?"
+    args = [u["id"]]
     if q:
         sql += " AND (name LIKE ? OR city LIKE ? OR country LIKE ? OR summary LIKE ? OR note LIKE ?)"
         args += [f"%{q}%"] * 5
@@ -898,7 +899,8 @@ def cities(u=Depends(current_user)):
 @app.get("/api/places/nearby")
 def nearby(lat: float, lng: float, radius_m: float = 1500, u=Depends(current_user)):
     with db.session() as c:
-        rows = c.execute("SELECT * FROM places WHERE user_id = ? AND lat IS NOT NULL", (u["id"],)).fetchall()
+        rows = c.execute(f"SELECT places.*, {db.first_source()} FROM places WHERE user_id = ? AND lat IS NOT NULL",
+                         (u["id"],)).fetchall()
     hits = []
     for r in rows:
         d = _haversine_m(lat, lng, r["lat"], r["lng"])
@@ -1059,7 +1061,7 @@ def _collection_out(c, col: sqlite3.Row, uid: int, with_items: bool = False) -> 
     if with_items:
         d["items"] = [{**(db.place_row(r) if r["user_id"] == uid else friends.public_place(r)),
                        "added_by": r["added_by"]} for r in c.execute(
-            "SELECT p.*, ci.added_by FROM collection_items ci JOIN places p ON p.id = ci.place_id "
+            f"SELECT p.*, {db.first_source('p')}, ci.added_by FROM collection_items ci JOIN places p ON p.id = ci.place_id "
             "WHERE ci.collection_id = ? ORDER BY ci.created_at DESC", (col["id"],))]
     return d
 

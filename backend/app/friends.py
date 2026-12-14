@@ -56,7 +56,7 @@ VISIBLE = """(o.share_mode = 'all' OR (o.share_mode = 'lists' AND EXISTS (
 
 def visible_places(c, viewer: int, owner: int | None = None, since: float | None = None) -> list[sqlite3.Row]:
     """Friends' places the viewer may see (one friend's, when owner is given), newest first."""
-    sql = (f"SELECT p.*, o.display_name AS owner_name FROM places p JOIN users o ON o.id = p.user_id "
+    sql = (f"SELECT p.*, {db.first_source('p')}, o.display_name AS owner_name FROM places p JOIN users o ON o.id = p.user_id "
            f"WHERE p.user_id IN ({friend_ids_sql()}) AND {VISIBLE}")
     args: list = [viewer, viewer, viewer]
     if owner is not None:
@@ -81,6 +81,8 @@ def public_place(r: sqlite3.Row) -> dict:
         d[k] = ""
     for k in ("owner_name", "verdict", "rank"):  # how someone ranks their places is theirs
         d.pop(k, None)
+    if d.get("source_kind") == "screenshot":  # an imported screenshot can be of a chat: who it's from is theirs
+        d["source_kind"] = d["source_author"] = ""
     return d
 
 

@@ -816,6 +816,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
                 index: i < 8 ? i : 0,
                 child: PlaceTile(
                   place: p,
+                  divider: i > 0,
                   onTap: () =>
                       showPlaceSheet(context, p.id).then((_) => _load()),
                   trailing: IconButton(

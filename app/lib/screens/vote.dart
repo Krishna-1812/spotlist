@@ -293,6 +293,7 @@ class _NewVoteSheetState extends State<_NewVoteSheet> {
                         final on = picked.contains(p.id);
                         return PlaceTile(
                           place: p,
+                          divider: i > 0,
                           onTap: () => _toggle(p),
                           trailing: AnimatedContainer(
                             duration: const Duration(milliseconds: 180),

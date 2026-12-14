@@ -48,136 +48,170 @@ String mapsLinkFor(Place p) {
   return 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent('${p.name}, $where')}';
 }
 
-/// A saved place as a card: its type tile, name, where it is, and how far.
+/// A saved place as a list row: its stamp, its name, and the line that brings back why it was saved (who
+/// posted it and what to try there). Plain rows, no cards and no chevrons: the whole row is the button.
 class PlaceTile extends StatelessWidget {
   final Place place;
   final VoidCallback? onTap;
   final Widget? trailing;
-  final EdgeInsets margin;
+  final EdgeInsets padding;
+
+  /// Metres away, when known (else the place's own distance, if it has one).
+  final int? distance;
+
+  /// A hairline above the row, for every row of a list but the first.
+  final bool divider;
   const PlaceTile({
     super.key,
     required this.place,
     this.onTap,
     this.trailing,
-    this.margin = const EdgeInsets.fromLTRB(16, 5, 16, 5),
+    this.padding = const EdgeInsets.fromLTRB(20, 10, 16, 10),
+    this.distance,
+    this.divider = false,
   });
+
+  static const double _stamp = 46;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final sub = [
-      place.typeLabel,
-      if (place.where.isNotEmpty) place.where,
-    ].join(' · ');
-    return Padding(
-      padding: margin,
-      child: Pressable(
-        onTap: onTap,
-        scale: 0.975,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-              color: theme.colorScheme.outlineVariant.withValues(
-                alpha: dark ? 0.8 : 0.7,
-              ),
-            ),
-            boxShadow: dark
-                ? null
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
+    final metres = distance ?? place.distanceM;
+    final row = Padding(
+      padding: padding,
+      child: Row(
+        children: [
+          // a stamp, stuck on slightly crooked (the same way every time)
+          Stamp.type(
+            context,
+            type: place.type,
+            emoji: place.emoji,
+            size: _stamp,
+            tilt: stampTilt(place.id, max: 4),
           ),
-          child: Row(
-            children: [
-              // a stamp, stuck on slightly crooked (the same way every time)
-              Stamp.type(
-                context,
-                type: place.type,
-                emoji: place.emoji,
-                size: 50,
-                tilt: stampTilt(place.id, max: 4),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            place.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15.5,
-                              letterSpacing: -0.2,
-                            ),
-                          ),
+                    Flexible(
+                      child: Text(
+                        place.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                          letterSpacing: -0.2,
                         ),
-                        if (place.liked)
-                          const Padding(
-                            padding: EdgeInsets.only(left: 6),
-                            child: Icon(
-                              Icons.favorite_rounded,
-                              size: 15,
-                              color: rose,
-                            ),
-                          ),
-                        if (place.visited)
-                          const Padding(
-                            padding: EdgeInsets.only(left: 4),
-                            child: Icon(
-                              Icons.check_circle_rounded,
-                              size: 15,
-                              color: leaf,
-                            ),
-                          ),
-                      ],
+                      ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      sub.toUpperCase(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: tagStyle(context, size: 10.5),
-                    ),
+                    if (place.liked)
+                      const Padding(
+                        padding: EdgeInsets.only(left: 6),
+                        child: Icon(
+                          Icons.favorite_rounded,
+                          size: 15,
+                          color: rose,
+                        ),
+                      ),
+                    if (place.visited)
+                      const Padding(
+                        padding: EdgeInsets.only(left: 4),
+                        child: Icon(
+                          Icons.check_circle_rounded,
+                          size: 15,
+                          color: leaf,
+                        ),
+                      ),
                   ],
                 ),
-              ),
-              if (place.distanceM != null) ...[
-                const SizedBox(width: 8),
-                Text(
-                  fmtDistance(place.distanceM!),
-                  style: display(
-                    15,
-                    weight: FontWeight.w700,
-                    color: theme.hintColor,
-                  ),
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    if (place.note.isEmpty &&
+                        place.fromVideo &&
+                        place.sourceAuthor.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 4),
+                        child: Icon(
+                          Icons.play_circle_rounded,
+                          size: 14,
+                          color: theme.hintColor,
+                        ),
+                      ),
+                    Flexible(
+                      child: Text(
+                        place.memory,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: theme.hintColor,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13.5,
+                          height: 1.25,
+                          fontStyle: place.note.isNotEmpty
+                              ? FontStyle.italic
+                              : FontStyle.normal,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
-              if (trailing != null)
-                trailing!
-              else if (onTap != null && place.distanceM == null)
-                Icon(
-                  Icons.chevron_right_rounded,
-                  color: theme.hintColor.withValues(alpha: 0.6),
-                ),
-            ],
+            ),
           ),
-        ),
+          if (trailing != null) ...[
+            const SizedBox(width: 10),
+            trailing!,
+          ] else if (metres != null) ...[
+            const SizedBox(width: 10),
+            Text(
+              fmtDistance(metres),
+              style: display(
+                15,
+                weight: FontWeight.w700,
+                color: theme.hintColor,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+    return Pressable(
+      onTap: onTap,
+      scale: 0.985,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (divider)
+            Padding(
+              padding: EdgeInsets.only(left: padding.left + _stamp + 14),
+              child: Container(
+                height: 1,
+                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.75),
+              ),
+            ),
+          row,
+        ],
       ),
     );
   }
+}
+
+/// A small heading over a group of saves: "NEAR YOU", "LISBON · 6".
+class ListLabel extends StatelessWidget {
+  final String text;
+  const ListLabel(this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+    child: Text(text.toUpperCase(), style: tagStyle(context, size: 11.5)),
+  );
 }
 
 class EmptyState extends StatelessWidget {

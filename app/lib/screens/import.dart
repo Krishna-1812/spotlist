@@ -1188,6 +1188,7 @@ class _ImportProgressScreenState extends State<ImportProgressScreen> {
                       index: i < 6 ? i : 0,
                       child: PlaceTile(
                         place: p,
+                        divider: i > 0,
                         onTap: () => showPlaceSheet(context, p.id),
                       ),
                     ),

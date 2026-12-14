@@ -1621,6 +1621,7 @@ class _FriendScreenState extends State<FriendScreen> {
                         index: math.min(i, 12),
                         child: PlaceTile(
                           place: p,
+                          divider: i > 0,
                           onTap: () {
                             Haptics.tap();
                             showPlaceSheet(context, p.id).then((_) {

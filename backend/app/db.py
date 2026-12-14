@@ -268,6 +268,14 @@ def now() -> float:
     return time.time()
 
 
+def first_source(table: str = "places") -> str:
+    """Columns source_kind and source_author: where a save first came from (the kind of link and who posted it),
+    for the line under its name in the app's lists. `table` is the places table or its alias in the query."""
+    one = ("(SELECT s.{col} FROM place_sources ps JOIN sources s ON s.id = ps.source_id "
+           "WHERE ps.place_id = {table}.id ORDER BY s.created_at, s.id LIMIT 1) AS source_{col}")
+    return ", ".join(one.format(col=col, table=table) for col in ("kind", "author"))
+
+
 def place_row(r: sqlite3.Row) -> dict:
     d = dict(r)
     d["liked"] = bool(d["liked"])

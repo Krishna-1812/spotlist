@@ -277,3 +277,29 @@ def test_deleting_an_account_removes_everything_but_keeps_shared_lists_whole(cli
     with db.session() as c:
         assert c.execute("SELECT COUNT(*) FROM places WHERE user_id = ?", (ben_id,)).fetchone()[0] == 0
         assert c.execute("SELECT added_by FROM collection_items WHERE place_id = ?", (hers,)).fetchone()[0] == asha_id
+
+
+def test_friends_see_who_posted_a_save_but_not_a_screenshot(client):
+    asha, asha_id = person(client, "Asha")
+    ben, _ = person(client, "Ben")
+    befriend(client, ben, asha)
+    reel, shot = save(client, asha, "Toit"), save(client, asha, "Brahmin's")
+    with db.session() as c:
+        for pid, kind, author, url in ((reel, "instagram", "@blrfood", "https://www.instagram.com/reel/x/"),
+                                       (shot, "screenshot", "Mum", "screenshot:abc")):
+            sid = c.execute("INSERT INTO sources (user_id, url, kind, status, author, created_at) "
+                            "VALUES (?, ?, ?, 'done', ?, ?)", (asha_id, url, kind, author, db.now())).lastrowid
+            c.execute("INSERT INTO place_sources (place_id, source_id) VALUES (?, ?)", (pid, sid))
+    col = client.post("/api/collections", json={"title": "Eats"}, headers=asha).json()
+    client.post(f"/api/collections/{col['id']}/items", json={"place_ids": [reel, shot]}, headers=asha)
+    client.post(f"/api/collections/join/{col['invite_code']}", headers=ben)
+
+    def by_name(rows):
+        return {p["name"]: (p["source_kind"], p["source_author"]) for p in rows}
+
+    want_mine = {"Toit": ("instagram", "@blrfood"), "Brahmin's": ("screenshot", "Mum")}
+    want_theirs = {"Toit": ("instagram", "@blrfood"), "Brahmin's": ("", "")}  # a screenshot can be of a chat
+    assert by_name(client.get("/api/places", headers=asha).json()) == want_mine
+    assert by_name(client.get(f"/api/friends/{asha_id}/places", headers=ben).json()["places"]) == want_theirs
+    assert by_name(client.get(f"/api/collections/{col['id']}", headers=ben).json()["items"]) == want_theirs
+    assert by_name(client.get(f"/api/collections/{col['id']}", headers=asha).json()["items"]) == want_mine

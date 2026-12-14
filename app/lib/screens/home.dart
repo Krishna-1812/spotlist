@@ -1138,15 +1138,72 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           ),
         )
       else
-        SliverList.builder(
-          itemCount: inView.length,
-          itemBuilder: (_, i) => FadeSlideIn(
-            key: ValueKey('save-${inView[i].id}'),
-            index: i < 8 ? i : 0,
-            child: PlaceTile(place: inView[i], onTap: () => _select(inView[i])),
+        for (final (label, group) in _groupSaves(inView)) ...[
+          if (label != null) SliverToBoxAdapter(child: ListLabel(label)),
+          SliverList.builder(
+            itemCount: group.length,
+            itemBuilder: (_, i) => FadeSlideIn(
+              key: ValueKey('save-${group[i].id}'),
+              index: i < 8 ? i : 0,
+              child: PlaceTile(
+                place: group[i],
+                divider: i > 0,
+                distance: _metresTo(group[i]),
+                onTap: () => _select(group[i]),
+              ),
+            ),
           ),
-        ),
+        ],
     ];
+  }
+
+  int? _metresTo(Place p) {
+    final here = me;
+    if (here == null || !p.hasLocation) return null;
+    return (kmBetween(here, pointOf(p)) * 1000).round();
+  }
+
+  /// The saves in view, grouped: the ones within a short walk first (nearest first), then a group per city when
+  /// the map shows more than one. One city needs no heading: the sheet's title already names it.
+  List<(String?, List<Place>)> _groupSaves(List<Place> ps) {
+    final out = <(String?, List<Place>)>[];
+    var rest = ps;
+    final here = me;
+    if (here != null) {
+      final near = [
+        for (final p in ps)
+          if (p.hasLocation && kmBetween(here, pointOf(p)) <= 2) p,
+      ]..sort((a, b) => _metresTo(a)!.compareTo(_metresTo(b)!));
+      if (near.isNotEmpty) {
+        out.add(('Near you · ${near.length}', near));
+        final ids = {for (final p in near) p.id};
+        rest = [
+          for (final p in ps)
+            if (!ids.contains(p.id)) p,
+        ];
+      }
+    }
+    if (rest.isEmpty) return out;
+    if (here != null) {
+      // with distances on every row, nearest first reads better than newest first
+      rest = [...rest]
+        ..sort((a, b) => (_metresTo(a) ?? 1 << 30) - (_metresTo(b) ?? 1 << 30));
+    }
+    final byCity = <String, List<Place>>{};
+    for (final p in rest) {
+      (byCity[p.city.isEmpty ? 'Elsewhere' : p.city] ??= []).add(p);
+    }
+    if (byCity.length == 1) {
+      final city = byCity.keys.first;
+      out.add((out.isEmpty ? null : 'More in $city · ${rest.length}', rest));
+      return out;
+    }
+    final cities = byCity.keys.toList()
+      ..sort((a, b) => byCity[b]!.length - byCity[a]!.length);
+    for (final c in cities) {
+      out.add(('$c · ${byCity[c]!.length}', byCity[c]!));
+    }
+    return out;
   }
 
   List<Widget> _placesTab(AppState s) => [

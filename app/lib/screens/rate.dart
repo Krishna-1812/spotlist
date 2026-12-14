@@ -534,6 +534,7 @@ class RankingScreen extends StatelessWidget {
                         index: math.min(i, 8),
                         child: PlaceTile(
                           place: p,
+                          divider: i > 0,
                           onTap: () => showPlaceSheet(context, p.id),
                           trailing: _ScoreBadge(score: scores[p.id] ?? 0),
                         ),
@@ -545,9 +546,10 @@ class RankingScreen extends StatelessWidget {
                     'Been there, not rated yet',
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
                   ),
-                  for (final p in unrated)
+                  for (final (i, p) in unrated.indexed)
                     PlaceTile(
                       place: p,
+                      divider: i > 0,
                       onTap: () => showRateSheet(context, p),
                       trailing: Text(
                         'Rate',

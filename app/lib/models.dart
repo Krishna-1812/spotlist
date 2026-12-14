@@ -114,6 +114,10 @@ class Place {
   myCopy; // my own save of this same place, when looking at a friend's
   final bool alsoMine; // in a friend's map: I saved it too
 
+  /// Where the save first came from: the kind of link (instagram, tiktok, youtube, google_maps, web,
+  /// screenshot) and who posted it. '' when unknown (an older server, or a place saved by hand).
+  final String sourceKind, sourceAuthor;
+
   Place({
     required this.id,
     required this.name,
@@ -148,10 +152,20 @@ class Place {
     this.owner,
     this.myCopy,
     this.alsoMine = false,
+    this.sourceKind = '',
+    this.sourceAuthor = '',
   });
 
   factory Place.fromJson(Map<String, dynamic> j) {
     final details = (j['details'] as Map?)?.cast<String, dynamic>() ?? {};
+    final sources = ((j['sources'] as List?) ?? [])
+        .map((e) => SourceRef.fromJson(e))
+        .toList();
+    String first(String key, String Function(SourceRef) of) {
+      final v = _s(j[key]);
+      return v.isNotEmpty || sources.isEmpty ? v : of(sources.first);
+    }
+
     return Place(
       id: j['id'] as int,
       name: _s(j['name']),
@@ -178,9 +192,9 @@ class Place {
       rank: (j['rank'] as num?)?.toDouble(),
       visitedAt: (j['visited_at'] as num?)?.toDouble(),
       distanceM: j['distance_m'] as int?,
-      sources: ((j['sources'] as List?) ?? [])
-          .map((e) => SourceRef.fromJson(e))
-          .toList(),
+      sources: sources,
+      sourceKind: first('source_kind', (s) => s.kind),
+      sourceAuthor: first('source_author', (s) => s.author),
       collections: ((j['collections'] as List?) ?? [])
           .map((e) => CollectionRef.fromJson(e))
           .toList(),
@@ -193,6 +207,29 @@ class Place {
       myCopy: j['my_copy'] as int?,
       alsoMine: j['also_mine'] == true,
     );
+  }
+
+  /// Came from a video post (a reel, a TikTok, a YouTube video).
+  bool get fromVideo =>
+      const {'instagram', 'tiktok', 'youtube'}.contains(sourceKind);
+
+  /// The line that brings a save back to mind in a list: your own note, else who posted it and what to try
+  /// there (or, failing that, why it was saved).
+  String get memory {
+    if (note.isNotEmpty) return '“$note”';
+    final what = recommended.isNotEmpty
+        ? recommended.take(2).join(', ')
+        : summary
+              .split(RegExp(r'(?<=[.!?])\s'))
+              .first
+              .replaceAll(RegExp(r'[.]$'), '');
+    final line = [
+      if (sourceAuthor.isNotEmpty) sourceAuthor,
+      if (what.isNotEmpty) what,
+    ].join(' · ');
+    return line.isNotEmpty
+        ? line
+        : [typeLabel, if (city.isNotEmpty) city].join(' · ');
   }
 
   String get emoji => placeEmoji[type] ?? '📍';

@@ -417,7 +417,8 @@ def out(c, imp, *, detail: bool = False) -> dict:
         "GROUP BY list_hint ORDER BY n DESC LIMIT 30", (imp["id"],))]
     if detail:
         d["recent"] = [db.place_row(r) for r in c.execute(
-            "SELECT p.* FROM places p JOIN place_sources ps ON ps.place_id = p.id JOIN sources s ON s.id = ps.source_id "
+            f"SELECT p.*, {db.first_source('p')} FROM places p JOIN place_sources ps ON ps.place_id = p.id "
+            "JOIN sources s ON s.id = ps.source_id "
             "WHERE s.import_id = ? GROUP BY p.id ORDER BY MAX(s.completed_at) DESC LIMIT 30", (imp["id"],))]
         d["failures"] = [{"id": r["id"], "url": r["url"], "kind": r["kind"], "error": r["error"] or "",
                           "title": r["title"] or "", "author": r["author"] or "", "thumbnail_url": r["thumbnail_url"] or "",

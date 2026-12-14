@@ -118,6 +118,25 @@ Simulator driving tips: the debug build sits on the splash screen for ~20 s afte
 launch or screen change is often dropped (tap again, duration 0.2); screenshot or pause between typing and tapping
 submit, or Flutter can submit a half-typed field; `simctl openurl` shows an "Open in Spotlist?" prompt to tap.
 
+### GitHub Actions (CI) and cloud sessions
+
+Every push that touches `app/` runs two workflows (or start them by hand from the Actions tab):
+
+| Workflow | Runs on | What it does |
+|---|---|---|
+| `.github/workflows/android.yml` | Linux | `flutter analyze --no-fatal-infos`, `flutter test`, release APK, then opens it on an API 35 emulator (`app/tool/ci/android_smoke.sh`): screenshot, and fails on a crash or `E/flutter` in the log. |
+| `.github/workflows/ios.yml` | macOS (`macos-26`) | Simulator debug build opened on the newest iPhone simulator (`app/tool/ci/ios_smoke.sh`) with a screenshot, then an unsigned release build (`--no-codesign`) to prove the release target and share extension compile. |
+
+- Screens and logs are force-pushed to the branches `ci-screens-android` and `ci-screens-ios` (one commit, replaced
+  each run; the README there names the commit and run). Read them with `git fetch origin ci-screens-android`.
+- The CI APK is signed with a throwaway debug key (the release key is never in GitHub), so it won't install over a
+  friend's copy. It's a 7-day run artifact for checking only; ship APKs built on the Mac.
+- CI opens the app signed out and never shares a link, so it doesn't write to the live server or spend money.
+- macOS minutes count 10x against GitHub's free allowance for private repos; that's why iPhone runs only on `app/` changes.
+- Cloud Claude sessions (claude.ai/code) can clone this repo, run `uv run pytest`, `flutter analyze`, `flutter test`
+  and build the APK, but have no KVM (no emulator) and no Mac, so they rely on CI for both devices. The Actions
+  API is blocked from those sessions, hence the screens branches.
+
 ## 6. What is built (all live unless marked)
 
 - Saving: links from Instagram, TikTok, YouTube, articles, Google Maps. Instagram comment reading via Apify (sends

@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Opens Spotlist on the newest available iPhone simulator and saves what it shows.
+# Usage: ios_smoke.sh <Runner.app> <output folder>
+# Fails if the app isn't running after launch.
+set -euo pipefail
+
+APP=$1
+OUT=$2
+BUNDLE=app.spotlist.spotlist
+mkdir -p "$OUT"
+
+# Newest iOS runtime, first iPhone on it.
+read -r UDID NAME < <(xcrun simctl list devices available -j | python3 -c '
+import json, re, sys
+devices = json.load(sys.stdin)["devices"]
+def ver(runtime):
+    return tuple(int(n) for n in re.findall(r"\d+", runtime.split("iOS-")[-1]))
+best = None
+for runtime, items in devices.items():
+    if "iOS" not in runtime:
+        continue
+    for d in items:
+        if d["name"].startswith("iPhone"):
+            key = (ver(runtime), d["name"])
+            if best is None or key > best[0]:
+                best = (key, d, runtime)
+key, d, runtime = best
+print(d["udid"], d["name"] + " (" + runtime.split(".")[-1] + ")")
+')
+echo "$NAME" > "$OUT/device.txt"
+echo "Simulator: $NAME"
+
+xcrun simctl boot "$UDID" || true
+xcrun simctl bootstatus "$UDID" -b
+xcrun simctl install "$UDID" "$APP"
+xcrun simctl launch "$UDID" "$BUNDLE"
+# A debug build sits on the splash screen for about 20 s.
+sleep 45
+xcrun simctl io "$UDID" screenshot "$OUT/01-open.png"
+
+xcrun simctl spawn "$UDID" log show --last 3m --style compact \
+  --predicate 'process == "Runner"' > "$OUT/log.txt" 2>&1 || true
+
+if ! xcrun simctl spawn "$UDID" launchctl list | grep -q "$BUNDLE"; then
+  echo "::error::Spotlist was not running after it was opened"
+  exit 1
+fi

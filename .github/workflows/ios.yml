@@ -1,0 +1,59 @@
+# Builds the iPhone app on a Mac: a simulator build that is opened and screenshotted, and an unsigned release
+# build to prove the release target (with the share extension) still compiles. Screens and logs land on the
+# ci-screens-ios branch. Mac minutes count 10x against GitHub's free allowance, so this runs only when app/
+# changes, or by hand.
+name: iPhone
+
+on:
+  push:
+    branches-ignore: ['ci-screens-*']
+    paths: ['app/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.50.3
+  SPOTLIST_SERVER: https://server-production-124c3b40.up.railway.app
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Xcode in use
+        run: xcodebuild -version
+
+      - name: Packages
+        run: flutter pub get
+
+      - name: Build for the simulator
+        run: flutter build ios --simulator --debug --dart-define=SPOTLIST_SERVER=$SPOTLIST_SERVER
+
+      - name: Open on the simulator
+        run: bash tool/ci/ios_smoke.sh build/ios/iphonesimulator/Runner.app ${{ runner.temp }}/screens
+
+      - name: Release build (unsigned)
+        run: flutter build ios --release --no-codesign --dart-define=SPOTLIST_SERVER=$SPOTLIST_SERVER
+
+      - name: Publish screens
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tool/ci/publish_screens.sh ${{ runner.temp }}/screens ci-screens-ios

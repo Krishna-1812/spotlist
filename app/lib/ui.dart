@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -457,61 +456,46 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(_RingPainter old) => old.t != t || old.color != color;
 }
 
-// ------------------------------------------------------------------ glass
-/// Frosted glass: blurs what's behind it (the map) and tints it with the surface colour.
-class Glass extends StatelessWidget {
+// ------------------------------------------------------------------ panel
+/// A flat card that floats over the map: the surface colour, fully opaque, a hairline edge and a soft neutral
+/// shadow. No blur and no see-through tint: the map never shows through.
+class Panel extends StatelessWidget {
   final Widget child;
   final BorderRadius radius;
   final EdgeInsetsGeometry? padding;
-  final double opacity;
-  final double blur;
   final bool shadow;
-  const Glass({
+  const Panel({
     super.key,
     required this.child,
     this.radius = const BorderRadius.all(Radius.circular(24)),
     this.padding,
-    this.opacity = 0.96,
-    this.blur = 22,
     this.shadow = true,
   });
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final tint = dark ? const Color(0xFF16171C) : Colors.white;
     return Container(
+      padding: padding,
       decoration: BoxDecoration(
+        color: dark ? const Color(0xFF16171C) : Colors.white,
         borderRadius: radius,
+        border: Border.all(
+          color: dark
+              ? Colors.white.withValues(alpha: 0.07)
+              : Colors.black.withValues(alpha: 0.05),
+        ),
         boxShadow: shadow
             ? [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: dark ? 0.35 : 0.10),
-                  blurRadius: 24,
+                  color: Colors.black.withValues(alpha: dark ? 0.32 : 0.09),
+                  blurRadius: 22,
                   offset: const Offset(0, 8),
                 ),
               ]
             : null,
       ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-          child: Container(
-            padding: padding,
-            decoration: BoxDecoration(
-              color: tint.withValues(alpha: opacity),
-              borderRadius: radius,
-              border: Border.all(
-                color: (dark ? Colors.white : Colors.white).withValues(
-                  alpha: dark ? 0.08 : 0.6,
-                ),
-              ),
-            ),
-            child: child,
-          ),
-        ),
-      ),
+      child: child,
     );
   }
 }
@@ -1020,6 +1004,124 @@ class SpotPin extends StatelessWidget {
                       ),
                     ),
                   ),
+              ],
+            ),
+          ),
+          CustomPaint(
+            size: const Size(12, 7),
+            painter: _PointerPainter(Colors.white),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Saves too close together to tell apart at this zoom: a small pile of the same paper stamps, the top one
+/// inked with how many there are. The ones underneath peek out in the colours of the kinds of place inside.
+class StampPile extends StatelessWidget {
+  final int count;
+  final List<Color> colors; // kinds in the pile, most common first
+  final int index; // for a staggered drop-in
+  const StampPile({
+    super.key,
+    required this.count,
+    required this.colors,
+    this.index = 0,
+  });
+
+  static const double box = 84; // marker box; the tip sits at the bottom centre
+
+  Widget _under(double s, Color c, double angle, Offset shift) =>
+      Transform.translate(
+        offset: shift,
+        child: Transform.rotate(
+          angle: angle,
+          child: CustomPaint(
+            painter: const StampPainter(fill: Colors.white, elevation: 2.5),
+            child: SizedBox.square(
+              dimension: s,
+              child: Padding(
+                padding: EdgeInsets.all(s * 0.13),
+                child: ColoredBox(color: c),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final s = count < 10
+        ? 42.0
+        : count < 100
+        ? 46.0
+        : 50.0;
+    final under = colors.isEmpty ? [typeColor('other')] : colors;
+    final delay = (index.clamp(0, 12)) * 40;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 520 + delay),
+      curve: Interval(delay / (520 + delay), 1, curve: Curves.elasticOut),
+      builder: (_, t, child) => Transform.scale(
+        scale: t,
+        alignment: Alignment.bottomCenter,
+        child: child,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: s + 18,
+            height: s + 8,
+            child: Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                if (count > 2)
+                  _under(
+                    s * 0.92,
+                    under[under.length > 2 ? 2 : under.length - 1],
+                    0.24,
+                    const Offset(9, -4),
+                  ),
+                _under(
+                  s * 0.92,
+                  under[under.length > 1 ? 1 : 0],
+                  -0.27,
+                  const Offset(-9, 3),
+                ),
+                CustomPaint(
+                  painter: const StampPainter(fill: Colors.white, elevation: 4),
+                  child: SizedBox.square(
+                    dimension: s,
+                    child: Padding(
+                      padding: EdgeInsets.all(s * 0.13),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: ink,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        // a fixed-size stamp: big system text shrinks to fit rather than spilling out
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '$count',
+                            maxLines: 1,
+                            style: display(
+                              count < 100 ? s * 0.4 : s * 0.32,
+                              weight: FontWeight.w800,
+                              color: Colors.white,
+                              height: 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

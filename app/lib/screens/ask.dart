@@ -1034,7 +1034,7 @@ class _AskScreenState extends State<AskScreen> {
               padding: const EdgeInsets.only(bottom: 9),
               child: Pressable(
                 onTap: () => _send(q),
-                child: Glass(
+                child: Panel(
                   radius: BorderRadius.circular(18),
                   padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
                   child: Row(
@@ -1529,7 +1529,7 @@ class _AskScreenState extends State<AskScreen> {
                     ),
                   ),
           ),
-          Glass(
+          Panel(
             radius: BorderRadius.circular(30),
             padding: const EdgeInsets.fromLTRB(5, 5, 5, 5),
             child: Row(
@@ -1592,7 +1592,7 @@ class _AskScreenState extends State<AskScreen> {
         12,
         10 + (keyboard > 0 ? 0 : MediaQuery.of(context).padding.bottom),
       ),
-      child: Glass(
+      child: Panel(
         radius: BorderRadius.circular(30),
         padding: const EdgeInsets.fromLTRB(18, 16, 14, 14),
         child: Column(
@@ -1804,7 +1804,7 @@ class _WayTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Pressable(
     onTap: onTap,
-    child: Glass(
+    child: Panel(
       radius: BorderRadius.circular(20),
       padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
       child: Column(
@@ -2200,7 +2200,7 @@ class _AttachSheet extends StatelessWidget {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        child: Glass(
+        child: Panel(
           radius: BorderRadius.circular(28),
           padding: const EdgeInsets.fromLTRB(20, 12, 16, 14),
           child: Column(
@@ -2428,7 +2428,7 @@ class _ChatRow extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       onLongPress: onLongPress,
-      child: Glass(
+      child: Panel(
         radius: BorderRadius.circular(18),
         padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
         child: Row(
@@ -2612,7 +2612,7 @@ class _HistorySheetState extends State<_HistorySheet> {
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          child: Glass(
+          child: Panel(
             radius: BorderRadius.circular(26),
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Column(
@@ -2868,7 +2868,7 @@ class _HistorySheetState extends State<_HistorySheet> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                Glass(
+                Panel(
                   radius: BorderRadius.circular(18),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   child: TextField(
@@ -3065,7 +3065,7 @@ class _PlaceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Pressable(
     onTap: onTap,
-    child: Glass(
+    child: Panel(
       radius: BorderRadius.circular(20),
       padding: const EdgeInsets.all(10),
       child: SizedBox(

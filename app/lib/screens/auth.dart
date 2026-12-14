@@ -1518,15 +1518,18 @@ class _RenderZeroIntrinsics extends RenderProxyBox {
 
 // ------------------------------------------------------------------ for people already signed in
 /// "Keep your places safe": add Google, or an email and password, so a new phone never costs a save.
-Future<void> showSecureSheet(BuildContext context) => showModalBottomSheet(
-  context: context,
-  isScrollControlled: true,
-  backgroundColor: Colors.transparent,
-  builder: (_) => const _SecureSheet(),
-);
+/// [saves] makes it personal: "Keep your 5 saves safe".
+Future<void> showSecureSheet(BuildContext context, {int? saves}) =>
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _SecureSheet(saves: saves),
+    );
 
 class _SecureSheet extends StatefulWidget {
-  const _SecureSheet();
+  final int? saves;
+  const _SecureSheet({this.saves});
   @override
   State<_SecureSheet> createState() => _SecureSheetState();
 }
@@ -1563,7 +1566,9 @@ class _SecureSheetState extends State<_SecureSheet> {
     final me = app.me;
     final theme = Theme.of(context);
     return SheetCard(
-      title: 'Keep your places safe',
+      title: (widget.saves ?? 0) > 1
+          ? 'Keep your ${widget.saves} saves safe'
+          : 'Keep your places safe',
       subtitle:
           'Add a way back in, so a new phone or a lost one never costs you a save.',
       children: [

@@ -137,22 +137,20 @@ class AppState extends ChangeNotifier {
     await refreshAll();
   }
 
-  /// A gentle reminder on the home screen to set a password, once there's something worth keeping.
-  bool get showPasswordNudge {
+  /// The account has no way back in from another phone, and there's already something worth keeping.
+  /// Shown as a quiet dot on the avatar, and a card at the top of You.
+  bool get needsSecuring {
     final m = me;
-    if (m == null || m.canSignInElsewhere || m.saves < 3) return false;
-    return DateTime.now().millisecondsSinceEpoch >=
-        (_prefs.getInt('password_nudge_until') ?? 0);
+    return m != null && !m.canSignInElsewhere && m.saves >= 3;
   }
 
-  /// Hides the reminder for a week.
-  Future<void> snoozePasswordNudge() async {
-    await _prefs.setInt(
-      'password_nudge_until',
-      DateTime.now().add(const Duration(days: 7)).millisecondsSinceEpoch,
-    );
-    notifyListeners();
-  }
+  /// Asked once, when the fifth save lands: add a way back in before there's much to lose.
+  bool get securePromptDue =>
+      needsSecuring &&
+      me!.saves >= 5 &&
+      !(_prefs.getBool('secure_prompted') ?? false);
+
+  void markSecurePrompted() => _prefs.setBool('secure_prompted', true);
 
   /// Signs in to an account that has a password, from a new phone or after signing out.
   Future<void> signIn(String username, String password) async =>
@@ -304,6 +302,7 @@ class AppState extends ChangeNotifier {
     }
     api.token = null;
     await _prefs.remove('token');
+    await _prefs.remove('secure_prompted');
     me = null;
     places = [];
     _pendingRemoval.clear();

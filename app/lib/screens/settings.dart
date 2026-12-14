@@ -175,6 +175,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ),
+          if (me != null && !me.canSignInElsewhere)
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: _KeepSafeCard(saves: me.saves),
+            ),
           const SectionLabel(
             'Appearance',
             padding: EdgeInsets.fromLTRB(4, 24, 4, 10),
@@ -391,16 +396,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           _Group(
             children: [
-              if (me != null && !me.canSignInElsewhere)
-                _Row(
-                  icon: Icons.lock_open_rounded,
-                  color: const Color(0xFFC9964F),
-                  title: 'Keep your account safe',
-                  subtitle: s.googleReady
-                      ? 'Add Google or an email. Without one, a new phone means starting over'
-                      : 'Add an email and password. Without one, a new phone means starting over',
-                  onTap: () => showSecureSheet(context),
-                ),
               if (me?.google == true)
                 _Row(
                   icon: Icons.verified_user_rounded,
@@ -707,4 +702,75 @@ class _Row extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// No way back into this account from another phone yet: the one thing worth doing here, so it comes first.
+class _KeepSafeCard extends StatelessWidget {
+  final int saves;
+  const _KeepSafeCard({required this.saves});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final googleReady = context.select<AppState, bool>((s) => s.googleReady);
+    return Pressable(
+      onTap: () => showSecureSheet(context, saves: saves),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: attention.withValues(alpha: 0.5),
+            width: 1.5,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: attention.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: const Icon(
+                Icons.lock_open_rounded,
+                color: attention,
+                size: 22,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    saves > 1
+                        ? 'Keep your $saves saves safe'
+                        : 'Keep your account safe',
+                    style: display(17),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    googleReady
+                        ? "Add Google or an email so a new phone doesn't mean starting over."
+                        : "Add an email and password so a new phone doesn't mean starting over.",
+                    style: TextStyle(
+                      color: theme.hintColor,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12.5,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            Icon(Icons.arrow_forward_rounded, size: 20, color: theme.hintColor),
+          ],
+        ),
+      ),
+    );
+  }
 }

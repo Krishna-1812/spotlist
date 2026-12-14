@@ -20,6 +20,9 @@ const paperCard = Color(0xFFFFFFFF);
 const midnight = Color(0xFF0D0E12); // dark background
 const midnightCard = Color(0xFF181A20);
 const leaf = Color(0xFF1FA971); // visited / done
+const attention = Color(
+  0xFFC9964F,
+); // needs a look: an account with no way back in (amber)
 
 /// Each kind of place has its own colour, used for pins, tiles and filters.
 const typeColors = <String, Color>{

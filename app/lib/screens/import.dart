@@ -297,7 +297,7 @@ class _SourceCard extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       scale: 0.98,
-      child: Glass(
+      child: Panel(
         padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
         child: Row(
           children: [
@@ -354,7 +354,7 @@ class _PastImport extends StatelessWidget {
     return Pressable(
       onTap: () => openImportProgress(context, job.id),
       scale: 0.98,
-      child: Glass(
+      child: Panel(
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
@@ -559,7 +559,7 @@ class _GuideSheetState extends State<_GuideSheet> {
               ),
             const SizedBox(height: 10),
             if (_sent != null)
-              Glass(
+              Panel(
                 padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -942,7 +942,7 @@ class _PreviewSheetState extends State<_PreviewSheet> {
             ],
             if (!nothing) ...[
               const SizedBox(height: 16),
-              Glass(
+              Panel(
                 padding: const EdgeInsets.all(14),
                 child: Row(
                   children: [
@@ -1197,7 +1197,7 @@ class _ImportProgressScreenState extends State<ImportProgressScreen> {
                   Pressable(
                     scale: 0.98,
                     onTap: () => setState(() => _showFailures = !_showFailures),
-                    child: Glass(
+                    child: Panel(
                       padding: const EdgeInsets.all(14),
                       child: Row(
                         children: [

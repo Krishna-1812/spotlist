@@ -1453,7 +1453,7 @@ class _FriendScreenState extends State<FriendScreen> {
                   surfaceTintColor: Colors.transparent,
                   leading: Padding(
                     padding: const EdgeInsets.all(6),
-                    child: _GlassIcon(
+                    child: _PanelIcon(
                       icon: Icons.arrow_back_rounded,
                       onTap: () => Navigator.pop(context),
                     ),
@@ -1470,7 +1470,7 @@ class _FriendScreenState extends State<FriendScreen> {
                           ),
                         ],
                         child: const IgnorePointer(
-                          child: _GlassIcon(
+                          child: _PanelIcon(
                             icon: Icons.more_horiz_rounded,
                             onTap: _noop,
                           ),
@@ -1788,15 +1788,15 @@ class _ListChip extends StatelessWidget {
   }
 }
 
-class _GlassIcon extends StatelessWidget {
+class _PanelIcon extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
-  const _GlassIcon({required this.icon, required this.onTap});
+  const _PanelIcon({required this.icon, required this.onTap});
 
   @override
   Widget build(BuildContext context) => Pressable(
     onTap: onTap,
-    child: Glass(
+    child: Panel(
       radius: BorderRadius.circular(22),
       padding: const EdgeInsets.all(8),
       child: Icon(icon, size: 22),

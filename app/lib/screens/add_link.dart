@@ -171,7 +171,7 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
                           context,
                           step == _Step.done ? result : null,
                         ),
-                        child: Glass(
+                        child: Panel(
                           radius: BorderRadius.circular(24),
                           child: SizedBox(
                             width: 44,

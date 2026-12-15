@@ -1,7 +1,6 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Spotlist's look: "fresh mint". Cool mint-white in the day, midnight at night, flat mint as the signature,
 /// and no gradients anywhere. Headlines in Bricolage Grotesque, everything else in Plus Jakarta Sans.
@@ -59,12 +58,18 @@ Color nameColor(String seed) {
 }
 
 // ---- type
+/// The app's two typefaces (assets/fonts). Each is one family with all its weights, so a style that only asks for
+/// a heavier weight gets the real heavier font rather than a thickened regular one.
+const bodyFont = 'PlusJakartaSans';
+const displayFont = 'BricolageGrotesque';
+
 TextStyle display(
   double size, {
   FontWeight weight = FontWeight.w700,
   Color? color,
   double? height,
-}) => GoogleFonts.bricolageGrotesque(
+}) => TextStyle(
+  fontFamily: displayFont,
   fontSize: size,
   fontWeight: weight,
   color: color,
@@ -95,28 +100,9 @@ ThemeData buildTheme(Brightness b) {
     useMaterial3: true,
     colorScheme: scheme,
     brightness: b,
+    fontFamily: bodyFont,
   );
-  // google_fonts' own TextTheme helper is typed against the standalone material_ui package, so map each style.
-  TextStyle? j(TextStyle? t) =>
-      t == null ? null : GoogleFonts.plusJakartaSans(textStyle: t);
-  final bt = base.textTheme;
-  final body = TextTheme(
-    displayLarge: j(bt.displayLarge),
-    displayMedium: j(bt.displayMedium),
-    displaySmall: j(bt.displaySmall),
-    headlineLarge: j(bt.headlineLarge),
-    headlineMedium: j(bt.headlineMedium),
-    headlineSmall: j(bt.headlineSmall),
-    titleLarge: j(bt.titleLarge),
-    titleMedium: j(bt.titleMedium),
-    titleSmall: j(bt.titleSmall),
-    bodyLarge: j(bt.bodyLarge),
-    bodyMedium: j(bt.bodyMedium),
-    bodySmall: j(bt.bodySmall),
-    labelLarge: j(bt.labelLarge),
-    labelMedium: j(bt.labelMedium),
-    labelSmall: j(bt.labelSmall),
-  ).apply(bodyColor: fg, displayColor: fg);
+  final body = base.textTheme.apply(bodyColor: fg, displayColor: fg);
   final text = body.copyWith(
     displayLarge: display(44, color: fg),
     displayMedium: display(36, color: fg),
@@ -161,7 +147,8 @@ ThemeData buildTheme(Brightness b) {
       shape: const StadiumBorder(),
       side: BorderSide(color: scheme.outlineVariant),
       backgroundColor: card,
-      labelStyle: GoogleFonts.plusJakartaSans(
+      labelStyle: TextStyle(
+        fontFamily: bodyFont,
         fontWeight: FontWeight.w600,
         fontSize: 13.5,
         color: fg,
@@ -172,7 +159,8 @@ ThemeData buildTheme(Brightness b) {
       style: FilledButton.styleFrom(
         minimumSize: const Size(48, 54),
         shape: const StadiumBorder(),
-        textStyle: GoogleFonts.plusJakartaSans(
+        textStyle: TextStyle(
+          fontFamily: bodyFont,
           fontWeight: FontWeight.w700,
           fontSize: 16,
         ),
@@ -184,7 +172,8 @@ ThemeData buildTheme(Brightness b) {
         shape: const StadiumBorder(),
         foregroundColor: fg,
         side: BorderSide(color: scheme.outlineVariant, width: 1.5),
-        textStyle: GoogleFonts.plusJakartaSans(
+        textStyle: TextStyle(
+          fontFamily: bodyFont,
           fontWeight: FontWeight.w700,
           fontSize: 15,
         ),
@@ -192,7 +181,8 @@ ThemeData buildTheme(Brightness b) {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        textStyle: GoogleFonts.plusJakartaSans(
+        textStyle: TextStyle(
+          fontFamily: bodyFont,
           fontWeight: FontWeight.w700,
           fontSize: 14.5,
         ),
@@ -201,7 +191,7 @@ ThemeData buildTheme(Brightness b) {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: dark ? const Color(0xFF20222A) : const Color(0xFFEAF4EF),
-      hintStyle: GoogleFonts.plusJakartaSans(color: muted),
+      hintStyle: TextStyle(fontFamily: bodyFont, color: muted),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
         borderSide: BorderSide.none,
@@ -229,7 +219,8 @@ ThemeData buildTheme(Brightness b) {
       behavior: SnackBarBehavior.floating,
       backgroundColor: dark ? const Color(0xFF2A2C34) : ink,
       actionTextColor: const Color(0xFF63E6BE),
-      contentTextStyle: GoogleFonts.plusJakartaSans(
+      contentTextStyle: TextStyle(
+        fontFamily: bodyFont,
         color: Colors.white,
         fontWeight: FontWeight.w600,
       ),
@@ -240,7 +231,7 @@ ThemeData buildTheme(Brightness b) {
         selectedBackgroundColor: brand.withValues(alpha: dark ? 0.25 : 0.14),
         selectedForegroundColor: dark ? Colors.white : brandDeep,
         side: BorderSide(color: scheme.outlineVariant),
-        textStyle: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
+        textStyle: TextStyle(fontFamily: bodyFont, fontWeight: FontWeight.w700),
       ),
     ),
     pageTransitionsTheme: const PageTransitionsTheme(

@@ -4,7 +4,6 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
@@ -25,16 +24,8 @@ final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // The fonts ship inside the app; building the theme once queues them, so the first frame is already in them.
-  buildTheme(Brightness.light);
   final state = AppState();
-  await Future.wait([
-    state.init(),
-    GoogleFonts.pendingFonts().timeout(
-      const Duration(seconds: 2),
-      onTimeout: () => [],
-    ),
-  ]);
+  await state.init();
   runApp(
     ChangeNotifierProvider.value(value: state, child: const SpotlistApp()),
   );

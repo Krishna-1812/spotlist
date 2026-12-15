@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../api.dart';
@@ -1113,7 +1112,8 @@ class _ModeSwitch extends StatelessWidget {
           child: AnimatedDefaultTextStyle(
             duration: const Duration(milliseconds: 200),
             // this replaces the inherited style outright, so it names the app's font itself
-            style: GoogleFonts.plusJakartaSans(
+            style: TextStyle(
+              fontFamily: bodyFont,
               fontSize: 14.5,
               fontWeight: FontWeight.w800,
               color: on ? theme.colorScheme.onSurface : theme.hintColor,

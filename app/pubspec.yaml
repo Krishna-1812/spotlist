@@ -21,7 +21,6 @@ dependencies:
   share_plus: ^11.0.0
   receive_sharing_intent: ^1.8.1
   app_links: ^7.2.2
-  google_fonts: ^9.0.0
   file_picker: ^11.0.3
   image_picker: ^1.2.4
   google_sign_in: ^7.2.0
@@ -40,5 +39,27 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  assets:
-    - assets/google_fonts/
+  # The two typefaces, bundled in every weight the app uses, so each weight draws from its own file and nothing
+  # is fetched from a font server.
+  fonts:
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
+        - asset: assets/fonts/PlusJakartaSans-Italic.ttf
+          style: italic
+        - asset: assets/fonts/PlusJakartaSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/PlusJakartaSans-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/PlusJakartaSans-ExtraBold.ttf
+          weight: 800
+    - family: BricolageGrotesque
+      fonts:
+        - asset: assets/fonts/BricolageGrotesque-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/BricolageGrotesque-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/BricolageGrotesque-ExtraBold.ttf
+          weight: 800

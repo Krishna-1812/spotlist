@@ -235,7 +235,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   _Row(
                     icon: Icons.vibration_rounded,
-                    color: const Color(0xFFD7735A),
                     title: 'Haptics',
                     subtitle:
                         'Feel taps, pins landing and saves through your phone',
@@ -255,7 +254,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   _Row(
                     icon: Icons.download_rounded,
-                    color: const Color(0xFFB9748C),
                     title: 'Bring in old saves',
                     subtitle:
                         'Instagram saved posts, Google Maps lists, screenshots or a pile of links',
@@ -266,7 +264,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   _Row(
                     icon: Icons.emoji_events_rounded,
-                    color: const Color(0xFFC9964F),
                     title: 'Your ranking',
                     subtitle: s.scores.isEmpty
                         ? 'Rate the places you went to'
@@ -277,7 +274,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   _Row(
                     icon: Icons.visibility_rounded,
-                    color: const Color(0xFF5A8DB8),
                     title: 'What friends see',
                     subtitle: switch (s.me?.shareMode ?? 'all') {
                       'lists' => 'Only the spots in your lists',
@@ -288,7 +284,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   _Row(
                     icon: Icons.sort_rounded,
-                    color: const Color(0xFF3E9C86),
                     title: 'Sort saves into lists',
                     subtitle:
                         'Spotlist files each new save into a list like "Bengaluru Street Food" or "Himalayan Treks"',
@@ -306,7 +301,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   _Row(
                     icon: Icons.ios_share_rounded,
-                    color: brand,
                     title: 'Share from any app',
                     subtitle:
                         'In Instagram, TikTok, YouTube or Google Maps tap Share, then Spotlist.',
@@ -322,7 +316,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: [
                     _Row(
                       icon: Icons.dns_rounded,
-                      color: const Color(0xFF5A8DB8),
                       title: 'Spotlist server',
                       subtitle: s.server,
                       onTap: () async {
@@ -349,7 +342,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     _Row(
                       icon: Icons.bolt_rounded,
-                      color: leaf,
                       title: 'Check connection',
                       onTap: () async {
                         final h = await guard(context, () => s.api.health());
@@ -373,14 +365,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   _Row(
                     icon: Icons.favorite_rounded,
-                    color: rose,
                     title: 'Tell a friend',
                     subtitle: 'Send them Spotlist so you can swap maps',
                     onTap: () => showAddFriends(context),
                   ),
                   _Row(
                     icon: Icons.lock_rounded,
-                    color: const Color(0xFF64748B),
                     title: 'Privacy',
                     subtitle:
                         'What we keep, what friends see, and how to delete it',
@@ -389,7 +379,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   _Row(
                     icon: Icons.description_rounded,
-                    color: const Color(0xFF64748B),
                     title: 'Open-source licences',
                     onTap: () => showLicensePage(
                       context: context,
@@ -408,7 +397,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   if (me?.google == true)
                     _Row(
                       icon: Icons.verified_user_rounded,
-                      color: leaf,
                       title: 'Google',
                       subtitle: me!.email.isEmpty
                           ? 'Continue with Google on any phone'
@@ -420,7 +408,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       s.googleReady)
                     _Row(
                       icon: Icons.add_moderator_rounded,
-                      color: const Color(0xFF5A8DB8),
                       title: 'Add Google',
                       subtitle: 'A second way in, with no password to remember',
                       onTap: () => showSecureSheet(context),
@@ -430,7 +417,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: me.hasPassword
                           ? Icons.lock_rounded
                           : Icons.password_rounded,
-                      color: me.hasPassword ? leaf : brandDeep,
                       title: me.hasPassword
                           ? 'Change password'
                           : 'Add a password',
@@ -445,7 +431,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       (s.authOptions?.emailCodes ?? false))
                     _Row(
                       icon: Icons.mark_email_unread_rounded,
-                      color: const Color(0xFFC9964F),
                       title: 'Confirm your email',
                       subtitle:
                           'So you can reset your password if you forget it',
@@ -453,7 +438,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   _Row(
                     icon: Icons.logout_rounded,
-                    color: brandDeep,
                     title: 'Sign out',
                     onTap: () async {
                       final m = s.me;
@@ -515,7 +499,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   _Row(
                     icon: Icons.delete_forever_rounded,
-                    color: const Color(0xFFE5484D),
+                    danger: true,
                     title: 'Delete account',
                     subtitle: 'Removes your saves, lists and friends for good',
                     onTap: () => _confirmDelete(context, s),
@@ -667,20 +651,23 @@ class _Group extends StatelessWidget {
   }
 }
 
+/// A Settings row. Its icon sits on a quiet neutral tile: colour in this app means an action, a like, a visit
+/// or a kind of place, and a setting is none of those. Only deleting the account is marked, in red.
 class _Row extends StatelessWidget {
+  static const _red = Color(0xFFD64545);
   final IconData icon;
-  final Color color;
   final String title;
   final String? subtitle;
   final VoidCallback? onTap;
   final Widget? trailing;
+  final bool danger;
   const _Row({
     required this.icon,
-    required this.color,
     required this.title,
     this.subtitle,
     this.onTap,
     this.trailing,
+    this.danger = false,
   });
 
   @override
@@ -699,10 +686,20 @@ class _Row extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: color,
+              color: danger
+                  ? _red.withValues(alpha: 0.12)
+                  : Theme.of(context).colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(11),
             ),
-            child: Icon(icon, color: Colors.white, size: 19),
+            child: Icon(
+              icon,
+              size: 19,
+              color: danger
+                  ? _red
+                  : Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.72),
+            ),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -711,9 +708,10 @@ class _Row extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 15,
+                    color: danger ? _red : null,
                   ),
                 ),
                 if (subtitle != null)

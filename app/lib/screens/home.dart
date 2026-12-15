@@ -746,7 +746,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         ],
       );
     }
-    return (name, [n, if (been > 0) (been, 'been', 'been')]);
+    // zoomed in on part of a city (or country): say how much of it shows, so "Lisbon · 4 saves" never
+    // reads as all of Lisbon when 6 are saved there
+    bool named(Place p) => p.city == name || (p.country == name);
+    final whole = shown.where((p) => p.hasLocation && named(p)).length;
+    final here = inView.where(named).length;
+    final count = here < whole
+        ? (here, 'of $whole saves', 'of $whole saves')
+        : n;
+    return (name, [count, if (been > 0) (been, 'been', 'been')]);
   }
 
   Widget _header(AppState s, List<Place> inView, List<Place> shown) {

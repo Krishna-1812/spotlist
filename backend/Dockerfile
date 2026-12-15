@@ -8,4 +8,6 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY app ./app
 ENV PATH="/srv/.venv/bin:$PATH" SPOTLIST_DB=/data/spotlist.db
 # One process: link reading runs as in-process background tasks next to the SQLite file.
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8787} --proxy-headers --forwarded-allow-ips='*'"]
+# Keep-alive outlasts the app's own 10 s idle limit and the proxy's, so the server is never the side that closes a
+# connection someone is about to reuse (that showed up in the app as a false "You're offline").
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8787} --proxy-headers --forwarded-allow-ips='*' --timeout-keep-alive 75"]

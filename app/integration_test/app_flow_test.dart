@@ -62,6 +62,15 @@ void main() {
     await waitFor(t, f, what: '"$text"');
     await t.ensureVisible(f.first);
     await wait(t, 300);
+    // On a slow emulator the keyboard can arrive late and push a dialog up under the finger; tap once the
+    // target has stayed put for a few frames.
+    var at = t.getCenter(f.first);
+    for (var steady = 0, i = 0; steady < 3 && i < 50; i++) {
+      await t.pump(const Duration(milliseconds: 150));
+      final now = t.getCenter(f.first);
+      steady = (now - at).distance < 1 ? steady + 1 : 0;
+      at = now;
+    }
     await t.tap(f.first);
     await wait(t);
   }

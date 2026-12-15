@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 
 import 'models.dart';
 
@@ -68,7 +69,11 @@ String friendlyError(Object error) => ApiException.from(error).message;
 class Api {
   String baseUrl;
   String? token;
-  final http.Client _http = http.Client();
+  // Idle connections are let go after 10 s, well before the server closes its side (75 s), so a request doesn't
+  // go out on a connection that is already dead.
+  final http.Client _http = IOClient(
+    HttpClient()..idleTimeout = const Duration(seconds: 10),
+  );
 
   Api(this.baseUrl, {this.token});
 
@@ -76,6 +81,12 @@ class Api {
     'Content-Type': 'application/json',
     if (token != null) 'Authorization': 'Bearer $token',
   };
+
+  /// Requests that can be sent twice without making two of anything.
+  static const _safeToRepeat = {'GET', 'HEAD', 'PUT', 'PATCH'};
+
+  static bool _dropped(Object e) =>
+      e is http.ClientException || e is SocketException || e is HttpException;
 
   Uri _u(String path, [Map<String, dynamic>? q]) {
     final query = q?.map((k, v) => MapEntry(k, v.toString()))
@@ -91,15 +102,25 @@ class Api {
     Object? body,
     Map<String, dynamic>? query,
   }) async {
-    final req = http.Request(method, _u(path, query))..headers.addAll(_headers);
-    if (body != null) req.body = jsonEncode(body);
     late http.Response res;
-    try {
-      res = await http.Response.fromStream(
-        await _http.send(req).timeout(const Duration(seconds: 30)),
-      );
-    } catch (e) {
-      throw ApiException.from(e);
+    for (var attempt = 0; ; attempt++) {
+      final req = http.Request(method, _u(path, query))
+        ..headers.addAll(_headers);
+      if (body != null) req.body = jsonEncode(body);
+      try {
+        res = await http.Response.fromStream(
+          await _http.send(req).timeout(const Duration(seconds: 30)),
+        );
+        break;
+      } catch (e) {
+        // A connection kept from an earlier request can turn out to be closed by the other end ("Connection
+        // closed before full header was received"). That isn't the person being offline, so a request that is
+        // safe to send twice goes again on a fresh connection before any error is shown.
+        if (attempt < 2 && _safeToRepeat.contains(method) && _dropped(e)) {
+          continue;
+        }
+        throw ApiException.from(e);
+      }
     }
     if (res.statusCode == 204) return null;
     final text = utf8.decode(res.bodyBytes, allowMalformed: true);

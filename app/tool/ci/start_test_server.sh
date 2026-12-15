@@ -12,7 +12,7 @@ mkdir -p "$(dirname "$LOG")"
 # Python 3.12, as in the Dockerfile that production runs.
 env -u ANTHROPIC_API_KEY -u APIFY_TOKEN -u GOOGLE_PLACES_API_KEY \
   UV_PYTHON=3.12 SPOTLIST_DB="$DATA/spotlist.db" SPOTLIST_BACKUPS=off \
-  nohup uv run uvicorn app.main:app --host 0.0.0.0 --port 8787 > "$LOG" 2>&1 &
+  nohup uv run uvicorn app.main:app --host 0.0.0.0 --port 8787 --timeout-keep-alive 75 > "$LOG" 2>&1 &
 echo $! > "$DATA/server.pid"
 
 for _ in $(seq 1 90); do

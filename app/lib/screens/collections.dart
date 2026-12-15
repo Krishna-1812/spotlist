@@ -33,6 +33,10 @@ const _emojiChoices = [
 Future<Collection?> showNewListDialog(BuildContext context) async {
   final ctl = TextEditingController();
   var emoji = _emojiChoices.first;
+  // Kept from before the dialog: the page behind it can rebuild while it's open (its lists arriving), and the
+  // list should still be made.
+  final app = context.read<AppState>();
+  final messenger = ScaffoldMessenger.maybeOf(context);
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => StatefulBuilder(
@@ -46,6 +50,11 @@ Future<Collection?> showNewListDialog(BuildContext context) async {
               autofocus: true,
               maxLength: 80, // the server's limit for a list name
               textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.done,
+              // the keyboard's Done makes the list, as the button does
+              onSubmitted: (v) {
+                if (v.trim().isNotEmpty) Navigator.pop(ctx, true);
+              },
               decoration: const InputDecoration(hintText: 'e.g. Goa weekend'),
             ),
             const SizedBox(height: 14),
@@ -80,13 +89,17 @@ Future<Collection?> showNewListDialog(BuildContext context) async {
       ),
     ),
   );
-  if (ok != true || ctl.text.trim().isEmpty || !context.mounted) return null;
-  final c = await guard(
-    context,
-    () => context.read<AppState>().createCollection(ctl.text.trim(), emoji),
-  );
-  if (c != null) Haptics.success();
-  return c;
+  final name = ctl.text.trim();
+  if (ok != true || name.isEmpty) return null;
+  try {
+    final c = await app.createCollection(name, emoji);
+    Haptics.success();
+    return c;
+  } catch (e) {
+    Haptics.error();
+    messenger?.showSnackBar(SnackBar(content: Text(friendlyError(e))));
+    return null;
+  }
 }
 
 /// Pick which list(s) to add these places to.

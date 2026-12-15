@@ -1253,6 +1253,22 @@ class ListsScreen extends StatelessWidget {
             ),
           ),
         ),
+        // the small maps on the cards use the same tiles as the big one, which asks for this credit
+        if (lists.any((c) => c.pins.isNotEmpty))
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+              child: Text(
+                'Map data $mapAttribution',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Theme.of(context).hintColor.withValues(alpha: 0.7),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

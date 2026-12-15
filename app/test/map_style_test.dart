@@ -43,4 +43,73 @@ void main() {
     // what the app keeps between launches reads back the same
     expect(MapStyle.fromJson(both.toJson()), both);
   });
+
+  test('Google tiles carry where to ask for the credit of the map in view', () {
+    const tiles =
+        'https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=s1&key=k';
+    const viewport =
+        'https://tile.googleapis.com/tile/v1/viewport?session=s1&key=k';
+    final g = MapStyle.fromJson({
+      'url': tiles,
+      'url_dark': tiles.replaceFirst('s1', 's2'),
+      'attribution': '© Google',
+      'styled': true,
+      'styled_dark': true,
+      'provider': 'google',
+      'viewport': viewport,
+      'viewport_dark': viewport.replaceFirst('s1', 's2'),
+    });
+    expect(g.isGoogle, isTrue);
+    expect(g.viewport, viewport);
+    expect(g.viewportDark, contains('session=s2'));
+    expect(MapStyle.fromJson(g.toJson()), g);
+
+    // the map's bounds only ever go to Google itself
+    final odd = MapStyle.fromJson({
+      'url': tiles,
+      'provider': 'google',
+      'viewport': 'https://elsewhere.example.com/viewport?x=1',
+    });
+    expect(odd.viewport, isEmpty);
+    expect(odd.viewportDark, isEmpty);
+    expect(MapStyle.osm.isGoogle, isFalse);
+  });
+
+  test('live place details lay over what was saved, and only where given', () {
+    final saved = Place(
+      id: 1,
+      name: 'Toit',
+      type: 'bar',
+      provider: 'google',
+      phone: '080 1111 2222',
+      note: 'the stout',
+    );
+    expect(LiveDetails.fromJson(null).isEmpty, isTrue);
+    expect(
+      LiveDetails.fromJson({'website': 'javascript:alert(1)'}).isEmpty,
+      isTrue,
+    );
+    final live = LiveDetails.fromJson({
+      'rating': 4.5,
+      'rating_count': 812,
+      'website': 'https://toit.in',
+      'opening_hours': ['Monday: 12:00 – 11:30 PM'],
+      'open_now': true,
+    });
+    final p = saved.withLive(live);
+    expect(p.rating, 4.5);
+    expect(p.ratingCount, 812);
+    expect(p.website, 'https://toit.in');
+    expect(
+      p.phone,
+      '080 1111 2222',
+    ); // not in the live answer: the saved one stays
+    expect(p.openingHours, ['Monday: 12:00 – 11:30 PM']);
+    expect(p.note, 'the stout');
+    expect(p.provider, 'google');
+    expect(
+      Place.fromJson({'id': 2, 'name': 'X', 'provider': 'osm'}).provider,
+      'osm',
+    );
+  });
 }

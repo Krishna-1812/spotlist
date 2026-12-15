@@ -40,6 +40,9 @@ class PlaceDetail extends StatefulWidget {
 
 class _PlaceDetailState extends State<PlaceDetail> {
   Place? place;
+  LiveDetails _live = LiveDetails
+      .none; // Google's rating and hours, asked for each time the sheet opens
+  bool _askedLive = false;
   String? error;
   bool _stampNow = false; // just ticked "been": the ink mark lands with a thump
   bool _copying = false; // saving a friend's place to my own map
@@ -52,8 +55,19 @@ class _PlaceDetailState extends State<PlaceDetail> {
 
   Future<void> _load() async {
     try {
-      final p = await context.read<AppState>().api.place(widget.placeId);
-      if (mounted) setState(() => place = p);
+      final api = context.read<AppState>().api;
+      final p = await api.place(widget.placeId);
+      if (!mounted) return;
+      setState(() => place = p);
+      if (p.provider == 'google' && !_askedLive) {
+        _askedLive = true; // once per opening: each ask is a paid call
+        final live = await api
+            .placeLive(p.id)
+            .catchError(
+              (_) => LiveDetails.none, // the saved details still show
+            );
+        if (mounted && !live.isEmpty) setState(() => _live = live);
+      }
     } catch (e) {
       if (mounted) setState(() => error = friendlyError(e));
     }
@@ -130,10 +144,11 @@ class _PlaceDetailState extends State<PlaceDetail> {
         ),
       );
     }
-    final p = place;
-    if (p == null) {
+    final saved = place;
+    if (saved == null) {
       return const Center(child: CircularProgressIndicator(color: brand));
     }
+    final p = _live.isEmpty ? saved : saved.withLive(_live);
     final state = context.read<AppState>();
     final theme = Theme.of(context);
     final metres = _metres(p);
@@ -500,6 +515,7 @@ class _PlaceDetailState extends State<PlaceDetail> {
       mapsUrl: u.mapsUrl,
       summary: u.summary,
       note: u.note,
+      provider: u.provider,
       openingHours: u.openingHours,
       recommended: u.recommended,
       priceHint: u.priceHint,

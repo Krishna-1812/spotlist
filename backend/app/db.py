@@ -241,6 +241,7 @@ _ADDED_COLUMNS = [
     ("users", "email", "TEXT"),            # lower case; signs in with the password, and gets codes
     ("users", "email_verified", "INTEGER NOT NULL DEFAULT 0"),  # 1 once a code or Google proved the inbox
     ("users", "google_sub", "TEXT"),       # Google's account number, once they continue with Google
+    ("places", "provider_checked_at", "REAL"),  # when a Google place's pin was last renewed (kept 30 days at most)
 ]
 
 _INDEXES = [
@@ -268,6 +269,11 @@ def init() -> None:
                 c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
         for sql in _INDEXES:
             c.execute(sql)
+        # Google's terms don't let us keep a place's rating, hours, phone or website: the app fetches them live.
+        c.execute("UPDATE places SET rating = NULL, rating_count = NULL, price_level = NULL, website = '', "
+                  "phone = '', opening_hours = NULL WHERE provider = 'google' AND (rating IS NOT NULL OR "
+                  "rating_count IS NOT NULL OR price_level IS NOT NULL OR website != '' OR phone != '' OR "
+                  "opening_hours NOT IN ('', '[]'))")
 
 
 def now() -> float:

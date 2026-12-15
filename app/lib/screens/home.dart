@@ -58,6 +58,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// The camera as of the last pause in movement. The sheet lists the saves it shows.
   MapCamera? _view;
   Timer? _viewTimer;
+  final _credit = MapCreditFeed(); // the map data credit for what's in view
 
   String? typeFilter;
   Set<int> _fresh = {}; // just-saved places: their pins ripple
@@ -85,6 +86,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _freshTimer?.cancel();
     _viewTimer?.cancel();
     _flight.dispose();
+    _credit.dispose();
     super.dispose();
   }
 
@@ -273,6 +275,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   void _cameraMoved(MapCamera camera, bool byHand) {
     if (byHand) _touched = true;
+    _credit.look(camera, dark: Theme.of(context).brightness == Brightness.dark);
     _viewTimer?.cancel();
     _viewTimer = Timer(const Duration(milliseconds: 160), () {
       if (mounted) setState(() => _view = camera);
@@ -454,6 +457,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       initialZoom: 4,
                       onMapReady: () {
                         _mapReady = true;
+                        _credit.look(
+                          map.camera,
+                          dark: Theme.of(context).brightness == Brightness.dark,
+                        );
                         final p = _pendingFit;
                         _pendingFit = null;
                         if (p != null) _fitTo(p, animate: false);
@@ -508,23 +515,41 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Flexible(
-                          child: Panel(
-                            radius: BorderRadius.circular(10),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 3,
-                            ),
-                            shadow: false,
-                            child: Text(
-                              mapAttribution,
-                              textScaler: MediaQuery.textScalerOf(
-                                context,
-                              ).clamp(maxScaleFactor: 1.3),
-                              style: TextStyle(
-                                fontSize: TextSize.tiny,
-                                color: Theme.of(context).hintColor,
-                                fontWeight: FontWeight.w600,
-                              ),
+                          child: ListenableBuilder(
+                            listenable: Listenable.merge([mapStyle, _credit]),
+                            builder: (context, _) => Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // Google's terms: its logo on its map, clear of everything else by 10 points
+                                if (mapStyle.value.isGoogle) ...[
+                                  const SizedBox(width: 2),
+                                  const GoogleMapsLogo(height: 17),
+                                  const SizedBox(width: 10),
+                                ],
+                                Flexible(
+                                  child: Panel(
+                                    radius: BorderRadius.circular(10),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 3,
+                                    ),
+                                    shadow: false,
+                                    child: Text(
+                                      _credit.value,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      textScaler: MediaQuery.textScalerOf(
+                                        context,
+                                      ).clamp(maxScaleFactor: 1.3),
+                                      style: TextStyle(
+                                        fontSize: TextSize.tiny,
+                                        color: Theme.of(context).hintColor,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),

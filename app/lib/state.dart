@@ -124,6 +124,12 @@ class AppState extends ChangeNotifier {
         // an unreadable copy: OpenStreetMap until the server answers
       }
     }
+    _fetchMapStyle();
+  }
+
+  /// The server's current choice of tiles. Asked at launch, and again after signing in: a paid provider's tiles
+  /// (Google's) are only given to signed-in people.
+  void _fetchMapStyle() {
     api
         .mapStyle()
         .then((m) {
@@ -164,6 +170,7 @@ class AppState extends ChangeNotifier {
     }
     await _prefs.setString('token', token);
     unawaited(_sendShareKey());
+    _fetchMapStyle();
     await refreshAll();
   }
 
@@ -207,6 +214,7 @@ class AppState extends ChangeNotifier {
     api.token = token;
     await _prefs.setString('token', token);
     unawaited(_sendShareKey());
+    _fetchMapStyle();
     await refreshAll();
   }
 
@@ -355,6 +363,9 @@ class AppState extends ChangeNotifier {
     api.token = null;
     await _prefs.remove('token');
     await _prefs.remove('secure_prompted');
+    // a paid provider's tiles are for signed-in people
+    await _prefs.remove('map_style');
+    mapStyle.value = MapStyle.osm;
     me = null;
     places = [];
     nearbyNow = [];

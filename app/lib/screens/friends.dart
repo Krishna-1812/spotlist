@@ -1864,22 +1864,7 @@ class _FriendScreenState extends State<FriendScreen> {
                                       ),
                                   ],
                                 ),
-                                Align(
-                                  alignment: Alignment.bottomRight,
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(6),
-                                    child: Text(
-                                      mapAttribution,
-                                      textScaler: MediaQuery.textScalerOf(
-                                        context,
-                                      ).clamp(maxScaleFactor: 1.3),
-                                      style: TextStyle(
-                                        fontSize: TextSize.tiny,
-                                        color: theme.hintColor,
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                                const MapCredits(),
                               ],
                             ),
                           ),

@@ -298,6 +298,10 @@ class Api {
           .toList();
   Future<Place> place(int id) async =>
       Place.fromJson(await _send('GET', '/api/places/$id'));
+
+  /// Rating, hours, phone and website from Google, fresh (empty when the server has no Google key).
+  Future<LiveDetails> placeLive(int id) async =>
+      LiveDetails.fromJson(await _send('GET', '/api/places/$id/live'));
   Future<Place> updatePlace(
     int id, {
     bool? liked,

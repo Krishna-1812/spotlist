@@ -5,6 +5,7 @@ import math
 import logging
 import os
 import re
+import threading
 import time
 import secrets
 import sqlite3
@@ -1047,6 +1048,67 @@ def get_place(pid: int, u=Depends(current_user)):
     return out
 
 
+@app.get("/api/places/{pid}/live")
+def place_live(pid: int, u=Depends(current_user)):
+    """Rating, opening hours, phone and website, fetched fresh from Google when the place is opened: Google's
+    terms don't allow keeping them. Empty for places that aren't Google's, or when the daily allowance is used."""
+    with db.session() as c:
+        p = _can_see_place(c, u["id"], pid)
+        if not p:
+            raise HTTPException(404, "Not found")
+        if p["provider"] != "google" or not p["provider_id"] or places.provider_name() != "google":
+            return {}
+        who = account.subject("user", str(u["id"]))
+        if account.over_limit(c, "live_user", who):
+            return {}
+        account.record(c, "live_user", who)
+    try:
+        return places.live_details(p["provider_id"])
+    except httpx.HTTPError:
+        return {}
+
+
+GOOGLE_PIN_DAYS = 25  # Google lets us keep a place's coordinates for 30 days; renew them before that
+
+
+def refresh_google_places(batch: int = 500) -> int:
+    """Renews the pins of Google places last checked GOOGLE_PIN_DAYS ago or more. Returns how many it renewed."""
+    if places.provider_name() != "google":
+        return 0
+    with db.session() as c:
+        due = c.execute(
+            "SELECT id, provider_id FROM places WHERE provider = 'google' AND provider_id != '' "
+            "AND COALESCE(provider_checked_at, created_at) < ? ORDER BY COALESCE(provider_checked_at, created_at) "
+            "LIMIT ?", (db.now() - GOOGLE_PIN_DAYS * DAY, batch)).fetchall()
+    done = 0
+    for row in due:
+        try:
+            fresh = places.refresh_location(row["provider_id"])
+        except httpx.HTTPError:
+            continue  # try again tomorrow
+        with db.session() as c:
+            if fresh:
+                lat, lng, address = fresh
+                c.execute("UPDATE places SET lat = ?, lng = ?, address = COALESCE(NULLIF(?, ''), address), "
+                          "provider_checked_at = ? WHERE id = ?", (lat, lng, address, db.now(), row["id"]))
+            else:
+                c.execute("UPDATE places SET provider_checked_at = ? WHERE id = ?", (db.now(), row["id"]))
+        done += 1
+    return done
+
+
+def _refresh_loop() -> None:
+    time.sleep(600)  # let the server settle after a deploy
+    while True:
+        try:
+            n = refresh_google_places()
+            if n:
+                log.info("renewed %d Google place pins", n)
+        except Exception:
+            log.exception("renewing Google place pins failed")
+        time.sleep(DAY)
+
+
 class PlacePatch(BaseModel):
     liked: bool | None = None
     visited: bool | None = None
@@ -1264,6 +1326,7 @@ def leave_collection(cid: int, u=Depends(current_user)):
 def _start_import_workers():
     importer.start_workers(process_source)
     backup.start()
+    threading.Thread(target=_refresh_loop, name="google-pins", daemon=True).start()
 
 
 def _import_or_404(c, iid: int, uid: int):
@@ -1960,9 +2023,15 @@ def chats_delete_all(u=Depends(current_user)):
 
 
 @app.get("/api/config")
-def config():
-    """Settings the app picks up at launch, so they can change without an app update. For now, the map's tiles."""
-    return {"map": maptiles.tiles()}
+def config(authorization: str = Header(default="")):
+    """Settings the app picks up at launch and after signing in, so they can change without an app update. For
+    now, the map's tiles. A paid provider's key (Google's) goes only to signed-in people."""
+    token = _bearer(authorization)
+    signed_in = False
+    if token:
+        with db.session() as c:
+            signed_in = account.user_for_token(c, token) is not None
+    return {"map": maptiles.tiles(signed_in=signed_in)}
 
 
 @app.get("/api/health")

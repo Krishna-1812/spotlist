@@ -39,6 +39,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Google's own Google Maps logo, unaltered, as its terms ask on every Google map (light and dark outlines).
+  assets:
+    - assets/google/
   # The two typefaces, bundled in every weight the app uses, so each weight draws from its own file and nothing
   # is fetched from a font server.
   fonts:

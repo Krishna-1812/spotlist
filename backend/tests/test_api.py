@@ -706,7 +706,7 @@ def test_responses_carry_security_headers(client):
 
 
 def test_config_gives_the_map_tiles(client, monkeypatch):
-    for k in ("SPOTLIST_TILES_URL", "SPOTLIST_TILES_URL_DARK", "SPOTLIST_TILES_ATTRIBUTION"):
+    for k in ("SPOTLIST_TILES_URL", "SPOTLIST_TILES_URL_DARK", "SPOTLIST_TILES_ATTRIBUTION", "GOOGLE_MAPS_TILES_KEY"):
         monkeypatch.delenv(k, raising=False)
     # nothing set: OpenStreetMap's own tiles, for the app to recolour; no sign-in needed
     m = client.get("/api/config").json()["map"]

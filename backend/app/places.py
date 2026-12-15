@@ -1,6 +1,6 @@
 """Match a place name to a real place with coordinates.
 
-Google Places (New) when GOOGLE_PLACES_API_KEY is set: ratings, hours, website.
+Google Places (New) when GOOGLE_PLACES_API_KEY is set (ratings, hours and website fetched live; see live_details).
 Otherwise OpenStreetMap Nominatim (free, no key, max 1 request/second).
 """
 import math
@@ -46,13 +46,16 @@ def provider_name() -> str:
 
 
 # ---------- Google Places (New) ----------
+# Matching asks only for the Pro tier's fields (5,000 free a month). Ratings, hours, phone and website are the
+# Enterprise tier (1,000 free a month) and Google's terms don't let us keep them, so live_details() fetches them
+# when someone opens the place. Only place IDs may be kept for good; coordinates for up to 30 days, which
+# refresh_location() renews (main.refresh_google_places runs it daily).
 _G_FIELDS = ",".join(
     "places." + f
-    for f in (
-        "id displayName formattedAddress location rating userRatingCount priceLevel primaryType "
-        "websiteUri nationalPhoneNumber googleMapsUri regularOpeningHours editorialSummary addressComponents"
-    ).split()
+    for f in "id displayName formattedAddress location primaryType googleMapsUri addressComponents".split()
 )
+_G_LIVE_FIELDS = "rating,userRatingCount,priceLevel,websiteUri,nationalPhoneNumber,regularOpeningHours,currentOpeningHours"
+_G_PLACE = "https://places.googleapis.com/v1/places/"
 
 
 def _google_components(p: dict) -> tuple[str, str, str]:
@@ -83,6 +86,49 @@ def _google_to_match(p: dict) -> Match:
         summary=p.get("editorialSummary", {}).get("text", ""),
         primary_type=p.get("primaryType", ""),
     )
+
+
+def _google_place(place_id: str, fields: str) -> dict | None:
+    """One Place Details call; None when Google no longer knows the place."""
+    if not GOOGLE_KEY or not re.fullmatch(r"[A-Za-z0-9_-]{10,300}", place_id or ""):
+        return None
+    r = httpx.get(_G_PLACE + place_id, headers={"X-Goog-Api-Key": GOOGLE_KEY, "X-Goog-FieldMask": fields},
+                  params={"languageCode": "en"}, timeout=15)
+    if r.status_code == 404:
+        return None
+    r.raise_for_status()
+    return r.json()
+
+
+def live_details(place_id: str) -> dict:
+    """Rating, hours, phone and website for a Google place, fresh each time (Google's terms: not to be stored)."""
+    p = _google_place(place_id, _G_LIVE_FIELDS) or {}
+    out: dict = {}
+    if p.get("rating") is not None:
+        out["rating"] = p["rating"]
+        out["rating_count"] = p.get("userRatingCount")
+    if p.get("priceLevel"):
+        out["price_level"] = p["priceLevel"]
+    if p.get("websiteUri"):
+        out["website"] = p["websiteUri"]
+    if p.get("nationalPhoneNumber"):
+        out["phone"] = p["nationalPhoneNumber"]
+    hours = (p.get("regularOpeningHours") or {}).get("weekdayDescriptions") or []
+    if hours:
+        out["opening_hours"] = hours
+    now = p.get("currentOpeningHours") or {}
+    if "openNow" in now:
+        out["open_now"] = bool(now["openNow"])
+    return out
+
+
+def refresh_location(place_id: str) -> tuple[float, float, str] | None:
+    """Where a Google place is now, and its address (Essentials tier, 10,000 free a month)."""
+    p = _google_place(place_id, "location,formattedAddress")
+    loc = (p or {}).get("location") or {}
+    if loc.get("latitude") is None or loc.get("longitude") is None:
+        return None
+    return loc["latitude"], loc["longitude"], p.get("formattedAddress", "")
 
 
 def _google_search(query: str, near: tuple[float, float] | None, limit: int) -> list[Match]:

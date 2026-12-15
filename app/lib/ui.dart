@@ -1,7 +1,10 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart' hide Path;
 
 import 'haptics.dart';
@@ -107,6 +110,188 @@ Widget spotTiles(BuildContext context) => ValueListenableBuilder<MapStyle>(
 
 /// The credit the map's tiles ask for, shown on every map.
 String get mapAttribution => mapStyle.value.attribution;
+
+/// Google Maps' own logo, which Google's terms ask for on every map drawn from its tiles: unaltered, 16 to 19
+/// points high, the outlined version on a map, read out as "Google Maps". Keep 10 points clear of it on the left,
+/// right and top, and 5 below.
+class GoogleMapsLogo extends StatelessWidget {
+  final double height;
+  const GoogleMapsLogo({super.key, this.height = 16});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Semantics(
+      label: 'Google Maps',
+      image: true,
+      excludeSemantics: true,
+      child: Image.asset(
+        dark
+            ? 'assets/google/maps_logo_dark.png'
+            : 'assets/google/maps_logo_light.png',
+        height: height.clamp(16, 19),
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+        excludeFromSemantics: true,
+      ),
+    );
+  }
+}
+
+/// The data credit for the map in view. Google's changes with what the map shows ("Map data ©2026 Google"), so
+/// it is asked of Google once the map settles; any other provider's is fixed.
+class MapCreditFeed extends ValueNotifier<String> {
+  MapCreditFeed() : super(mapStyle.value.attribution) {
+    mapStyle.addListener(_restyled);
+  }
+
+  static final _known =
+      <String, String>{}; // the same view's credit, asked once per launch
+  Timer? _wait;
+  MapCamera? _camera;
+  bool _dark = false, _gone = false;
+  String _asking = '';
+
+  /// The map moved, or opened. [dark] is the theme it's drawn in (Google's dark map has a session of its own).
+  void look(MapCamera camera, {required bool dark}) {
+    _camera = camera;
+    _dark = dark;
+    final style = mapStyle.value;
+    final base = dark ? style.viewportDark : style.viewport;
+    if (!style.isGoogle || base.isEmpty) {
+      _wait?.cancel();
+      value = style.attribution;
+      return;
+    }
+    final url = _viewportUrl(base, camera);
+    final known = _known[url];
+    if (known != null) {
+      _wait?.cancel();
+      value = known;
+      return;
+    }
+    _wait?.cancel();
+    _wait = Timer(const Duration(milliseconds: 450), () => _ask(url));
+  }
+
+  void _restyled() {
+    final c = _camera;
+    if (c != null) {
+      look(c, dark: _dark);
+    } else {
+      value = mapStyle.value.attribution;
+    }
+  }
+
+  static String _viewportUrl(String base, MapCamera camera) {
+    final b = camera.visibleBounds;
+    final whole = (b.east - b.west).abs() >= 359;
+    double lng(double v) {
+      final w = v > 180 ? v - 360 : (v < -180 ? v + 360 : v);
+      return w.clamp(-179.99, 179.99);
+    }
+
+    String f(double v) => v.toStringAsFixed(2);
+    return '$base&zoom=${camera.zoom.round().clamp(0, 22)}'
+        '&north=${f(b.north.clamp(-89.99, 89.99))}'
+        '&south=${f(b.south.clamp(-89.99, 89.99))}'
+        '&east=${f(whole ? 179.99 : lng(b.east))}'
+        '&west=${f(whole ? -179.99 : lng(b.west))}';
+  }
+
+  Future<void> _ask(String url) async {
+    if (url == _asking) return;
+    _asking = url;
+    try {
+      final r = await http
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 8));
+      if (r.statusCode != 200) return;
+      final credit = (jsonDecode(r.body) as Map)['copyright'];
+      if (credit is! String || credit.trim().isEmpty) return;
+      if (_known.length > 200) _known.clear();
+      _known[url] = credit.trim();
+      if (!_gone) value = credit.trim();
+    } catch (_) {
+      // the fixed credit stays up
+    } finally {
+      if (_asking == url) _asking = '';
+    }
+  }
+
+  @override
+  void dispose() {
+    _gone = true;
+    _wait?.cancel();
+    mapStyle.removeListener(_restyled);
+    super.dispose();
+  }
+}
+
+/// The credits a map's tiles ask for, drawn inside the map (put it last in the map's children): on Google's
+/// tiles the Google Maps logo at the bottom left, and the data credit for the view at the bottom right.
+/// [data] off is for maps too small for the credit, where the screen shows it once below them.
+class MapCredits extends StatefulWidget {
+  final bool data;
+  const MapCredits({super.key, this.data = true});
+
+  @override
+  State<MapCredits> createState() => _MapCreditsState();
+}
+
+class _MapCreditsState extends State<MapCredits> {
+  final _feed = MapCreditFeed();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // runs again whenever the map moves (the camera is inherited), or the theme changes
+    _feed.look(
+      MapCamera.of(context),
+      dark: Theme.of(context).brightness == Brightness.dark,
+    );
+  }
+
+  @override
+  void dispose() {
+    _feed.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hint = Theme.of(context).hintColor;
+    return IgnorePointer(
+      child: SizedBox.expand(
+        child: ListenableBuilder(
+          listenable: Listenable.merge([mapStyle, _feed]),
+          builder: (context, _) => Stack(
+            children: [
+              if (mapStyle.value.isGoogle)
+                const Positioned(left: 10, bottom: 5, child: GoogleMapsLogo()),
+              if (widget.data)
+                Positioned(
+                  right: 6,
+                  bottom: 4,
+                  left: mapStyle.value.isGoogle ? 96 : 6,
+                  child: Text(
+                    _feed.value,
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textScaler: MediaQuery.textScalerOf(
+                      context,
+                    ).clamp(maxScaleFactor: 1.2),
+                    style: TextStyle(fontSize: TextSize.tiny, color: hint),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// Keep in step with `version:` in pubspec.yaml.
 const appVersionLabel = '1.0.0 (4)';
@@ -1433,6 +1618,7 @@ class _MiniMapState extends State<MiniMap> {
                   ),
               ],
             ),
+            const MapCredits(),
           ],
         ),
       ),

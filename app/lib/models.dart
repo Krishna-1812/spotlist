@@ -89,6 +89,45 @@ class CheckedStep {
   }
 }
 
+/// What Google says about a place right now: rating, opening hours, phone and website. The app asks each time
+/// the place is opened and never keeps it (Google's terms).
+class LiveDetails {
+  final double? rating;
+  final int? ratingCount;
+  final String website, phone;
+  final List<String> openingHours;
+  const LiveDetails({
+    this.rating,
+    this.ratingCount,
+    this.website = '',
+    this.phone = '',
+    this.openingHours = const [],
+  });
+
+  static const none = LiveDetails();
+
+  factory LiveDetails.fromJson(Object? j) {
+    if (j is! Map) return none;
+    String https(Object? u) =>
+        u is String && (u.startsWith('https://') || u.startsWith('http://'))
+        ? u
+        : '';
+    return LiveDetails(
+      rating: (j['rating'] as num?)?.toDouble(),
+      ratingCount: (j['rating_count'] as num?)?.toInt(),
+      website: https(j['website']),
+      phone: _s(j['phone']),
+      openingHours: ((j['opening_hours'] as List?) ?? []).map(_s).toList(),
+    );
+  }
+
+  bool get isEmpty =>
+      rating == null &&
+      website.isEmpty &&
+      phone.isEmpty &&
+      openingHours.isEmpty;
+}
+
 class Place {
   final int id;
   final String name, type, address, city, country, countryCode;
@@ -96,6 +135,9 @@ class Place {
   final double? rating;
   final int? ratingCount;
   final String website, phone, mapsUrl, summary, note;
+
+  /// Where the place's match came from: 'google' or 'osm' ('' for older saves).
+  final String provider;
   final List<String> openingHours, recommended;
   final String priceHint;
   final bool liked, visited;
@@ -136,6 +178,7 @@ class Place {
     this.mapsUrl = '',
     this.summary = '',
     this.note = '',
+    this.provider = '',
     this.openingHours = const [],
     this.recommended = const [],
     this.priceHint = '',
@@ -185,6 +228,7 @@ class Place {
       mapsUrl: _s(j['maps_url']),
       summary: _s(j['summary']),
       note: _s(j['note']),
+      provider: _s(j['provider']),
       openingHours: ((j['opening_hours'] as List?) ?? []).map(_s).toList(),
       recommended: ((details['recommended'] as List?) ?? []).map(_s).toList(),
       priceHint: _s(details['price_hint']),
@@ -211,6 +255,47 @@ class Place {
       alsoMine: j['also_mine'] == true,
     );
   }
+
+  /// This place with what Google says about it right now laid over what was saved.
+  Place withLive(LiveDetails l) => Place(
+    id: id,
+    name: name,
+    type: type,
+    address: address,
+    city: city,
+    country: country,
+    countryCode: countryCode,
+    lat: lat,
+    lng: lng,
+    rating: l.rating ?? rating,
+    ratingCount: l.rating != null ? l.ratingCount : ratingCount,
+    website: l.website.isNotEmpty ? l.website : website,
+    phone: l.phone.isNotEmpty ? l.phone : phone,
+    mapsUrl: mapsUrl,
+    summary: summary,
+    note: note,
+    provider: provider,
+    openingHours: l.openingHours.isNotEmpty ? l.openingHours : openingHours,
+    recommended: recommended,
+    priceHint: priceHint,
+    liked: liked,
+    visited: visited,
+    verdict: verdict,
+    rank: rank,
+    visitedAt: visitedAt,
+    createdAt: createdAt,
+    distanceM: distanceM,
+    sources: sources,
+    collections: collections,
+    mine: mine,
+    evidence: evidence,
+    friends: friends,
+    owner: owner,
+    myCopy: myCopy,
+    alsoMine: alsoMine,
+    sourceKind: sourceKind,
+    sourceAuthor: sourceAuthor,
+  );
 
   /// Who posted what it was saved from, as people know them ("@blrfood", "Bangalore Food Walks").
   String get creator => creatorName(sourceKind, sourceAuthor);
@@ -1158,13 +1243,22 @@ class MapStyle {
 
   /// The provider's own colours, light and dark, which the app shows as they are. Otherwise it recolours them.
   final bool styled, styledDark;
+
+  /// 'google' for Google's tiles, which show the Google Maps logo and ask Google for the credit of the map in
+  /// view ([viewport] for the light map, [viewportDark] for the dark one). '' for any other provider.
+  final String provider, viewport, viewportDark;
   const MapStyle({
     required this.url,
     required this.darkUrl,
     required this.attribution,
     this.styled = false,
     this.styledDark = false,
+    this.provider = '',
+    this.viewport = '',
+    this.viewportDark = '',
   });
+
+  bool get isGoogle => provider == 'google';
 
   static const osm = MapStyle(
     url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -1183,6 +1277,11 @@ class MapStyle {
     if (json is! Map || !usable(json['url'])) return osm;
     final url = json['url'] as String;
     final credit = json['attribution'];
+    // only ever Google's own address: the app sends the map's bounds there
+    String google(Object? u) =>
+        u is String && u.startsWith('https://tile.googleapis.com/') ? u : '';
+    final isGoogle = json['provider'] == 'google';
+    final viewport = isGoogle ? google(json['viewport']) : '';
     return MapStyle(
       url: url,
       darkUrl: usable(json['url_dark']) ? json['url_dark'] as String : url,
@@ -1191,6 +1290,13 @@ class MapStyle {
           : osm.attribution,
       styled: json['styled'] == true,
       styledDark: json['styled_dark'] == true,
+      provider: isGoogle ? 'google' : '',
+      viewport: viewport,
+      viewportDark: isGoogle
+          ? (google(json['viewport_dark']).isNotEmpty
+                ? google(json['viewport_dark'])
+                : viewport)
+          : '',
     );
   }
 
@@ -1200,6 +1306,9 @@ class MapStyle {
     'attribution': attribution,
     'styled': styled,
     'styled_dark': styledDark,
+    if (provider.isNotEmpty) 'provider': provider,
+    if (viewport.isNotEmpty) 'viewport': viewport,
+    if (viewportDark.isNotEmpty) 'viewport_dark': viewportDark,
   };
 
   @override
@@ -1209,11 +1318,22 @@ class MapStyle {
       other.darkUrl == darkUrl &&
       other.attribution == attribution &&
       other.styled == styled &&
-      other.styledDark == styledDark;
+      other.styledDark == styledDark &&
+      other.provider == provider &&
+      other.viewport == viewport &&
+      other.viewportDark == viewportDark;
 
   @override
-  int get hashCode =>
-      Object.hash(url, darkUrl, attribution, styled, styledDark);
+  int get hashCode => Object.hash(
+    url,
+    darkUrl,
+    attribution,
+    styled,
+    styledDark,
+    provider,
+    viewport,
+    viewportDark,
+  );
 }
 
 /// The tiles every map in the app draws: the last ones the server named, from launch.

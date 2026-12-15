@@ -430,6 +430,8 @@ class _PinMap extends StatelessWidget {
                 ),
             ],
           ),
+          // the data credit is said once, under the cards
+          const MapCredits(data: false),
         ],
       ),
     );

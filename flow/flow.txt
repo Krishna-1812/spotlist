@@ -1,0 +1,240 @@
+Resolving dependencies...
+Downloading packages...
+  cross_file 0.3.5+5 (0.4.0 available)
+  dbus 0.7.15 (0.8.1 available)
+  file_picker 11.0.3 (13.6.3 available)
+  geolocator 14.0.2 (14.2.0 available)
+  geolocator_linux 0.2.4 (0.3.0 available)
+  geolocator_windows 0.2.5 (0.3.0 available)
+  gsettings 0.2.8 (0.2.9 available)
+  latlong2 0.9.1 (0.10.1 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  package_info_plus 9.0.1 (10.2.2 available)
+  package_info_plus_platform_interface 3.2.1 (4.1.0 available)
+  share_plus 11.1.0 (13.3.1 available)
+  share_plus_platform_interface 6.1.0 (7.2.0 available)
+  test_api 0.7.14 (0.7.16 available)
+  vector_math 2.4.3 (2.4.4 available)
+  win32 5.15.0 (6.4.0 available)
+Got dependencies!
+16 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Installing build/app/outputs/flutter-apk/app-debug.apk...           3.1s
+Error: ADB exited with exit code 1
+Performing Streamed Install
+
+adb: failed to install build/app/outputs/flutter-apk/app-debug.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package app.spotlist.spotlist signatures do not match newer version; ignoring!]
+Uninstalling old version...
+Installing build/app/outputs/flutter-apk/app-debug.apk...        2,018ms
+D/FlutterGeolocator( 4553): Attaching Geolocator to activity
+D/FlutterRenderer( 4553): Width is zero. 0,0
+W/HWUI    ( 4553): Unknown dataspace 0
+D/FlutterGeolocator( 4553): Creating service.
+D/FlutterGeolocator( 4553): Binding to location service.
+I/WindowExtensionsImpl( 4553): Initializing Window Extensions, vendor API level=6, activity embedding enabled=true
+D/FlutterRenderer( 4553): Width is zero. 0,0
+D/FlutterJNI( 4553): Sending viewport metrics to the engine.
+W/HWUI    ( 4553): Failed to initialize 101010-2 format, error = EGL_SUCCESS
+I/Gralloc4( 4553): mapper 4.x is not supported
+I/otlist.spotlist( 4553): Compiler allocated 5174KB to compile void android.view.ViewRootImpl.performTraversals()
+D/FlutterGeolocator( 4553): Geolocator foreground service connected
+D/FlutterGeolocator( 4553): Initializing Geolocator services
+D/FlutterGeolocator( 4553): Flutter engine connected. Connected engine count 1
+I/Choreographer( 4553): Skipped 36 frames!  The application may be doing too much work on its main thread.
+D/FlutterJNI( 4553): Sending viewport metrics to the engine.
+I/TextToSpeech( 4553): Connected to TTS engine
+I/TextToSpeech( 4553): Setting up the connection to TTS engine...
+I/Choreographer( 4553): Skipped 49 frames!  The application may be doing too much work on its main thread.
+VMServiceFlutterDriver: Connecting to Flutter application at http://127.0.0.1:37073/hTUPHiPQ_28=/
+VMServiceFlutterDriver: Isolate found with number: 2434703665647083
+VMServiceFlutterDriver: Isolate 2434703665647083 is runnable.
+VMServiceFlutterDriver: Isolate is paused at start.
+VMServiceFlutterDriver: Attempting to resume isolate
+I/flutter ( 4553): 00:00 +0: a new person can sign up, save a place, make a list and delete their account
+VMServiceFlutterDriver: Connected to Flutter application.
+D/ProfileInstaller( 4553): Installing profile for app.spotlist.spotlist
+D/EGL_emulation( 4553): app_time_stats: avg=302.11ms min=49.61ms max=3204.30ms count=14
+VMServiceFlutterDriver: request_data message is taking a long time to complete...
+D/EGL_emulation( 4553): app_time_stats: avg=80.58ms min=51.29ms max=105.93ms count=12
+W/otlist.spotlist( 4553): ApkAssets: Deleting an ApkAssets object '<empty> and /product/app/GoogleTTS/GoogleTTS.apk' with 1 weak references
+D/EGL_emulation( 4553): app_time_stats: avg=93.20ms min=52.86ms max=488.48ms count=16
+D/EGL_emulation( 4553): app_time_stats: avg=67.49ms min=51.50ms max=89.02ms count=16
+D/EGL_emulation( 4553): app_time_stats: avg=65.92ms min=61.05ms max=78.13ms count=16
+D/EGL_emulation( 4553): app_time_stats: avg=66.92ms min=56.26ms max=78.78ms count=15
+D/EGL_emulation( 4553): app_time_stats: avg=66.19ms min=59.27ms max=78.95ms count=16
+D/EGL_emulation( 4553): app_time_stats: avg=4038.93ms min=224.36ms max=6369.16ms count=3
+D/EGL_emulation( 4553): app_time_stats: avg=84.88ms min=39.74ms max=330.90ms count=13
+D/EGL_emulation( 4553): app_time_stats: avg=114.85ms min=62.72ms max=248.72ms count=10
+W/WindowOnBackDispatcher( 4553): OnBackInvokedCallback is not enabled for the application.
+W/WindowOnBackDispatcher( 4553): Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+D/EGL_emulation( 4553): app_time_stats: avg=93.12ms min=63.90ms max=311.65ms count=11
+D/EGL_emulation( 4553): app_time_stats: avg=69.55ms min=62.77ms max=76.57ms count=15
+D/EGL_emulation( 4553): app_time_stats: avg=4026.50ms min=4026.50ms max=4026.50ms count=1
+W/otlist.spotlist( 4553): ApkAssets: Deleting an ApkAssets object '<empty> and /product/app/talkback/talkback.apk' with 1 weak references
+W/otlist.spotlist( 4553): ApkAssets: Deleting an ApkAssets object '/vendor/overlay/EmulatorTalkBackOverlay/EmulatorTalkBackOverlay.apk' with 1 weak references
+I/ImeTracker( 4553): app.spotlist.spotlist:9cfef1b2: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
+I/ImeTracker( 4553): app.spotlist.spotlist:9cfef1b2: onFailed at PHASE_CLIENT_VIEW_SERVED
+W/InputMethodManager( 4553): Ignoring showSoftInput() as view=io.flutter.embedding.android.FlutterView{d3ae8dd VFE...... .F....ID 0,0-1080,2400 #1} is not served.
+I/ImeTracker( 4553): app.spotlist.spotlist:ee5d9f86: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
+I/ImeTracker( 4553): app.spotlist.spotlist:ee5d9f86: onFailed at PHASE_CLIENT_VIEW_SERVED
+W/InputMethodManager( 4553): Ignoring showSoftInput() as view=io.flutter.embedding.android.FlutterView{d3ae8dd VFE...... .F....ID 0,0-1080,2400 #1} is not served.
+I/AssistStructure( 4553): Flattened final assist data: 520 bytes, containing 1 windows, 3 views
+D/EGL_emulation( 4553): app_time_stats: avg=124.00ms min=71.69ms max=267.10ms count=9
+D/EGL_emulation( 4553): app_time_stats: avg=100.52ms min=92.30ms max=119.88ms count=10
+D/EGL_emulation( 4553): app_time_stats: avg=931.14ms min=403.87ms max=1458.42ms count=2
+D/EGL_emulation( 4553): app_time_stats: avg=135.35ms min=85.17ms max=378.03ms count=8
+I/flutter ( 4553):   [1m[flutter_map][0m
+I/flutter ( 4553):     We want to help keep OpenStreetMap available for everyone. Our examples
+I/flutter ( 4553):     and demo app use the public tile servers, but they are NOT free to use by
+I/flutter ( 4553):     everyone! Please review whether the OpenStreetMap tile servers are suitable
+I/flutter ( 4553):     for your project.
+I/flutter ( 4553):     See:
+I/flutter ( 4553):       * https://operations.osmfoundation.org/policies/tiles (OSM Tile Usage Policy)
+I/flutter ( 4553):       * https://docs.fleaflet.dev/osm-warn for more information about this warning
+D/EGL_emulation( 4553): app_time_stats: avg=146.23ms min=94.05ms max=250.44ms count=7
+I/ImeTracker( 4553): app.spotlist.spotlist:db5e6a42: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT fromUser false
+I/ImeTracker( 4553): app.spotlist.spotlist:db5e6a42: onFailed at PHASE_CLIENT_VIEW_SERVED
+D/EGL_emulation( 4553): app_time_stats: avg=83.63ms min=49.67ms max=128.20ms count=13
+D/EGL_emulation( 4553): app_time_stats: avg=134.51ms min=91.59ms max=381.39ms count=8
+D/EGL_emulation( 4553): app_time_stats: avg=99.37ms min=93.08ms max=111.54ms count=11
+D/EGL_emulation( 4553): app_time_stats: avg=106.09ms min=90.24ms max=138.81ms count=10
+D/EGL_emulation( 4553): app_time_stats: avg=99.67ms min=94.31ms max=103.63ms count=11
+D/EGL_emulation( 4553): app_time_stats: avg=101.70ms min=93.19ms max=113.07ms count=10
+D/EGL_emulation( 4553): app_time_stats: avg=8317.16ms min=8317.16ms max=8317.16ms count=1
+I/otlist.spotlist( 4553): NativeAlloc concurrent mark compact GC freed 393KB AllocSpace bytes, 14(3028KB) LOS objects, 49% free, 3056KB/6113KB, paused 88us,1.729ms total 185.009ms
+D/EGL_emulation( 4553): app_time_stats: avg=150.03ms min=91.97ms max=444.74ms count=7
+W/WindowOnBackDispatcher( 4553): OnBackInvokedCallback is not enabled for the application.
+W/WindowOnBackDispatcher( 4553): Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+D/EGL_emulation( 4553): app_time_stats: avg=117.24ms min=26.68ms max=218.82ms count=9
+I/ImeTracker( 4553): app.spotlist.spotlist:d8477021: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
+I/ImeTracker( 4553): app.spotlist.spotlist:d8477021: onFailed at PHASE_CLIENT_VIEW_SERVED
+W/InputMethodManager( 4553): Ignoring showSoftInput() as view=io.flutter.embedding.android.FlutterView{d3ae8dd VFE...... .F...... 0,0-1080,2400 #1 aid=1073741824} is not served.
+I/ImeTracker( 4553): app.spotlist.spotlist:1820545b: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
+I/ImeTracker( 4553): app.spotlist.spotlist:1820545b: onFailed at PHASE_CLIENT_VIEW_SERVED
+W/InputMethodManager( 4553): Ignoring showSoftInput() as view=io.flutter.embedding.android.FlutterView{d3ae8dd VFE...... .F...... 0,0-1080,2400 #1 aid=1073741824} is not served.
+I/AssistStructure( 4553): Flattened final assist data: 504 bytes, containing 1 windows, 3 views
+D/EGL_emulation( 4553): app_time_stats: avg=63.95ms min=27.45ms max=115.89ms count=16
+D/EGL_emulation( 4553): app_time_stats: avg=3616.59ms min=3616.59ms max=3616.59ms count=1
+D/EGL_emulation( 4553): app_time_stats: avg=81.68ms min=24.65ms max=310.62ms count=13
+I/ImeTracker( 4553): app.spotlist.spotlist:8d2864ee: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT fromUser false
+I/ImeTracker( 4553): app.spotlist.spotlist:8d2864ee: onFailed at PHASE_CLIENT_VIEW_SERVED
+D/EGL_emulation( 4553): app_time_stats: avg=191.32ms min=57.66ms max=646.14ms count=7
+D/EGL_emulation( 4553): app_time_stats: avg=68.83ms min=19.42ms max=117.59ms count=15
+D/EGL_emulation( 4553): app_time_stats: avg=116.62ms min=110.22ms max=122.65ms count=9
+D/EGL_emulation( 4553): app_time_stats: avg=117.22ms min=108.69ms max=122.62ms count=9
+D/EGL_emulation( 4553): app_time_stats: avg=116.72ms min=111.03ms max=123.18ms count=9
+D/EGL_emulation( 4553): app_time_stats: avg=115.98ms min=112.04ms max=117.85ms count=9
+D/EGL_emulation( 4553): app_time_stats: avg=116.63ms min=114.03ms max=121.90ms count=9
+D/EGL_emulation( 4553): app_time_stats: avg=116.71ms min=111.34ms max=120.50ms count=9
+D/EGL_emulation( 4553): app_time_stats: avg=116.53ms min=113.22ms max=122.55ms count=9
+D/EGL_emulation( 4553): app_time_stats: avg=116.71ms min=109.91ms max=125.06ms count=9
+D/EGL_emulation( 4553): app_time_stats: avg=116.64ms min=112.04ms max=121.55ms count=9
+I/flutter ( 4553):   [1m[flutter_map][0m
+I/flutter ( 4553):     We want to help keep OpenStreetMap available for everyone. Our examples
+I/flutter ( 4553):     and demo app use the public tile servers, but they are NOT free to use by
+I/flutter ( 4553):     everyone! Please review whether the OpenStreetMap tile servers are suitable
+I/flutter ( 4553):     for your project.
+I/flutter ( 4553):     See:
+I/flutter ( 4553):       * https://operations.osmfoundation.org/policies/tiles (OSM Tile Usage Policy)
+I/flutter ( 4553):       * https://docs.fleaflet.dev/osm-warn for more information about this warning
+D/EGL_emulation( 4553): app_time_stats: avg=127.60ms min=112.72ms max=184.86ms count=9
+D/EGL_emulation( 4553): app_time_stats: avg=102.45ms min=60.37ms max=198.92ms count=10
+D/EGL_emulation( 4553): app_time_stats: avg=15545.60ms min=15545.60ms max=15545.60ms count=1
+W/otlist.spotlist( 4553): ApkAssets: Deleting an ApkAssets object '<empty> and /product/app/talkback/talkback.apk' with 1 weak references
+W/otlist.spotlist( 4553): ApkAssets: Deleting an ApkAssets object '/vendor/overlay/EmulatorTalkBackOverlay/EmulatorTalkBackOverlay.apk' with 1 weak references
+D/EGL_emulation( 4553): app_time_stats: avg=91.79ms min=50.55ms max=497.52ms count=16
+D/EGL_emulation( 4553): app_time_stats: avg=105.72ms min=66.18ms max=177.00ms count=10
+D/EGL_emulation( 4553): app_time_stats: avg=106.25ms min=92.75ms max=120.09ms count=10
+D/EGL_emulation( 4553): app_time_stats: avg=98.55ms min=94.23ms max=107.95ms count=11
+D/EGL_emulation( 4553): app_time_stats: avg=96.46ms min=93.50ms max=100.08ms count=11
+D/EGL_emulation( 4553): app_time_stats: avg=101.56ms min=92.63ms max=123.15ms count=10
+D/EGL_emulation( 4553): app_time_stats: avg=109.49ms min=97.70ms max=131.89ms count=10
+D/EGL_emulation( 4553): app_time_stats: avg=106.55ms min=96.98ms max=114.05ms count=10
+D/EGL_emulation( 4553): app_time_stats: avg=103.97ms min=95.45ms max=113.00ms count=10
+D/EGL_emulation( 4553): app_time_stats: avg=9470.77ms min=9470.77ms max=9470.77ms count=1
+D/EGL_emulation( 4553): app_time_stats: avg=204.40ms min=107.06ms max=605.08ms count=6
+W/WindowOnBackDispatcher( 4553): OnBackInvokedCallback is not enabled for the application.
+W/WindowOnBackDispatcher( 4553): Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+I/flutter ( 4553):   [1m[flutter_map][0m
+I/flutter ( 4553):     We want to help keep OpenStreetMap available for everyone. Our examples
+I/flutter ( 4553):     and demo app use the public tile servers, but they are NOT free to use by
+I/flutter ( 4553):     everyone! Please review whether the OpenStreetMap tile servers are suitable
+I/flutter ( 4553):     for your project.
+I/flutter ( 4553):     See:
+I/flutter ( 4553):       * https://operations.osmfoundation.org/policies/tiles (OSM Tile Usage Policy)
+I/flutter ( 4553):       * https://docs.fleaflet.dev/osm-warn for more information about this warning
+D/EGL_emulation( 4553): app_time_stats: avg=155.94ms min=97.73ms max=400.52ms count=8
+D/EGL_emulation( 4553): app_time_stats: avg=152.45ms min=142.42ms max=164.17ms count=7
+D/EGL_emulation( 4553): app_time_stats: avg=140.45ms min=130.86ms max=163.29ms count=8
+D/EGL_emulation( 4553): app_time_stats: avg=143.85ms min=126.72ms max=168.20ms count=8
+D/EGL_emulation( 4553): app_time_stats: avg=145.96ms min=136.04ms max=169.01ms count=7
+D/EGL_emulation( 4553): app_time_stats: avg=6357.69ms min=6357.69ms max=6357.69ms count=1
+D/EGL_emulation( 4553): app_time_stats: avg=266.51ms min=122.44ms max=631.04ms count=4
+D/EGL_emulation( 4553): app_time_stats: avg=129.29ms min=115.09ms max=148.19ms count=8
+D/EGL_emulation( 4553): app_time_stats: avg=127.80ms min=119.92ms max=146.15ms count=8
+D/EGL_emulation( 4553): app_time_stats: avg=126.60ms min=120.41ms max=135.56ms count=8
+D/EGL_emulation( 4553): app_time_stats: avg=121.58ms min=116.58ms max=125.75ms count=9
+D/EGL_emulation( 4553): app_time_stats: avg=129.66ms min=113.70ms max=147.61ms count=8
+D/EGL_emulation( 4553): app_time_stats: avg=101.39ms min=93.63ms max=119.04ms count=11
+D/EGL_emulation( 4553): app_time_stats: avg=99.15ms min=93.81ms max=103.68ms count=11
+D/EGL_emulation( 4553): app_time_stats: avg=105.49ms min=95.34ms max=139.21ms count=10
+I/flutter ( 4553):   [1m[flutter_map][0m
+I/flutter ( 4553):     We want to help keep OpenStreetMap available for everyone. Our examples
+I/flutter ( 4553):     and demo app use the public tile servers, but they are NOT free to use by
+I/flutter ( 4553):     everyone! Please review whether the OpenStreetMap tile servers are suitable
+I/flutter ( 4553):     for your project.
+I/flutter ( 4553):     See:
+I/flutter ( 4553):       * https://operations.osmfoundation.org/policies/tiles (OSM Tile Usage Policy)
+I/flutter ( 4553):       * https://docs.fleaflet.dev/osm-warn for more information about this warning
+W/WindowOnBackDispatcher( 4553): OnBackInvokedCallback is not enabled for the application.
+W/WindowOnBackDispatcher( 4553): Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+D/EGL_emulation( 4553): app_time_stats: avg=84.87ms min=29.73ms max=255.39ms count=12
+D/EGL_emulation( 4553): app_time_stats: avg=78.16ms min=65.60ms max=165.87ms count=13
+I/ImeTracker( 4553): app.spotlist.spotlist:6a44c3da: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
+I/ImeTracker( 4553): app.spotlist.spotlist:6a44c3da: onFailed at PHASE_CLIENT_VIEW_SERVED
+W/InputMethodManager( 4553): Ignoring showSoftInput() as view=io.flutter.embedding.android.FlutterView{d3ae8dd VFE...... .F...... 0,0-1080,2400 #1 aid=1073741824} is not served.
+I/ImeTracker( 4553): app.spotlist.spotlist:814a2972: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
+I/ImeTracker( 4553): app.spotlist.spotlist:814a2972: onFailed at PHASE_CLIENT_VIEW_SERVED
+W/InputMethodManager( 4553): Ignoring showSoftInput() as view=io.flutter.embedding.android.FlutterView{d3ae8dd VFE...... .F...... 0,0-1080,2400 #1 aid=1073741824} is not served.
+I/AssistStructure( 4553): Flattened final assist data: 504 bytes, containing 1 windows, 3 views
+D/EGL_emulation( 4553): app_time_stats: avg=79.24ms min=43.80ms max=168.97ms count=13
+I/ImeTracker( 4553): app.spotlist.spotlist:24a7d670: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
+I/ImeTracker( 4553): app.spotlist.spotlist:24a7d670: onFailed at PHASE_CLIENT_VIEW_SERVED
+W/InputMethodManager( 4553): Ignoring showSoftInput() as view=io.flutter.embedding.android.FlutterView{d3ae8dd VFE...... .F...... 0,0-1080,2400 #1 aid=1073741824} is not served.
+D/EGL_emulation( 4553): app_time_stats: avg=66.84ms min=44.98ms max=125.31ms count=15
+D/EGL_emulation( 4553): app_time_stats: avg=13592.25ms min=13592.25ms max=13592.25ms count=1
+D/EGL_emulation( 4553): app_time_stats: avg=112.50ms min=59.11ms max=327.18ms count=10
+I/flutter ( 4553):   [1m[flutter_map][0m
+I/flutter ( 4553):     We want to help keep OpenStreetMap available for everyone. Our examples
+I/flutter ( 4553):     and demo app use the public tile servers, but they are NOT free to use by
+I/flutter ( 4553):     everyone! Please review whether the OpenStreetMap tile servers are suitable
+I/flutter ( 4553):     for your project.
+I/flutter ( 4553):     See:
+I/flutter ( 4553):       * https://operations.osmfoundation.org/policies/tiles (OSM Tile Usage Policy)
+I/flutter ( 4553):       * https://docs.fleaflet.dev/osm-warn for more information about this warning
+I/ImeTracker( 4553): app.spotlist.spotlist:58c9f999: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT fromUser false
+I/ImeTracker( 4553): app.spotlist.spotlist:58c9f999: onFailed at PHASE_CLIENT_VIEW_SERVED
+D/EGL_emulation( 4553): app_time_stats: avg=96.60ms min=13.29ms max=303.51ms count=11
+D/EGL_emulation( 4553): app_time_stats: avg=69.93ms min=62.77ms max=120.45ms count=15
+D/EGL_emulation( 4553): app_time_stats: avg=66.66ms min=62.59ms max=69.10ms count=15
+D/EGL_emulation( 4553): app_time_stats: avg=4265.55ms min=4265.55ms max=4265.55ms count=1
+D/EGL_emulation( 4553): app_time_stats: avg=87.85ms min=23.14ms max=287.91ms count=12
+D/EGL_emulation( 4553): app_time_stats: avg=78.47ms min=57.72ms max=187.98ms count=14
+D/EGL_emulation( 4553): app_time_stats: avg=58.85ms min=30.12ms max=74.32ms count=17
+W/otlist.spotlist( 4553): ApkAssets: Deleting an ApkAssets object '<empty> and /product/app/talkback/talkback.apk' with 1 weak references
+W/otlist.spotlist( 4553): ApkAssets: Deleting an ApkAssets object '/vendor/overlay/EmulatorTalkBackOverlay/EmulatorTalkBackOverlay.apk' with 1 weak references
+D/EGL_emulation( 4553): app_time_stats: avg=3224.80ms min=3224.80ms max=3224.80ms count=1
+D/EGL_emulation( 4553): app_time_stats: avg=55.22ms min=28.42ms max=222.57ms count=19
+D/EGL_emulation( 4553): app_time_stats: avg=1381.21ms min=1381.21ms max=1381.21ms count=1
+D/EGL_emulation( 4553): app_time_stats: avg=80.74ms min=26.69ms max=291.83ms count=13
+D/EGL_emulation( 4553): app_time_stats: avg=80.13ms min=36.40ms max=169.39ms count=13
+I/otlist.spotlist( 4553): NativeAlloc concurrent mark compact GC freed 276KB AllocSpace bytes, 16(2264KB) LOS objects, 49% free, 3024KB/6049KB, paused 146us,6.444ms total 50.463ms
+D/EGL_emulation( 4553): app_time_stats: avg=2284.16ms min=2284.16ms max=2284.16ms count=1
+D/EGL_emulation( 4553): app_time_stats: avg=89.04ms min=35.76ms max=319.80ms count=12
+D/EGL_emulation( 4553): app_time_stats: avg=87.44ms min=34.79ms max=172.12ms count=12
+D/EGL_emulation( 4553): app_time_stats: avg=69.78ms min=62.14ms max=116.82ms count=15
+D/EGL_emulation( 4553): app_time_stats: avg=66.76ms min=63.44ms max=70.46ms count=15
+D/EGL_emulation( 4553): app_time_stats: avg=3722.88ms min=3722.88ms max=3722.88ms count=1
+I/flutter ( 4553): 01:30 +1: (tearDownAll)
+I/flutter ( 4553): 01:31 +2: All tests passed!
+All tests passed.

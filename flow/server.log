@@ -1,0 +1,75 @@
+Downloading cpython-3.12.16-linux-x86_64-gnu (download) (29.6MiB)
+ Downloaded cpython-3.12.16-linux-x86_64-gnu (download)
+Using CPython 3.12.16
+Creating virtual environment at: .venv
+Downloading pydantic-core (2.2MiB)
+Downloading pygments (1.2MiB)
+Downloading pillow (6.8MiB)
+Downloading uvloop (4.3MiB)
+Downloading cryptography (4.7MiB)
+Downloading anthropic (2.9MiB)
+ Downloaded pydantic-core
+ Downloaded pygments
+ Downloaded cryptography
+ Downloaded uvloop
+ Downloaded pillow
+ Downloaded anthropic
+Installed 40 packages in 92ms
+INFO:     Started server process [5171]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8787 (Press CTRL+C to quit)
+INFO:     127.0.0.1:54710 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37650 - "GET /api/config HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36996 - "GET /api/auth/options HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36996 - "POST /api/auth/register HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36996 - "GET /api/config HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37052 - "GET /api/links HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37036 - "GET /api/collections HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37014 - "GET /api/places HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37008 - "GET /api/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37028 - "GET /api/places/cities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36996 - "GET /api/imports HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37008 - "GET /api/polls HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37052 - "GET /api/feed HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37036 - "GET /api/friends HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41458 - "POST /api/links HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:41458 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41458 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41458 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41458 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41458 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41458 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41458 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41458 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41458 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41458 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41458 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41458 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41458 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41458 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41458 - "GET /api/places HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34352 - "GET /api/places/cities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34364 - "GET /api/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34372 - "GET /api/collections HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34372 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41458 - "GET /api/collections HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34364 - "GET /api/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34372 - "GET /api/places HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34352 - "GET /api/places/cities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34364 - "GET /api/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34352 - "GET /api/places HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34372 - "GET /api/places/cities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34352 - "GET /api/places/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34352 - "PATCH /api/places/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34352 - "GET /api/collections HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47886 - "GET /api/polls HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34352 - "POST /api/collections HTTP/1.1" 201 Created
+INFO:     127.0.0.1:34352 - "GET /api/collections HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47886 - "GET /api/collections/2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34352 - "GET /api/collections HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34352 - "DELETE /api/me HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:35022 - "POST /api/auth/register HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35026 - "POST /api/links HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:48124 - "GET /api/links HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48136 - "GET /api/config HTTP/1.1" 200 OK

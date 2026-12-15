@@ -10,8 +10,8 @@ Create the project, then:
 
 **OAuth consent screen** (Google Auth Platform > Branding)
 - App name: Spotlist
-- User support email: krishna.ladha18@gmail.com
-- Developer contact email: krishna.ladha18@gmail.com
+- User support email: your own email address
+- Developer contact email: your own email address
 - App home page: https://server-production-124c3b40.up.railway.app
 - Privacy policy: https://server-production-124c3b40.up.railway.app/privacy
 - Scopes (Data access): `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`.

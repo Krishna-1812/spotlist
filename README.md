@@ -50,7 +50,7 @@ Map tiles come straight from openstreetmap.org, which needs no key but is meant 
 ## Hosting (friends test)
 
 The server runs on Railway: project **spotlist**, service **server**, at https://server-production-124c3b40.up.railway.app,
-in the user's own workspace "krishna-1812's Projects" (moved from the shared ai@position2.com account on 2026-12-14),
+in the user's own workspace "krishna-1812's Projects" (moved from the old shared company account on 2026-12-14),
 Singapore region (asia-southeast1-eqsg3a). Project d5d15e79-9b1c-4d2b-a74c-7e51351b82cb, environment
 4893ddac-4f52-4881-9145-815e40d83c63, service 91379c0c-2f18-4e03-bfed-57f91a5282bf. The app listens on Railway's PORT (8080),
 so the public domain targets port 8080.

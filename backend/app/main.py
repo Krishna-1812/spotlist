@@ -1,4 +1,5 @@
 """Spotlist API: save places from shared links, organise them into lists, map them."""
+import hashlib
 import json
 import math
 import logging
@@ -481,8 +482,8 @@ def _source_out(c, s: sqlite3.Row) -> dict:
     return d
 
 
-@app.post("/api/links", status_code=202)
-def add_link(body: LinkIn, bg: BackgroundTasks, u=Depends(current_user)):
+def _save_link(body: LinkIn, bg: BackgroundTasks, uid: int) -> tuple[sqlite3.Row, bool]:
+    """Starts reading a shared link in the background. Returns its source row and whether it was saved before."""
     raw = extract.first_url(body.url) or extract.first_url(body.text)
     if not raw:
         raise HTTPException(422, "That doesn't look like a link")
@@ -492,20 +493,69 @@ def add_link(body: LinkIn, bg: BackgroundTasks, u=Depends(current_user)):
         # The same post shared again (a new ?igsh=... each time) returns the save already made, or the one still
         # being read, instead of paying to read it twice. Typed text means "try again with this", so it runs.
         dup = c.execute("SELECT * FROM sources WHERE user_id = ? AND url = ? AND status IN ('done', 'processing') "
-                        "ORDER BY id DESC", (u["id"], url)).fetchone()
+                        "ORDER BY id DESC", (uid, url)).fetchone()
         if dup and not pasted:
-            return {**_source_out(c, dup), "already_saved": dup["status"] == "done"}
+            return dup, dup["status"] == "done"
         recent = c.execute("SELECT COUNT(*) FROM sources WHERE user_id = ? AND created_at > ?",
-                           (u["id"], db.now() - DAY)).fetchone()[0]
+                           (uid, db.now() - DAY)).fetchone()[0]
         if recent >= LINKS_DAILY:
             raise HTTPException(429, f"You've saved {LINKS_DAILY} links in the last day. Try again tomorrow.")
         cur = c.execute(
             "INSERT INTO sources (user_id, url, kind, status, created_at) VALUES (?,?,?,?,?)",
-            (u["id"], url, extract.classify(url), "processing", db.now()))
+            (uid, url, extract.classify(url), "processing", db.now()))
         s = c.execute("SELECT * FROM sources WHERE id = ?", (cur.lastrowid,)).fetchone()
     bg.add_task(process_source, s["id"], pasted)
+    return s, False
+
+
+@app.post("/api/links", status_code=202)
+def add_link(body: LinkIn, bg: BackgroundTasks, u=Depends(current_user)):
+    s, already = _save_link(body, bg, u["id"])
     with db.session() as c:
-        return {**_source_out(c, s), "already_saved": False}
+        return {**_source_out(c, s), "already_saved": already}
+
+
+# The iPhone share sheet can't read the app's sign-in (a free Apple ID has no App Groups), so it keeps a random key
+# of its own and hands it to the app the first time it has to open it; the app registers it here. The key can only
+# add links to the account (it reads nothing), only a hash of it is kept, and it stops working when the sign-in
+# that set it up does (signing out, a new password, deleting the account). Each sign-in has one key: a new one
+# replaces the old, so a key slipped in through a crafted spotlist:// link lasts only until the next real share.
+class ShareKeyIn(BaseModel):
+    key: str = Field(min_length=16, max_length=100)
+
+
+def _key_hash(key: str) -> str:
+    return hashlib.sha256(key.strip().encode()).hexdigest()
+
+
+@app.put("/api/me/share-key", status_code=204)
+def set_share_key(body: ShareKeyIn, u=Depends(current_user), authorization: str = Header(default="")):
+    with db.session() as c:
+        c.execute("DELETE FROM share_keys WHERE key_hash = ? OR (user_id = ? AND token = ?)",
+                  (_key_hash(body.key), u["id"], _bearer(authorization)))
+        c.execute("INSERT INTO share_keys (key_hash, user_id, token, created_at) VALUES (?,?,?,?)",
+                  (_key_hash(body.key), u["id"], _bearer(authorization), db.now()))
+    return Response(status_code=204)
+
+
+@app.post("/api/share", status_code=202)
+def share_link(body: LinkIn, request: Request, bg: BackgroundTasks, x_share_key: str = Header(default="")):
+    """A link from the share sheet. Answers only whether it's being saved, never anything about the account."""
+    with db.session() as c:
+        ip = account.subject("ip", account.client_ip(request))
+        if account.over_limit(c, "share_key_ip", ip):
+            raise HTTPException(429, "Too many tries. Open Spotlist to save this link.")
+        row = c.execute("SELECT * FROM share_keys WHERE key_hash = ?",
+                        (_key_hash(x_share_key),)).fetchone() if len(x_share_key.strip()) >= 16 else None
+        u = account.user_for_token(c, row["token"]) if row else None
+        if not u or u["id"] != row["user_id"]:
+            if row:
+                c.execute("DELETE FROM share_keys WHERE key_hash = ?", (row["key_hash"],))
+            account.record(c, "share_key_ip", ip)
+            c.commit()  # the session rolls back on the error below; the failed try must still count
+            raise HTTPException(401, "Open Spotlist to save this link.")
+    _, already = _save_link(body, bg, u["id"])
+    return {"saving": True, "already_saved": already}
 
 
 @app.get("/api/links")

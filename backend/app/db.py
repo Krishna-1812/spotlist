@@ -137,6 +137,12 @@ CREATE TABLE IF NOT EXISTS sessions (   -- one per sign-in with a password; the 
   created_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+CREATE TABLE IF NOT EXISTS share_keys (   -- lets a phone's share sheet save a link without opening the app
+  key_hash TEXT PRIMARY KEY,              -- sha256 of the phone's key; the key itself is never kept
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token TEXT NOT NULL,                    -- the sign-in that set it up: the key stops working when that does
+  created_at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS auth_codes (   -- emailed one-time codes (identity.py); only a keyed hash is kept
   email TEXT NOT NULL,
   purpose TEXT NOT NULL,                  -- verify | reset

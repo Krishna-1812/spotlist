@@ -103,6 +103,8 @@ class AppState extends ChangeNotifier {
     // the server moved Railway accounts (2026-12-14)
     if (saved == _oldRailwayServer) saved = null;
     api = Api(saved ?? defaultServer, token: _prefs.getString('token'));
+    // where the share sheet sends links without opening the app (Android's ShareWorker reads it)
+    await _prefs.setString('share_server', api.baseUrl);
     themeMode = ThemeMode.values[_prefs.getInt('theme') ?? 0];
     await Haptics.load(_prefs);
     _loadMapStyle();
@@ -135,6 +137,7 @@ class AppState extends ChangeNotifier {
   Future<void> setServer(String url) async {
     api.baseUrl = url.trim().replaceAll(RegExp(r'/+$'), '');
     await _prefs.setString('server', api.baseUrl);
+    await _prefs.setString('share_server', api.baseUrl);
     notifyListeners();
   }
 
@@ -160,6 +163,7 @@ class AppState extends ChangeNotifier {
       rethrow;
     }
     await _prefs.setString('token', token);
+    unawaited(_sendShareKey());
     await refreshAll();
   }
 
@@ -202,7 +206,29 @@ class AppState extends ChangeNotifier {
   Future<void> _useToken(String token) async {
     api.token = token;
     await _prefs.setString('token', token);
+    unawaited(_sendShareKey());
     await refreshAll();
+  }
+
+  /// iPhone: the share sheet's own key, which it sends along the first time it has to open Spotlist
+  /// (ios/ShareExtension/ShareViewController.swift). Once the server knows it, the share sheet saves links itself
+  /// and the user stays where they were. It's kept on this phone and given again after each sign-in, since the
+  /// server lets it go when the sign-in that set it up ends.
+  Future<void> adoptShareKey(String key) async {
+    key = key.trim();
+    if (key.length < 16 || key.length > 100) return;
+    await _prefs.setString('share_key', key);
+    await _sendShareKey();
+  }
+
+  Future<void> _sendShareKey() async {
+    final key = _prefs.getString('share_key');
+    if (key == null || !signedIn) return;
+    try {
+      await api.setShareKey(key);
+    } catch (_) {
+      // Not this time: the share sheet opens Spotlist again, and that sends it.
+    }
   }
 
   /// What the sign-in page can offer; asked once per launch, and again after a failure.

@@ -70,3 +70,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // ShareWorker: a link shared into Spotlist is sent in the background and kept until it has gone
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
+}

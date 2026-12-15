@@ -235,6 +235,10 @@ class Api {
       ))['available'] ==
       true;
   Future<void> deleteAccount() => _send('DELETE', '/api/me');
+
+  /// iPhone: lets the share sheet's own key save links to this account (and nothing else) without opening the app.
+  Future<void> setShareKey(String key) =>
+      _send('PUT', '/api/me/share-key', body: {'key': key});
   Future<Map<String, dynamic>> health() async =>
       (await _send('GET', '/api/health')) as Map<String, dynamic>;
 

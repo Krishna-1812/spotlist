@@ -29,12 +29,6 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- "Share to Spotlist" from Instagram, TikTok, YouTube, Maps, browsers -->
-            <intent-filter>
-                <action android:name="android.intent.action.SEND"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <data android:mimeType="text/*"/>
-            </intent-filter>
             <!-- spotlist://share?text=... (what the iPhone share extension opens; also usable on Android) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
@@ -45,6 +39,22 @@
                 <data android:scheme="spotlist" android:host="join"/>
             </intent-filter>
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
+        </activity>
+        <!-- "Share to Spotlist" from Instagram, TikTok, YouTube, Maps, browsers: saves the link in the background
+             and closes at once (ShareActivity.kt), so the person stays where they were. No screen, no recents. -->
+        <activity
+            android:name=".ShareActivity"
+            android:exported="true"
+            android:label="Spotlist"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/*"/>
+            </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

@@ -129,8 +129,9 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
             FilledButton(
               onPressed: () async {
                 _hideInboxBanner();
-                final text = await ShareInbox.take();
+                final (text, key) = await ShareInbox.take();
                 if (!mounted) return;
+                if (key != null) context.read<AppState>().adoptShareKey(key);
                 if (text == null) {
                   messengerKey.currentState?.showSnackBar(
                     const SnackBar(
@@ -240,6 +241,9 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
         return;
       }
       if (uri.host != 'share') return;
+      // The share sheet's key comes along when it couldn't save the link itself (see AppState.adoptShareKey).
+      final key = uri.queryParameters['key'];
+      if (key != null) context.read<AppState>().adoptShareKey(key);
       text = (uri.queryParameters['text'] ?? '').trim();
       if (text.isEmpty || text == _lastLinkText) return;
       _lastLinkText = text;

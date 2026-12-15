@@ -1,0 +1,34 @@
+Resolving dependencies...
+Downloading packages...
+  cross_file 0.3.5+5 (0.4.0 available)
+  dbus 0.7.15 (0.8.1 available)
+  file_picker 11.0.3 (13.6.3 available)
+  geolocator 14.0.2 (14.2.0 available)
+  geolocator_linux 0.2.4 (0.3.0 available)
+  geolocator_windows 0.2.5 (0.3.0 available)
+  gsettings 0.2.8 (0.2.9 available)
+  latlong2 0.9.1 (0.10.1 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  package_info_plus 9.0.1 (10.2.2 available)
+  package_info_plus_platform_interface 3.2.1 (4.1.0 available)
+  share_plus 11.1.0 (13.3.1 available)
+  share_plus_platform_interface 6.1.0 (7.2.0 available)
+  test_api 0.7.14 (0.7.16 available)
+  vector_math 2.4.3 (2.4.4 available)
+  win32 5.15.0 (6.4.0 available)
+Got dependencies!
+16 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+The following plugins do not support Swift Package Manager for ios:
+  - flutter_tts
+This will become an error in a future version of Flutter. Please contact the plugin maintainers to request Swift Package Manager adoption.
+Running Xcode build...                                          
+Xcode build done.                                           1404.1s
+VMServiceFlutterDriver: Connecting to Flutter application at http://127.0.0.1:50697/15e6PFcppEo=/
+VMServiceFlutterDriver: Isolate found with number: 526850060462751
+VMServiceFlutterDriver: Isolate 526850060462751 is runnable.
+VMServiceFlutterDriver: Isolate is paused at start.
+VMServiceFlutterDriver: Attempting to resume isolate
+VMServiceFlutterDriver: Connected to Flutter application.
+VMServiceFlutterDriver: request_data message is taking a long time to complete...
+All tests passed.

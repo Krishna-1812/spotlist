@@ -1,0 +1,59 @@
+Using CPython 3.12.10 interpreter at: /usr/local/bin/python3.12
+Creating virtual environment at: .venv
+Downloading pydantic-core (2.0MiB)
+Downloading cryptography (3.8MiB)
+Downloading pygments (1.2MiB)
+Downloading pillow (4.6MiB)
+Downloading anthropic (2.9MiB)
+Downloading uvloop (1.3MiB)
+ Downloaded uvloop
+ Downloaded pydantic-core
+ Downloaded pygments
+ Downloaded pillow
+ Downloaded cryptography
+ Downloaded anthropic
+Installed 40 packages in 888ms
+INFO:     Started server process [22597]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8787 (Press CTRL+C to quit)
+INFO:     127.0.0.1:52373 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50735 - "GET /api/config HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50792 - "GET /api/auth/options HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50792 - "POST /api/auth/register HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50792 - "GET /api/config HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50829 - "GET /api/places HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50830 - "GET /api/places/cities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50831 - "GET /api/collections HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50828 - "GET /api/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50832 - "GET /api/links HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50829 - "GET /api/imports HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50831 - "GET /api/polls HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50832 - "GET /api/feed HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50828 - "GET /api/friends HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50829 - "POST /api/links HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:50829 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50829 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50829 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50829 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50829 - "GET /api/places HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50999 - "GET /api/places/cities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51000 - "GET /api/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51001 - "GET /api/collections HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51001 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51001 - "GET /api/places HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50999 - "GET /api/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51000 - "GET /api/collections HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50829 - "GET /api/places/cities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50999 - "GET /api/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50829 - "GET /api/places/cities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51001 - "GET /api/places HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51001 - "GET /api/places/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51001 - "PATCH /api/places/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51001 - "GET /api/collections HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51317 - "GET /api/polls HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51001 - "POST /api/collections HTTP/1.1" 201 Created
+INFO:     127.0.0.1:51001 - "GET /api/collections HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51001 - "GET /api/collections/2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51001 - "GET /api/collections HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51001 - "DELETE /api/me HTTP/1.1" 204 No Content

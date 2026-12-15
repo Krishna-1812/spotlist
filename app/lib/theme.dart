@@ -21,6 +21,8 @@ const paperCard = Color(0xFFFFFFFF);
 const midnight = Color(0xFF0D0E12); // dark background
 const midnightCard = Color(0xFF181A20);
 const leaf = Color(0xFF1FA971); // visited / done
+/// Leaf for words on light surfaces, where plain leaf is too pale to read (5.3:1 on white).
+const leafDeep = Color(0xFF137A50);
 const attention = Color(
   0xFFC9964F,
 ); // needs a look: an account with no way back in (amber)

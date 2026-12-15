@@ -12,6 +12,7 @@ import math
 import re
 import secrets
 import sqlite3
+import unicodedata
 
 from . import db
 
@@ -184,7 +185,11 @@ def _dist_m(a_lat, a_lng, b_lat, b_lng) -> float:
 
 
 def name_key(name: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "", (name or "").lower())
+    """A name with case, accents, spaces and punctuation taken out: "Café Mondegar" = "cafe mondegar".
+    Letters of any script stay, so two places named in Devanagari don't both come out empty."""
+    s = unicodedata.normalize("NFKD", (name or "").casefold())
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    return re.sub(r"[\W_]+", "", s)
 
 
 def same_place(p, q) -> bool:
@@ -207,6 +212,25 @@ def friends_with(c, viewer: int, place: sqlite3.Row) -> list[dict]:
         out.append({"id": q["user_id"], "display_name": q["owner_name"], "place_id": q["id"],
                     "visited": bool(q["visited"]), "liked": bool(q["liked"])})
     return out
+
+
+class MineIndex:
+    """The viewer's own saves, looked up by provider id and by name, so asking "did I save this too?"
+    of a whole feed doesn't compare every friend's place with every one of mine."""
+
+    def __init__(self, c, viewer: int):
+        self.by_id: dict[tuple, list] = {}
+        self.by_name: dict[str, list] = {}
+        for q in c.execute("SELECT * FROM places WHERE user_id = ?", (viewer,)):
+            if q["provider_id"]:
+                self.by_id.setdefault((q["provider"], q["provider_id"]), []).append(q)
+            self.by_name.setdefault(name_key(q["name"]), []).append(q)
+
+    def has(self, p) -> bool:
+        # same_place only says yes on a matching provider id or a matching name, so these are all the candidates
+        near = self.by_id.get((p["provider"], p["provider_id"]), []) if p["provider_id"] else []
+        near = near + self.by_name.get(name_key(p["name"]), [])
+        return any(same_place(p, q) for q in near)
 
 
 def mine_matching(c, viewer: int, place: sqlite3.Row) -> int | None:
@@ -232,16 +256,22 @@ def feed(c, viewer: int, limit: int = 60) -> list[dict]:
     events.sort(key=lambda e: -e[1])
     groups: list[dict] = []
     index: dict[tuple, dict] = {}
+    mine = MineIndex(c, viewer)
     for kind, at, r in events:
         # one group per friend, kind, city and calendar day (UTC is fine for grouping)
         key = (r["user_id"], kind, r["city"] or "", int(at // 86400))
         g = index.get(key)
         if g is None:
             g = {"kind": kind, "at": at, "city": r["city"] or "", "country": r["country"] or "",
-                 "friend": {"id": r["user_id"], "display_name": r["owner_name"]}, "places": [], "count": 0}
+                 "friend": {"id": r["user_id"], "display_name": r["owner_name"]}, "places": [], "count": 0,
+                 "yours_too": 0}
             index[key] = g
             groups.append(g)
         g["count"] += 1
+        also = mine.has(r)
+        g["yours_too"] += also  # of all the group's places, not only the six shown
         if len(g["places"]) < 6:
-            g["places"].append(public_place(r))
+            d = public_place(r)
+            d["also_mine"] = also
+            g["places"].append(d)
     return groups[:limit]

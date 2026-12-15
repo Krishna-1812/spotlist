@@ -541,7 +541,7 @@ def _haversine_m(a_lat, a_lng, b_lat, b_lng) -> float:
 
 
 def _name_key(name: str) -> str:
-    return re.sub(r"[^0-9a-z]+", "", (name or "").casefold())
+    return friends.name_key(name)
 
 
 def _upsert_place(c, user_id: int, m: places.Match, ptype: str, why: str, details: dict,
@@ -554,7 +554,7 @@ def _upsert_place(c, user_id: int, m: places.Match, ptype: str, why: str, detail
             return row["id"]
     # Same name ignoring spaces, case and punctuation ("Bala ji Chole Kulche" = "Balaji Chole Kulche"), close by.
     key = _name_key(m.name)
-    if m.lat is not None:
+    if key and m.lat is not None:  # a name of only symbols matches nothing
         for row in c.execute("SELECT id, name, lat, lng FROM places WHERE user_id = ? AND lat BETWEEN ? AND ?",
                              (user_id, m.lat - 0.002, m.lat + 0.002)):
             if _name_key(row["name"]) == key and _haversine_m(row["lat"], row["lng"], m.lat, m.lng) < 150:
@@ -1422,12 +1422,12 @@ def friend_places(uid: int, u=Depends(current_user)):
         if friends.status(c, u["id"], uid) != "friends":
             raise HTTPException(404, "Not found")
         rows = friends.visible_places(c, u["id"], uid)
-        mine = c.execute("SELECT * FROM places WHERE user_id = ?", (u["id"],)).fetchall()
+        mine = friends.MineIndex(c, u["id"])
         out = []
         for r in rows:
             d = friends.public_place(r)
             d["mine"] = False
-            d["also_mine"] = any(friends.same_place(r, m) for m in mine)
+            d["also_mine"] = mine.has(r)
             out.append(d)
         lists = [{"id": r["id"], "title": r["title"], "emoji": r["emoji"], "count": r["n"]} for r in c.execute(
             "SELECT col.id, col.title, col.emoji, COUNT(ci.place_id) n FROM collections col "

@@ -650,13 +650,45 @@ class _FriendRow extends StatelessWidget {
   }
 }
 
-class _FeedCard extends StatelessWidget {
+class _FeedCard extends StatefulWidget {
   final FeedGroup g;
   const _FeedCard({required this.g});
 
   @override
+  State<_FeedCard> createState() => _FeedCardState();
+}
+
+class _FeedCardState extends State<_FeedCard> {
+  /// Places saved from this card just now, marked before the feed loads again and says so itself.
+  final saved = <int>{};
+  final saving = <int>{};
+
+  bool _yours(Place p) => p.alsoMine || saved.contains(p.id);
+
+  Future<void> _save(Place p) async {
+    if (saving.contains(p.id) || _yours(p)) return;
+    Haptics.tap();
+    setState(() => saving.add(p.id));
+    final s = context.read<AppState>();
+    final mine = await guard(context, () => s.api.copyPlace(p.id));
+    if (!mounted) return;
+    setState(() {
+      saving.remove(p.id);
+      if (mine != null) saved.add(p.id);
+    });
+    if (mine == null) return;
+    Haptics.success();
+    toast(context, '${p.name} is on your map now');
+    s.refreshPlaces().catchError((_) {});
+    s.refreshFriends().catchError((_) {});
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final g = widget.g;
     final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final ts = MediaQuery.textScalerOf(context);
     final what = g.visited
         ? (g.count == 1
               ? 'went to ${g.places.first.name}'
@@ -665,6 +697,36 @@ class _FeedCard extends StatelessWidget {
               ? 'saved ${g.places.first.name}'
               : 'saved ${g.count} spots');
     final where = g.city.isNotEmpty ? ' in ${g.city}' : '';
+    // of the whole group, not only the places shown: the server counts the rest
+    final yours =
+        g.yoursToo +
+        g.places.where((p) => !p.alsoMine && saved.contains(p.id)).length;
+    final single = g.places.length == 1;
+    // with big text the time goes under the line, so the line keeps the card's width
+    final big = ts.scale(TextSize.body) > TextSize.body * 1.35;
+    final when = Text(
+      ago(g.at),
+      style: TextStyle(
+        color: theme.hintColor,
+        fontSize: TextSize.small,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+    // who posted it and what to try there, else what kind of place it is (the city is in the line above)
+    String sub(Place p) {
+      final plain = [p.typeLabel, if (p.city.isNotEmpty) p.city].join(' · ');
+      if (p.memory != plain) return p.memory;
+      return g.city.isEmpty ? plain : p.typeLabel;
+    }
+
+    Widget ticket(Place p, {double? width}) => _FeedPlace(
+      p: p,
+      width: width,
+      yours: _yours(p),
+      saving: saving.contains(p.id),
+      sub: sub(p),
+      onSave: () => _save(p),
+    );
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 5, 16, 5),
       decoration: BoxDecoration(
@@ -712,92 +774,263 @@ class _FeedCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text.rich(
                           TextSpan(
-                            text: g.friend.first,
-                            style: const TextStyle(fontWeight: FontWeight.w800),
+                            children: [
+                              TextSpan(
+                                text: g.friend.first,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              TextSpan(text: ' $what$where'),
+                            ],
                           ),
-                          TextSpan(text: ' $what$where'),
-                        ],
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: TextSize.body,
-                        fontWeight: FontWeight.w600,
-                        height: 1.3,
-                      ),
+                          maxLines: big ? 4 : 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: TextSize.body,
+                            fontWeight: FontWeight.w600,
+                            height: 1.3,
+                          ),
+                        ),
+                        if (g.count > 1 && yours > 0)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              yours >= g.count
+                                  ? 'You have every one of them'
+                                  : 'You have $yours of these',
+                              style: TextStyle(
+                                color: dark ? leaf : leafDeep,
+                                fontSize: TextSize.small,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        if (big) when,
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    ago(g.at),
-                    style: TextStyle(
-                      color: theme.hintColor,
-                      fontSize: TextSize.small,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  if (!big) ...[const SizedBox(width: 8), when],
                 ],
               ),
             ),
           ),
-          SizedBox(
-            height: 46,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              children: [
-                for (final p in g.places)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Pressable(
-                      onTap: () {
-                        Haptics.tap();
-                        showPlaceSheet(context, p.id);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(5, 4, 12, 4),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surface,
-                          borderRadius: BorderRadius.circular(10),
+          if (single)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+              child: ticket(g.places.first),
+            )
+          else
+            SizedBox(
+              height: _FeedPlace.heightFor(ts) + 10,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                children: [
+                  for (final p in g.places)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ticket(
+                        p,
+                        width: (264 * ts.scale(TextSize.small) / TextSize.small)
+                            .clamp(264.0, 340.0),
+                      ),
+                    ),
+                  if (g.count > g.places.length)
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 4, right: 6),
+                        child: Text(
+                          '+${g.count - g.places.length} more',
+                          style: TextStyle(
+                            color: theme.hintColor,
+                            fontWeight: FontWeight.w700,
+                            fontSize: TextSize.small,
+                          ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Stamp.type(context, type: p.type, size: 28),
-                            const SizedBox(width: 7),
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 170),
-                              child: Text(
-                                p.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: TextSize.small,
-                                ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One of a friend's places in the feed, as a little ticket: its stamp, its name and a line under it, and at the
+/// end a round button that puts it on your own map. Once it's yours the button turns into a green tick and the
+/// line says so.
+class _FeedPlace extends StatelessWidget {
+  final Place p;
+  final String sub;
+  final bool yours, saving;
+  final double? width;
+  final VoidCallback onSave;
+  const _FeedPlace({
+    required this.p,
+    required this.sub,
+    required this.yours,
+    required this.saving,
+    required this.onSave,
+    this.width,
+  });
+
+  /// As tall as a finger needs (48 inside its border), or as its two lines of words at the text size in use.
+  static double heightFor(TextScaler ts) => math.max(
+    52,
+    16 + ts.scale(TextSize.small) * 1.3 + 1 + ts.scale(TextSize.tiny) * 1.3,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final ok = dark ? leaf : leafDeep;
+    final h = heightFor(MediaQuery.textScalerOf(context));
+    // in the sideways row every ticket is the same height; alone, it takes two lines under the name
+    final alone = width == null;
+    // a step lighter than the card it sits on: white by day, the raised grey at night
+    final fill = dark
+        ? theme.colorScheme.surfaceContainerHighest
+        : theme.colorScheme.surface;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+      width: width,
+      height: alone ? null : h,
+      constraints: BoxConstraints(minHeight: h),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: yours ? ok.withValues(alpha: dark ? 0.5 : 0.35) : fill,
+          width: 1.2,
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Pressable(
+              onTap: () {
+                Haptics.tap();
+                showPlaceSheet(context, p.id);
+              },
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  7,
+                  alone ? 8 : 0,
+                  2,
+                  alone ? 8 : 0,
+                ),
+                child: Row(
+                  children: [
+                    Stamp.type(context, type: p.type, size: 34),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            p.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: TextSize.small,
+                              height: 1.3,
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 220),
+                            layoutBuilder: (cur, prev) => Stack(
+                              alignment: Alignment.centerLeft,
+                              children: [...prev, ?cur],
+                            ),
+                            child: Text(
+                              yours ? 'You saved this too' : sub,
+                              key: ValueKey(yours),
+                              maxLines: alone ? 2 : 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: yours ? ok : theme.hintColor,
+                                fontWeight: FontWeight.w700,
+                                fontSize: TextSize.tiny,
+                                height: 1.3,
                               ),
                             ),
-                          ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 48,
+            height: alone ? 52 : h,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 360),
+              switchInCurve: Curves.easeOutBack,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, a) => ScaleTransition(
+                scale: a,
+                child: FadeTransition(opacity: a, child: child),
+              ),
+              child: yours
+                  ? ExcludeSemantics(
+                      key: const ValueKey('yours'),
+                      child: Center(
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: ok.withValues(alpha: dark ? 0.2 : 0.12),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(Icons.check_rounded, size: 18, color: ok),
+                        ),
+                      ),
+                    )
+                  : Pressable(
+                      key: const ValueKey('save'),
+                      label: 'Save ${p.name} to my map',
+                      onTap: saving ? null : onSave,
+                      scale: 0.85,
+                      child: Center(
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: brand.withValues(alpha: dark ? 0.2 : 0.13),
+                            shape: BoxShape.circle,
+                          ),
+                          child: saving
+                              ? const Padding(
+                                  padding: EdgeInsets.all(9),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    color: brand,
+                                  ),
+                                )
+                              : Icon(
+                                  Icons.bookmark_add_rounded,
+                                  size: 19,
+                                  color: dark ? brand : brandDeep,
+                                ),
                         ),
                       ),
                     ),
-                  ),
-                if (g.count > g.places.length)
-                  Center(
-                    child: Text(
-                      '+${g.count - g.places.length} more',
-                      style: TextStyle(
-                        color: theme.hintColor,
-                        fontWeight: FontWeight.w700,
-                        fontSize: TextSize.small,
-                      ),
-                    ),
-                  ),
-              ],
             ),
           ),
         ],
@@ -1718,9 +1951,12 @@ class _FriendScreenState extends State<FriendScreen> {
                             });
                           },
                           trailing: p.alsoMine
-                              ? const Pill(
+                              ? Pill(
                                   'You too',
                                   color: leaf,
+                                  textColor: theme.brightness == Brightness.dark
+                                      ? leaf
+                                      : leafDeep,
                                   icon: Icons.check_rounded,
                                 )
                               : IconButton(

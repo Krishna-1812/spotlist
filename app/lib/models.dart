@@ -784,6 +784,9 @@ class FeedGroup {
   final PersonRef friend;
   final List<Place> places;
   final int count;
+
+  /// How many of the group's places (shown or not) I've saved too.
+  final int yoursToo;
   FeedGroup(
     this.kind,
     this.at,
@@ -791,8 +794,9 @@ class FeedGroup {
     this.country,
     this.friend,
     this.places,
-    this.count,
-  );
+    this.count, [
+    this.yoursToo = 0,
+  ]);
   factory FeedGroup.fromJson(Map<String, dynamic> j) => FeedGroup(
     _s(j['kind']),
     (j['at'] as num).toDouble(),
@@ -803,6 +807,7 @@ class FeedGroup {
         .map((e) => Place.fromJson({...e, 'mine': false}))
         .toList(),
     (j['count'] as int?) ?? 0,
+    (j['yours_too'] as int?) ?? 0,
   );
   bool get visited => kind == 'visited';
 }

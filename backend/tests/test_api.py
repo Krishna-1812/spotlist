@@ -231,6 +231,27 @@ def test_google_maps_link_saves_from_its_pin_when_map_search_is_down(client, mon
     assert p["name"] == "Eiffel Tower" and abs(p["lat"] - 48.8583701) < 1e-6 and abs(p["lng"] - 2.2944813) < 1e-6
 
 
+def test_google_maps_link_takes_the_match_at_its_pin_not_the_first_by_name(client, monkeypatch):
+    """Map search ranks by name: near Lalbagh it put a botanical garden 20 km away first. The link's pin decides."""
+    h = auth(client)
+    far = fake_match("Atal Bihari Botanical Garden", 13.0297, 77.7564, city="Doddabanahalli")
+    here = fake_match("Lalbagh Botanical Gardens", 12.9489, 77.5869)
+    monkeypatch.setattr(places, "search", lambda q, near=None, limit=1: [far, here][:max(limit, 1)])
+    url = "https://www.google.com/maps/place/Lalbagh+Botanical+Garden/@12.9507,77.5848,17z"
+    sid = client.post("/api/links", json={"url": url}, headers=h).json()["id"]
+    p = client.get(f"/api/links/{sid}", headers=h).json()["places"][0]
+    assert p["name"] == "Lalbagh Botanical Gardens" and p["city"] == "Bengaluru"
+
+    # only same-named places far away: keep the link's own name at its pin, with the area from the pin
+    monkeypatch.setattr(places, "search", lambda q, near=None, limit=1: [far])
+    monkeypatch.setattr(places, "reverse", lambda lat, lng: fake_match("12, Lalbagh Road", lat, lng, city="Bengaluru"))
+    url = "https://www.google.com/maps/place/Glass+House+Lalbagh/@12.9507,77.5848,17z"
+    sid = client.post("/api/links", json={"url": url}, headers=h).json()["id"]
+    p = client.get(f"/api/links/{sid}", headers=h).json()["places"][0]
+    assert p["name"] == "Glass House Lalbagh" and p["city"] == "Bengaluru"
+    assert abs(p["lat"] - 12.9507) < 1e-6
+
+
 def test_place_updates_and_privacy(client, monkeypatch):
     h1, h2 = auth(client, "A"), auth(client, "B")
     p = client.post("/api/places", json={"name": "Lalbagh", "lat": 12.95, "lng": 77.58, "city": "Bengaluru"},

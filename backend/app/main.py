@@ -719,9 +719,12 @@ def _maps_place(url: str, hint: dict, http: httpx.Client) -> places.Match:
     lat = hint.get("lat") if hint.get("lat") is not None else (pin.lat if pin else None)
     lng = hint.get("lng") if hint.get("lng") is not None else (pin.lng if pin else None)
     near = (lat, lng) if lat is not None and lng is not None else None
-    m = _map_search(places.find, name, address_hint=hint.get("address", ""), near=near) if name else None
+    # The link's own pin says where the place is: take the name's match closest to it. An export's pin is exact;
+    # a link's @lat,lng is where the map was looking, a little way off.
+    pin_km = (0.3 if hint else 1.5) if near else None
+    m = _map_search(places.find, name, address_hint=hint.get("address", ""), near=near, pin_km=pin_km) if name else None
     if m is None and name and hint.get("address"):
-        m = _map_search(places.find, name, near=near)
+        m = _map_search(places.find, name, near=near, pin_km=pin_km)
     if m is not None and near and m.lat is not None:
         d = _haversine_m(m.lat, m.lng, *near)
         if hint and d > 300:

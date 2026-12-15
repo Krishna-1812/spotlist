@@ -182,8 +182,12 @@ def possessive_variants(name: str) -> list[str]:
 
 
 def find(name: str, city: str = "", country: str = "", address_hint: str = "",
-         near: tuple[float, float] | None = None) -> Match | None:
-    """Best single match for a named place, trying the most specific query first."""
+         near: tuple[float, float] | None = None, pin_km: float | None = None) -> Match | None:
+    """Best single match for a named place, trying the most specific query first.
+
+    pin_km: [near] is where a map link itself points, so the place is the match closest to it, within that many km.
+    Map search ranks by name, not distance: near Lalbagh, "Lalbagh Botanical Garden" first returned a botanical
+    garden 20 km away and Lalbagh itself second."""
     queries = [", ".join(x for x in (name, address_hint, city, country) if x),
                ", ".join(x for x in (name, city, country) if x)]
     # OpenStreetMap search matches spelling exactly: "Brahmins Coffee Bar" finds nothing but
@@ -195,6 +199,12 @@ def find(name: str, city: str = "", country: str = "", address_hint: str = "",
         if q in seen:
             continue
         seen.add(q)
+        if pin_km is not None and near:
+            hits = [h for h in search(q, near, 5) if h.lat is not None and h.lng is not None]
+            close = [h for h in hits if _km(near, (h.lat, h.lng)) <= pin_km]
+            if close:
+                return min(close, key=lambda h: _km(near, (h.lat, h.lng)))
+            continue
         hits = search(q, near, 1)
         if hits:
             return hits[0]

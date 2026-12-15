@@ -114,14 +114,15 @@ void main() {
 
       await waitFor(
         t,
-        find.text('Save your first link'),
+        find.text('Start your map'),
         seconds: 40,
         what: 'Home with no saves',
       );
       await wait(t, 2500); // map tiles
       await shot(t, '05-home-empty');
 
-      await tapText(t, 'Save your first link');
+      // the empty map's card: paste a link, share one in, or bring in old saves
+      await tapText(t, 'Paste');
       await waitFor(t, find.text('Paste a link here'));
       await t.enterText(find.byType(TextField).first, mapsLink);
       await wait(t, 500);

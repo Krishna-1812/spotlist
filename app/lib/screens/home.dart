@@ -745,10 +745,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       fontWeight: FontWeight.w600,
       fontSize: 13.5,
     );
-    final (title, parts) = _describe(s, inView, shown);
-    final canPick = s.places.isNotEmpty;
-    final sub = s.places.isEmpty
-        ? Text('Your map is waiting', style: muted)
+    final empty = s.places.isEmpty;
+    final (described, parts) = _describe(s, inView, shown);
+    final title = empty ? 'Start your map' : described;
+    final canPick = !empty;
+    final sub = empty
+        ? Text('Three ways to put a place on it', style: muted)
         : parts.isEmpty
         ? Text('Zoom out, or pick one of your cities', style: muted)
         : _Tally(parts: parts, style: muted);
@@ -862,9 +864,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final types = <String>{for (final p in s.visiblePlaces) p.type}.toList()
       ..sort();
     final filtering = s.filter != SaveFilter.all || typeFilter != null;
+    // Liked and Been mean nothing until something is liked or been to, and kinds need two kinds
+    final marks =
+        s.filter != SaveFilter.all || s.places.any((p) => p.liked || p.visited);
+    final kinds = types.length > 1 || typeFilter != null;
     return [
       // filters earn their place once there's something to sort through
-      if (s.places.length >= 4)
+      if (s.places.length >= 4 && (marks || kinds))
         SliverToBoxAdapter(
           child: SizedBox(
             height: 54,
@@ -872,35 +878,37 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
               children: [
-                for (final f in SaveFilter.values)
-                  _FilterChip(
-                    label: switch (f) {
-                      SaveFilter.all => 'All',
-                      SaveFilter.liked => 'Liked',
-                      SaveFilter.visited => 'Been',
-                    },
-                    icon: switch (f) {
-                      SaveFilter.all => Icons.place_rounded,
-                      SaveFilter.liked => Icons.favorite_rounded,
-                      SaveFilter.visited => Icons.check_circle_rounded,
-                    },
-                    color: switch (f) {
-                      SaveFilter.all => ink,
-                      SaveFilter.liked => rose,
-                      SaveFilter.visited => leaf,
-                    },
-                    selected: s.filter == f,
-                    onTap: () => s.setFilter(f),
-                  ),
-                if (types.length > 1) ...[
-                  Center(
-                    child: Container(
-                      width: 1.5,
-                      height: 22,
-                      margin: const EdgeInsets.only(right: 8),
-                      color: Theme.of(context).colorScheme.outlineVariant,
+                if (marks)
+                  for (final f in SaveFilter.values)
+                    _FilterChip(
+                      label: switch (f) {
+                        SaveFilter.all => 'All',
+                        SaveFilter.liked => 'Liked',
+                        SaveFilter.visited => 'Been',
+                      },
+                      icon: switch (f) {
+                        SaveFilter.all => Icons.place_rounded,
+                        SaveFilter.liked => Icons.favorite_rounded,
+                        SaveFilter.visited => Icons.check_circle_rounded,
+                      },
+                      color: switch (f) {
+                        SaveFilter.all => ink,
+                        SaveFilter.liked => rose,
+                        SaveFilter.visited => leaf,
+                      },
+                      selected: s.filter == f,
+                      onTap: () => s.setFilter(f),
                     ),
-                  ),
+                if (kinds) ...[
+                  if (marks)
+                    Center(
+                      child: Container(
+                        width: 1.5,
+                        height: 22,
+                        margin: const EdgeInsets.only(right: 8),
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                    ),
                   for (final t in types)
                     _FilterChip(
                       label: placeTypes[t] ?? 'Place',
@@ -917,33 +925,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           ),
         ),
       if (s.places.isEmpty)
-        SliverToBoxAdapter(
-          child: EmptyState(
-            emoji: '🧭',
-            title: 'Start your map',
-            body:
-                'Share a reel, a TikTok or a Google Maps link to Spotlist, or paste one here. We pin the places for you.',
-            action: Column(
-              children: [
-                MainButton(
-                  label: 'Save your first link',
-                  icon: Icons.add_rounded,
-                  expand: false,
-                  onTap: () => openAddLink(context),
-                ),
-                const SizedBox(height: 10),
-                TextButton.icon(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const ImportScreen()),
-                  ),
-                  icon: const Icon(Icons.download_rounded),
-                  label: const Text('Bring in your old saves'),
-                ),
-              ],
-            ),
-          ),
-        )
+        const SliverToBoxAdapter(child: _StartCard())
       else if (inView.isEmpty)
         SliverToBoxAdapter(
           child: _NothingHere(
@@ -1028,6 +1010,169 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       out.add(('$c · ${byCity[c]!.length}', byCity[c]!));
     }
     return out;
+  }
+}
+
+/// The empty map's one card: the three ways a place gets onto it, the quickest first.
+class _StartCard extends StatelessWidget {
+  const _StartCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final apple = theme.platform == TargetPlatform.iOS;
+    final line = Divider(
+      height: 1,
+      indent: 78,
+      endIndent: 18,
+      color: theme.colorScheme.outlineVariant,
+    );
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      decoration: BoxDecoration(
+        // a shade set into the sheet: the page's own colour
+        color: dark ? midnight : paper,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Column(
+        children: [
+          _Way(
+            icon: Icons.link_rounded,
+            tilt: -4,
+            solid: true,
+            title: 'Paste a link',
+            body: 'A reel, a TikTok, a video or a Google Maps link',
+            trailing: const _PastePill(),
+            onTap: () => openAddLink(context),
+          ),
+          line,
+          _Way(
+            icon: apple ? Icons.ios_share_rounded : Icons.share_rounded,
+            tilt: 3,
+            title: 'Share it to Spotlist',
+            body: apple
+                ? 'In Instagram, TikTok or YouTube, tap Share, then Spotlist. It may be under More.'
+                : 'In Instagram, TikTok or YouTube, tap Share, then Spotlist.',
+          ),
+          line,
+          _Way(
+            icon: Icons.move_to_inbox_rounded,
+            tilt: -2,
+            title: 'Bring in old saves',
+            body: 'Instagram saved posts, Google Maps lists or screenshots',
+            trailing: Icon(Icons.chevron_right_rounded, color: theme.hintColor),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ImportScreen()),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One way in: a stamp with its icon, what to do, and where it leads.
+class _Way extends StatelessWidget {
+  final IconData icon;
+  final double tilt;
+  final bool solid;
+  final String title, body;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  const _Way({
+    required this.icon,
+    required this.tilt,
+    required this.title,
+    required this.body,
+    this.solid = false,
+    this.trailing,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final deep = dark ? brand : brandDeep;
+    final row = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 15, 14, 15),
+      child: Row(
+        children: [
+          Stamp(
+            size: 46,
+            tilt: tilt,
+            color: solid
+                ? deep
+                : Color.alphaBlend(
+                    brand.withValues(alpha: dark ? 0.22 : 0.13),
+                    theme.colorScheme.surface,
+                  ),
+            frame: solid
+                ? Colors.white.withValues(alpha: 0.55)
+                : deep.withValues(alpha: 0.35),
+            child: Icon(icon, size: 22, color: solid ? Colors.white : deep),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    height: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  body,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.35,
+                    color: theme.hintColor,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+        ],
+      ),
+    );
+    if (onTap == null) return row;
+    return Semantics(
+      button: true,
+      child: Pressable(scale: 0.98, onTap: onTap, child: row),
+    );
+  }
+}
+
+class _PastePill extends StatelessWidget {
+  const _PastePill();
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: dark ? brand : brandDeep,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: const Text(
+        'Paste',
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
   }
 }
 

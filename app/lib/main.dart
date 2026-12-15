@@ -349,7 +349,12 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
         value: Theme.of(context).brightness == Brightness.dark
             ? SystemUiOverlayStyle.light
             : SystemUiOverlayStyle.dark,
-        child: child ?? const SizedBox.shrink(),
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: SpotTextScaler(MediaQuery.textScalerOf(context)),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
       home: !s.ready
           ? const _Splash()

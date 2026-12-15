@@ -557,6 +557,7 @@ class _FriendRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ts = MediaQuery.textScalerOf(context);
     Widget cell({
       required Widget top,
       required String label,
@@ -565,7 +566,10 @@ class _FriendRow extends StatelessWidget {
     }) => Pressable(
       onTap: onTap,
       child: SizedBox(
-        width: 76,
+        width: (76 * ts.scale(TextSize.small) / TextSize.small).clamp(
+          76.0,
+          120.0,
+        ),
         child: Column(
           children: [
             top,
@@ -593,8 +597,15 @@ class _FriendRow extends StatelessWidget {
         ),
       ),
     );
+    // the row is as tall as a face and its two lines of words at the text size in use
     return SizedBox(
-      height: 118,
+      height:
+          14 +
+          58 +
+          7 +
+          ts.scale(TextSize.small) * 1.35 +
+          ts.scale(TextSize.tiny) * 1.35 +
+          6,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
@@ -1502,6 +1513,7 @@ class _FriendScreenState extends State<FriendScreen> {
                     padding: const EdgeInsets.all(6),
                     child: _PanelIcon(
                       icon: Icons.arrow_back_rounded,
+                      label: 'Back',
                       onTap: () => Navigator.pop(context),
                     ),
                   ),
@@ -1516,10 +1528,14 @@ class _FriendScreenState extends State<FriendScreen> {
                             child: Text('Remove ${d.friend.person.first}'),
                           ),
                         ],
+                        // the menu button around it is the button screen readers find
                         child: const IgnorePointer(
-                          child: _PanelIcon(
-                            icon: Icons.more_horiz_rounded,
-                            onTap: _noop,
+                          child: ExcludeSemantics(
+                            child: _PanelIcon(
+                              icon: Icons.more_horiz_rounded,
+                              label: 'More',
+                              onTap: _noop,
+                            ),
                           ),
                         ),
                       ),
@@ -1541,76 +1557,98 @@ class _FriendScreenState extends State<FriendScreen> {
                               ring: true,
                             ),
                           )
-                        : FlutterMap(
-                            mapController: map,
-                            options: MapOptions(
-                              backgroundColor: mapLand(context),
-                              backgroundGridOptions: null,
-                              initialCenter: LatLng(
-                                pins.first.lat!,
-                                pins.first.lng!,
+                        : Semantics(
+                            container: true,
+                            label: "Map of ${d.friend.person.first}'s places",
+                            child: FlutterMap(
+                              mapController: map,
+                              options: MapOptions(
+                                backgroundColor: mapLand(context),
+                                backgroundGridOptions: null,
+                                initialCenter: LatLng(
+                                  pins.first.lat!,
+                                  pins.first.lng!,
+                                ),
+                                initialZoom: 11,
+                                onMapReady: () {
+                                  _ready = true;
+                                  _fit();
+                                },
+                                interactionOptions: const InteractionOptions(
+                                  flags:
+                                      InteractiveFlag.all &
+                                      ~InteractiveFlag.rotate,
+                                ),
+                                onTap: (_, _) =>
+                                    setState(() => selectedId = null),
                               ),
-                              initialZoom: 11,
-                              onMapReady: () {
-                                _ready = true;
-                                _fit();
-                              },
-                              interactionOptions: const InteractionOptions(
-                                flags:
-                                    InteractiveFlag.all &
-                                    ~InteractiveFlag.rotate,
-                              ),
-                              onTap: (_, _) =>
-                                  setState(() => selectedId = null),
-                            ),
-                            children: [
-                              spotTiles(context),
-                              MarkerLayer(
-                                markers: [
-                                  for (final (i, p) in pins.indexed)
-                                    Marker(
-                                      key: ValueKey('fpin-${p.id}'),
-                                      point: LatLng(p.lat!, p.lng!),
-                                      width: SpotPin.width,
-                                      height: SpotPin.height,
-                                      alignment: Alignment.topCenter,
-                                      child: Align(
-                                        alignment: Alignment.bottomCenter,
-                                        child: GestureDetector(
-                                          behavior: HitTestBehavior.opaque,
-                                          onTap: () {
-                                            Haptics.pop();
-                                            setState(() => selectedId = p.id);
-                                            showPlaceSheet(context, p.id).then((
-                                              _,
-                                            ) {
-                                              if (mounted) _load();
-                                            });
-                                          },
-                                          child: SpotPin(
-                                            place: p,
-                                            selected: p.id == selectedId,
-                                            index: i,
+                              children: [
+                                spotTiles(context),
+                                MarkerLayer(
+                                  markers: [
+                                    for (final (i, p) in pins.indexed)
+                                      Marker(
+                                        key: ValueKey('fpin-${p.id}'),
+                                        point: LatLng(p.lat!, p.lng!),
+                                        width: SpotPin.width,
+                                        height: SpotPin.height,
+                                        alignment: Alignment.topCenter,
+                                        child: Align(
+                                          alignment: Alignment.bottomCenter,
+                                          child: Semantics(
+                                            container: true,
+                                            button: true,
+                                            label: p.name,
+                                            child: GestureDetector(
+                                              behavior: HitTestBehavior.opaque,
+                                              onTap: () {
+                                                Haptics.pop();
+                                                setState(
+                                                  () => selectedId = p.id,
+                                                );
+                                                showPlaceSheet(
+                                                  context,
+                                                  p.id,
+                                                ).then((_) {
+                                                  if (mounted) _load();
+                                                });
+                                              },
+                                              child: ConstrainedBox(
+                                                constraints:
+                                                    const BoxConstraints(
+                                                      minWidth: 48,
+                                                      minHeight: 48,
+                                                    ),
+                                                child: SpotPin(
+                                                  place: p,
+                                                  selected: p.id == selectedId,
+                                                  index: i,
+                                                ),
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                ],
-                              ),
-                              Align(
-                                alignment: Alignment.bottomRight,
-                                child: Padding(
-                                  padding: const EdgeInsets.all(6),
-                                  child: Text(
-                                    mapAttribution,
-                                    style: TextStyle(
-                                      fontSize: TextSize.tiny,
-                                      color: theme.hintColor,
+                                  ],
+                                ),
+                                Align(
+                                  alignment: Alignment.bottomRight,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(6),
+                                    child: Text(
+                                      mapAttribution,
+                                      textScaler: MediaQuery.textScalerOf(
+                                        context,
+                                      ).clamp(maxScaleFactor: 1.3),
+                                      style: TextStyle(
+                                        fontSize: TextSize.tiny,
+                                        color: theme.hintColor,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                   ),
                 ),
@@ -1842,11 +1880,17 @@ class _ListChip extends StatelessWidget {
 
 class _PanelIcon extends StatelessWidget {
   final IconData icon;
+  final String label;
   final VoidCallback onTap;
-  const _PanelIcon({required this.icon, required this.onTap});
+  const _PanelIcon({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) => Pressable(
+    label: label,
     onTap: onTap,
     child: Panel(
       radius: BorderRadius.circular(22),

@@ -442,42 +442,46 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 opacity: _placed ? 1 : 0,
                 duration: const Duration(milliseconds: 380),
                 curve: Curves.easeOut,
-                child: FlutterMap(
-                  mapController: map,
-                  options: MapOptions(
-                    backgroundColor: mapLand(context),
-                    backgroundGridOptions: null,
-                    initialCenter: const LatLng(20.59, 78.96),
-                    initialZoom: 4,
-                    onMapReady: () {
-                      _mapReady = true;
-                      final p = _pendingFit;
-                      _pendingFit = null;
-                      if (p != null) _fitTo(p, animate: false);
-                      _nudge(); // also covers a new user with no saves, whose map never jumps
-                    },
-                    interactionOptions: const InteractionOptions(
-                      flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+                child: Semantics(
+                  container: true,
+                  label: 'Map of your saves',
+                  child: FlutterMap(
+                    mapController: map,
+                    options: MapOptions(
+                      backgroundColor: mapLand(context),
+                      backgroundGridOptions: null,
+                      initialCenter: const LatLng(20.59, 78.96),
+                      initialZoom: 4,
+                      onMapReady: () {
+                        _mapReady = true;
+                        final p = _pendingFit;
+                        _pendingFit = null;
+                        if (p != null) _fitTo(p, animate: false);
+                        _nudge(); // also covers a new user with no saves, whose map never jumps
+                      },
+                      interactionOptions: const InteractionOptions(
+                        flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+                      ),
+                      onPointerDown: (_, _) => _flight.stop(),
+                      onPositionChanged: _cameraMoved,
+                      onTap: (_, _) {
+                        if (selectedId != null) Haptics.select();
+                        setState(() => selectedId = null);
+                      },
+                      onLongPress: (_, _) => Haptics.thud(),
                     ),
-                    onPointerDown: (_, _) => _flight.stop(),
-                    onPositionChanged: _cameraMoved,
-                    onTap: (_, _) {
-                      if (selectedId != null) Haptics.select();
-                      setState(() => selectedId = null);
-                    },
-                    onLongPress: (_, _) => Haptics.thud(),
+                    children: [
+                      spotTiles(context),
+                      PinLayer(
+                        pins: pins,
+                        selectedId: selectedId,
+                        fresh: _fresh,
+                        me: me,
+                        onPin: _select,
+                        onPile: _openPile,
+                      ),
+                    ],
                   ),
-                  children: [
-                    spotTiles(context),
-                    PinLayer(
-                      pins: pins,
-                      selectedId: selectedId,
-                      fresh: _fresh,
-                      me: me,
-                      onPin: _select,
-                      onPile: _openPile,
-                    ),
-                  ],
                 ),
               ),
               // a flat strip behind the status bar only, so the clock reads on any map
@@ -513,6 +517,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                             shadow: false,
                             child: Text(
                               mapAttribution,
+                              textScaler: MediaQuery.textScalerOf(
+                                context,
+                              ).clamp(maxScaleFactor: 1.3),
                               style: TextStyle(
                                 fontSize: TextSize.tiny,
                                 color: Theme.of(context).hintColor,
@@ -616,7 +623,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     ),
                     child: Panel(
                       radius: BorderRadius.circular(28),
-                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+                      // 2 here and 6 more round the Ask chip, so it is a full 48 to touch
+                      padding: const EdgeInsets.fromLTRB(8, 2, 8, 2),
                       child: Row(
                         children: [
                           Container(
@@ -879,7 +887,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             height: 54,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+              // each chip's touch area reaches 4 above and below what it draws, to a full 48
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
               children: [
                 if (marks)
                   for (final f in SaveFilter.values)
@@ -1204,42 +1213,47 @@ class _FilterChip extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: Pressable(
+        selected: selected,
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-          padding: const EdgeInsets.symmetric(horizontal: 13),
-          decoration: BoxDecoration(
-            color: selected ? c : theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: selected ? c : theme.colorScheme.outlineVariant,
-              width: 1.3,
-            ),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.14),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) Icon(icon, size: 15, color: selected ? fg : c),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: TextSize.small,
-                  color: fg,
-                ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+            padding: const EdgeInsets.symmetric(horizontal: 13),
+            decoration: BoxDecoration(
+              color: selected ? c : theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: selected ? c : theme.colorScheme.outlineVariant,
+                width: 1.3,
               ),
-            ],
+              boxShadow: selected
+                  ? [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.14),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null)
+                  Icon(icon, size: 15, color: selected ? fg : c),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: TextSize.small,
+                    color: fg,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1301,23 +1315,29 @@ class _AskChip extends StatelessWidget {
     final theme = Theme.of(context);
     return Pressable(
       onTap: onTap,
-      child: Container(
-        height: 36,
-        padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.onSurface.withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Container(
+          height: 36,
+          padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.07),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
+            ),
           ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const AskSpark(size: 28, spinning: true),
-            const SizedBox(width: 7),
-            Text('Ask', style: display(TextSize.body, weight: FontWeight.w800)),
-          ],
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const AskSpark(size: 28, spinning: true),
+              const SizedBox(width: 7),
+              Text(
+                'Ask',
+                style: display(TextSize.body, weight: FontWeight.w800),
+              ),
+            ],
+          ),
         ),
       ),
     );

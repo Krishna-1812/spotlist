@@ -890,7 +890,10 @@ class _AskScreenState extends State<AskScreen> {
                     titled ? _session.title : 'Ask Spotlist',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: display(titled ? 18 : 22, weight: FontWeight.w800),
+                    style: display(
+                      titled ? TextSize.title : TextSize.heading,
+                      weight: FontWeight.w800,
+                    ),
                   ),
                   if (titled)
                     Text(
@@ -1723,7 +1726,9 @@ class _TopButton extends StatelessWidget {
     final on = Theme.of(context).colorScheme.onSurface;
     return Tooltip(
       message: tooltip,
+      excludeFromSemantics: true,
       child: Pressable(
+        label: tooltip,
         onTap: onTap,
         child: AnimatedOpacity(
           duration: const Duration(milliseconds: 200),
@@ -1761,7 +1766,9 @@ class _RoundButton extends StatelessWidget {
     final on = Theme.of(context).colorScheme.onSurface;
     return Tooltip(
       message: tooltip,
+      excludeFromSemantics: true,
       child: Pressable(
+        label: tooltip,
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
@@ -1856,7 +1863,9 @@ class _ActionIcon extends StatelessWidget {
     final hint = Theme.of(context).hintColor;
     return Tooltip(
       message: tooltip,
+      excludeFromSemantics: true,
       child: Pressable(
+        label: tooltip,
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
@@ -2003,6 +2012,7 @@ class _PendingTile extends StatelessWidget {
             right: 0,
             top: 0,
             child: Pressable(
+              label: 'Remove',
               onTap: onRemove,
               child: Container(
                 width: 24,
@@ -2046,6 +2056,7 @@ class _SentPicture extends StatelessWidget {
         : 1.0;
     final h = big ? w * ratio : w;
     return Pressable(
+      label: 'Open picture',
       onTap: onTap,
       child: Hero(
         tag: 'chatfile${file.id}',
@@ -3001,11 +3012,14 @@ class _Rich extends StatelessWidget {
       if (m.group(1) != null) {
         final id = int.parse(m.group(1)!);
         spans.add(
+          // the line of text scales the chip already: its name must not scale again
           WidgetSpan(
             alignment: PlaceholderAlignment.middle,
-            child: _PlaceChip(
-              name: m.group(2)!.trim(),
-              onTap: () => onPlace(id),
+            child: MediaQuery.withNoTextScaling(
+              child: _PlaceChip(
+                name: m.group(2)!.trim(),
+                onTap: () => onPlace(id),
+              ),
             ),
           ),
         );

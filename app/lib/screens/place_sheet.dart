@@ -370,6 +370,7 @@ class _PlaceDetailState extends State<PlaceDetail> {
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Pressable(
                       scale: 0.98,
+                      label: 'Open ${p.name} in maps',
                       onTap: () => openUrl(context, mapsLinkFor(p)),
                       child: MiniMap(
                         places: [p],
@@ -606,6 +607,10 @@ class _TicketTop extends StatelessWidget {
       p.typeLabel,
       if (p.city.isNotEmpty) p.city,
     ].join(' · ').toUpperCase();
+    // with large text the name needs the whole width, so the rubber stamp goes under it instead of beside it
+    final bigText =
+        MediaQuery.textScalerOf(context).scale(TextSize.body) >
+        TextSize.body * 1.3;
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
       child: Column(
@@ -636,16 +641,18 @@ class _TicketTop extends StatelessWidget {
                     const SizedBox(height: 5),
                     Text(
                       p.name,
-                      style: display(
-                        p.name.length > 18 ? 22 : 26,
-                        weight: FontWeight.w800,
-                      ),
+                      style: display(TextSize.heading, weight: FontWeight.w800),
                     ),
+                    if (mark != null && bigText)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10, left: 2),
+                        child: mark,
+                      ),
                   ],
                 ),
               ),
               // the rubber stamp keeps its own room, so a long name wraps instead of running under the ink
-              if (mark != null)
+              if (mark != null && !bigText)
                 SizedBox(
                   width: 92,
                   height: 62,
@@ -705,7 +712,7 @@ class _TicketMemory extends StatelessWidget {
             Text(
               why,
               style: display(
-                why.length > 110 ? 16.5 : 18.5,
+                TextSize.title,
                 weight: FontWeight.w600,
                 height: 1.3,
               ),

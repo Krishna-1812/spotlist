@@ -582,7 +582,22 @@ class _Stat extends StatelessWidget {
   const _Stat(this.value, this.label, {this.onTap});
   @override
   Widget build(BuildContext context) {
-    final stat = Column(
+    // four side by side: with large text each shrinks to its quarter rather than running into the next
+    final stat = FittedBox(fit: BoxFit.scaleDown, child: _column());
+    return Expanded(
+      child: onTap == null
+          ? stat
+          : Semantics(
+              button: true,
+              label: '$value $label, show on the map',
+              excludeSemantics: true,
+              child: Pressable(onTap: onTap, child: stat),
+            ),
+    );
+  }
+
+  Widget _column() {
+    return Column(
       children: [
         Text(
           value,
@@ -613,16 +628,6 @@ class _Stat extends StatelessWidget {
           ],
         ),
       ],
-    );
-    return Expanded(
-      child: onTap == null
-          ? stat
-          : Semantics(
-              button: true,
-              label: '$value $label, show on the map',
-              excludeSemantics: true,
-              child: Pressable(onTap: onTap, child: stat),
-            ),
     );
   }
 }

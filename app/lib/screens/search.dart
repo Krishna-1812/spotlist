@@ -114,6 +114,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         suffixIcon: q.isEmpty
                             ? null
                             : IconButton(
+                                tooltip: 'Clear',
                                 icon: const Icon(Icons.close_rounded),
                                 onPressed: () {
                                   Haptics.select();

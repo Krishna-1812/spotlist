@@ -7,7 +7,9 @@ import 'package:flutter/services.dart';
 
 // ---- palette
 const brand = Color(0xFF12B886); // mint
-const brandDeep = Color(0xFF0A9470);
+/// The deep green for words and marks on light surfaces: dark enough that small text on white, paper or a mint
+/// tint reads at 4.5:1 or better, and white text on it too.
+const brandDeep = Color(0xFF067559);
 const danger = Color(
   0xFFF0505A,
 ); // errors only; never mint, which reads as success
@@ -109,6 +111,39 @@ abstract final class TextSize {
   static const double hero = 36;
 }
 
+/// How the phone's text size setting applies in the app. Reading text grows as much as the phone asks, up to
+/// double; text that is big already grows less the bigger it is (a page title by about a third as much), the way
+/// iOS treats its large titles, so headings never break in the middle of a word.
+class SpotTextScaler extends TextScaler {
+  final TextScaler phone;
+  const SpotTextScaler(this.phone);
+
+  TextScaler get _capped => phone.clamp(maxScaleFactor: 2);
+
+  @override
+  double scale(double fontSize) {
+    final full = _capped.scale(fontSize);
+    // a smaller text setting applies as it is
+    if (full <= fontSize) {
+      return full;
+    }
+    final big = ((fontSize - TextSize.title) / (TextSize.hero - TextSize.title))
+        .clamp(0.0, 1.0);
+    return fontSize + (full - fontSize) * (1 - big * 0.66);
+  }
+
+  @Deprecated('Use scale() instead.')
+  @override
+  double get textScaleFactor => _capped.scale(TextSize.body) / TextSize.body;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SpotTextScaler && other.phone == phone;
+
+  @override
+  int get hashCode => phone.hashCode;
+}
+
 TextStyle display(
   double size, {
   FontWeight weight = FontWeight.w700,
@@ -147,6 +182,10 @@ ThemeData buildTheme(Brightness b) {
     colorScheme: scheme,
     brightness: b,
     fontFamily: bodyFont,
+    // a phone's spacing and minimum touch size for every Material control, on any platform (desktops would
+    // otherwise draw them compact, which also makes the Linux test runs differ from the phones)
+    materialTapTargetSize: MaterialTapTargetSize.padded,
+    visualDensity: VisualDensity.standard,
   );
   final body = base.textTheme.apply(bodyColor: fg, displayColor: fg);
   // every slot on the six sizes, so text that names no size (and Material's own widgets) lands on one too

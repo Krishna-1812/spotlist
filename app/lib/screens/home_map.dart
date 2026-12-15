@@ -123,16 +123,21 @@ class _PinLayerState extends State<PinLayer> {
               alignment: Alignment.topCenter,
               child: Align(
                 alignment: Alignment.bottomCenter,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    Haptics.pop();
-                    widget.onPile(g);
-                  },
-                  child: StampPile(
-                    count: g.places.length,
-                    colors: g.colors,
-                    index: i,
+                child: Semantics(
+                  container: true,
+                  button: true,
+                  label: '${g.places.length} places here',
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      Haptics.pop();
+                      widget.onPile(g);
+                    },
+                    child: StampPile(
+                      count: g.places.length,
+                      colors: g.colors,
+                      index: i,
+                    ),
                   ),
                 ),
               ),
@@ -151,17 +156,27 @@ class _PinLayerState extends State<PinLayer> {
     alignment: Alignment.topCenter,
     child: Align(
       alignment: Alignment.bottomCenter,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          Haptics.pop();
-          widget.onPin(p);
-        },
-        child: SpotPin(
-          place: p,
-          selected: p.id == widget.selectedId,
-          index: i,
-          fresh: widget.fresh.contains(p.id),
+      child: Semantics(
+        container: true,
+        button: true,
+        selected: p.id == widget.selectedId,
+        label: p.name,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            Haptics.pop();
+            widget.onPin(p);
+          },
+          // a full 48 to touch, the tip where it was: the pin sits at the bottom of the bigger box
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: SpotPin(
+              place: p,
+              selected: p.id == widget.selectedId,
+              index: i,
+              fresh: widget.fresh.contains(p.id),
+            ),
+          ),
         ),
       ),
     ),

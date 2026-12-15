@@ -187,6 +187,7 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
                   child: Row(
                     children: [
                       Pressable(
+                        label: 'Close',
                         onTap: () => Navigator.maybePop(
                           context,
                           step == _Step.done ? result : null,
@@ -194,8 +195,8 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
                         child: Panel(
                           radius: BorderRadius.circular(24),
                           child: SizedBox(
-                            width: 44,
-                            height: 44,
+                            width: 46,
+                            height: 46,
                             child: Icon(
                               Icons.close_rounded,
                               color: theme.colorScheme.onSurface,

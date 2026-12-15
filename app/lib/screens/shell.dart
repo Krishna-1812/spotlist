@@ -286,9 +286,14 @@ class _TabItem extends StatelessWidget {
                 child: glyph,
               ),
               const SizedBox(height: 3),
+              // the bar's words grow only a little: the tab is named in full to screen readers, and the bar
+              // must keep five tabs side by side
               Text(
                 label,
                 maxLines: 1,
+                textScaler: MediaQuery.textScalerOf(
+                  context,
+                ).clamp(maxScaleFactor: 1.25),
                 style: TextStyle(
                   fontSize: TextSize.tiny,
                   height: 1.2,
@@ -344,6 +349,9 @@ class _SaveStamp extends StatelessWidget {
                 top: 41,
                 child: Text(
                   'Save',
+                  textScaler: MediaQuery.textScalerOf(
+                    context,
+                  ).clamp(maxScaleFactor: 1.25),
                   style: TextStyle(
                     fontSize: TextSize.tiny,
                     height: 1.2,

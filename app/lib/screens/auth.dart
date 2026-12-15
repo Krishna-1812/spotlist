@@ -205,6 +205,14 @@ class _AuthViewState extends State<AuthView> {
     // past the first choice the form is what matters: the headline folds away and the deck gets its room
     final calm = stage != _Stage.choose || _nameFocus.hasFocus;
     final passport = stage == _Stage.choose && creating;
+    // with large text the page is taller than the screen: the deck then has a set height and the page scrolls
+    final bigText =
+        MediaQuery.textScalerOf(context).scale(TextSize.body) >
+        TextSize.body * 1.3;
+    const deck = Padding(
+      padding: EdgeInsets.fromLTRB(24, 18, 24, 22),
+      child: SpotDeck(),
+    );
     return PopScope(
       canPop: stage == _Stage.choose && widget.onBack == null,
       onPopInvokedWithResult: (didPop, _) {
@@ -221,17 +229,15 @@ class _AuthViewState extends State<AuthView> {
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 slivers: [
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Column(
+                  _fill(
+                    bigText,
+                    Column(
                       children: [
                         _topBar(theme),
-                        const Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(24, 18, 24, 22),
-                            child: SpotDeck(),
-                          ),
-                        ),
+                        if (bigText)
+                          const SizedBox(height: 230, child: deck)
+                        else
+                          const Expanded(child: deck),
                         AnimatedSize(
                           duration: const Duration(milliseconds: 260),
                           curve: Curves.easeOutCubic,
@@ -278,6 +284,11 @@ class _AuthViewState extends State<AuthView> {
       ),
     );
   }
+
+  /// The page fills the screen; with large text it is simply as tall as it needs to be, and scrolls.
+  Widget _fill(bool bigText, Widget page) => bigText
+      ? SliverToBoxAdapter(child: page)
+      : SliverFillRemaining(hasScrollBody: false, child: page);
 
   Widget _topBar(ThemeData theme) => Padding(
     padding: const EdgeInsets.fromLTRB(12, 8, 20, 0),
@@ -469,22 +480,25 @@ class _AuthViewState extends State<AuthView> {
       TextSpan(
         text: 'By continuing you accept our ',
         children: [
+          // a widget in a line of text is already scaled with the text: its own words must not scale again
           WidgetSpan(
             alignment: PlaceholderAlignment.baseline,
             baseline: TextBaseline.alphabetic,
-            child: Semantics(
-              link: true,
-              child: GestureDetector(
-                onTap: () =>
-                    openUrl(context, '${s.server}/privacy', inApp: true),
-                child: Text(
-                  'privacy policy',
-                  style: TextStyle(
-                    fontSize: TextSize.small,
-                    color: theme.hintColor,
-                    fontWeight: FontWeight.w700,
-                    decoration: TextDecoration.underline,
-                    decorationColor: theme.hintColor.withValues(alpha: 0.5),
+            child: MediaQuery.withNoTextScaling(
+              child: Semantics(
+                link: true,
+                child: GestureDetector(
+                  onTap: () =>
+                      openUrl(context, '${s.server}/privacy', inApp: true),
+                  child: Text(
+                    'privacy policy',
+                    style: TextStyle(
+                      fontSize: TextSize.small,
+                      color: theme.hintColor,
+                      fontWeight: FontWeight.w700,
+                      decoration: TextDecoration.underline,
+                      decorationColor: theme.hintColor.withValues(alpha: 0.5),
+                    ),
                   ),
                 ),
               ),
@@ -510,30 +524,33 @@ class _AuthViewState extends State<AuthView> {
       fontSize: TextSize.small,
       fontWeight: FontWeight.w600,
     );
+    // set inside a line of text, which already scales it: its own words must not scale again
     Widget link(String label, String say, VoidCallback onTap, {Widget? mark}) =>
-        Semantics(
-          button: true,
-          label: say,
-          excludeSemantics: true,
-          child: Pressable(
-            onTap: busy || googleBusy ? null : onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (mark != null) ...[mark, const SizedBox(width: 5)],
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: TextSize.small,
-                      fontWeight: FontWeight.w800,
-                      decoration: TextDecoration.underline,
-                      decorationColor: Colors.white54,
+        MediaQuery.withNoTextScaling(
+          child: Semantics(
+            button: true,
+            label: say,
+            excludeSemantics: true,
+            child: Pressable(
+              onTap: busy || googleBusy ? null : onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (mark != null) ...[mark, const SizedBox(width: 5)],
+                    Text(
+                      label,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: TextSize.small,
+                        fontWeight: FontWeight.w800,
+                        decoration: TextDecoration.underline,
+                        decorationColor: Colors.white54,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -1061,7 +1078,9 @@ class _RoundIcon extends StatelessWidget {
     const d = 44.0;
     return Tooltip(
       message: tooltip,
+      excludeFromSemantics: true,
       child: Pressable(
+        label: tooltip,
         onTap: onTap,
         child: Container(
           width: d,

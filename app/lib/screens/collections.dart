@@ -200,15 +200,22 @@ Future<void> showAddToListSheet(
 class CollectionCard extends StatelessWidget {
   final Collection c;
   final VoidCallback onTap;
-  const CollectionCard({super.key, required this.c, required this.onTap});
+  final double map;
+  const CollectionCard({
+    super.key,
+    required this.c,
+    required this.onTap,
+    this.map = 112,
+  });
 
   /// How tall the cards in a grid [width] wide should be for these lists at the text size in use: the map stays
   /// the same and the writing gets the room it needs, two lines for the name only when one of them needs two.
   static double heightFor(
     BuildContext context,
     List<Collection> lists,
-    double width,
-  ) {
+    double width, {
+    double map = 112,
+  }) {
     final ts = MediaQuery.textScalerOf(context);
     final two = lists.any((c) {
       final tp = TextPainter(
@@ -221,16 +228,16 @@ class CollectionCard extends StatelessWidget {
       tp.dispose();
       return over;
     });
-    return _map +
+    return map +
         6 +
         9 +
         ts.scale(_title) * 1.15 * (two ? 2 : 1) +
         6 +
-        ts.scale(13) * 1.3 +
+        ts.scale(TextSize.small) * 1.3 +
         13;
   }
 
-  static const _map = 112.0, _title = 16.5;
+  static const _title = TextSize.title;
 
   static TextStyle _titleStyle(BuildContext context) => display(
     _title,
@@ -271,7 +278,7 @@ class CollectionCard extends StatelessWidget {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(17),
                 child: SizedBox(
-                  height: _map,
+                  height: map,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -783,22 +790,23 @@ class _CollectionScreenState extends State<CollectionScreen> {
     }
   }
 
-  Widget _circle(IconData icon, VoidCallback onTap, {String? tooltip}) =>
-      Tooltip(
-        message: tooltip ?? '',
-        child: Pressable(
-          onTap: onTap,
-          child: Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.25),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: Colors.white, size: 21),
-          ),
+  Widget _circle(IconData icon, String label, VoidCallback onTap) => Tooltip(
+    message: label,
+    excludeFromSemantics: true,
+    child: Pressable(
+      label: label,
+      onTap: onTap,
+      child: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.25),
+          shape: BoxShape.circle,
         ),
-      );
+        child: Icon(icon, color: Colors.white, size: 21),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -866,23 +874,24 @@ class _CollectionScreenState extends State<CollectionScreen> {
                         children: [
                           _circle(
                             Icons.arrow_back_rounded,
+                            'Back',
                             () => Navigator.pop(context),
                           ),
                           const Spacer(),
                           if (col.items.length >= 2) ...[
                             _circle(
                               Icons.how_to_vote_rounded,
+                              'Let friends pick',
                               () => startVote(
                                 context,
                                 from: col.items,
                                 listName: col.title,
                               ),
-                              tooltip: 'Let friends pick',
                             ),
                             const SizedBox(width: 8),
                           ],
                           if (col.isOwner) ...[
-                            _circle(Icons.person_add_alt_1_rounded, () {
+                            _circle(Icons.person_add_alt_1_rounded, 'Invite', () {
                               Haptics.tap();
                               // iOS anchors the share sheet to a point; without one newer versions can drop it
                               final box =
@@ -904,7 +913,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
                                       'Join my list "${col.title}" ${col.displayEmoji} on Spotlist\n${s.api.inviteUrl(col.inviteCode)}',
                                 ),
                               );
-                            }, tooltip: 'Invite'),
+                            }),
                             const SizedBox(width: 8),
                           ],
                           PopupMenuButton<String>(
@@ -964,11 +973,9 @@ class _CollectionScreenState extends State<CollectionScreen> {
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                         style: display(
-                          col.title.length > 40
-                              ? 26
-                              : col.title.length > 22
-                              ? 30
-                              : 34,
+                          col.title.length > 22
+                              ? TextSize.heading
+                              : TextSize.hero,
                           color: Colors.white,
                           weight: FontWeight.w800,
                         ),
@@ -1155,6 +1162,15 @@ class ListsScreen extends StatelessWidget {
     final s = context.watch<AppState>();
     final lists = s.collections;
     final shared = lists.where((c) => c.members.length > 1).length;
+    // two postcards a row; with large text one, so names keep whole words, and its map a little taller
+    final columns =
+        MediaQuery.textScalerOf(context).scale(TextSize.body) >
+            TextSize.body * 1.35
+        ? 1
+        : 2;
+    final cardWidth =
+        (MediaQuery.sizeOf(context).width - 32 - 14 * (columns - 1)) / columns;
+    final map = columns == 1 ? 150.0 : 112.0;
     return TabPage(
       title: 'Lists',
       subtitle: lists.isEmpty
@@ -1197,22 +1213,19 @@ class ListsScreen extends StatelessWidget {
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             sliver: SliverGrid.count(
-              crossAxisCount: 2,
+              crossAxisCount: columns,
               mainAxisSpacing: 14,
               crossAxisSpacing: 14,
               childAspectRatio:
-                  ((MediaQuery.sizeOf(context).width - 46) / 2) /
-                  CollectionCard.heightFor(
-                    context,
-                    lists,
-                    (MediaQuery.sizeOf(context).width - 46) / 2,
-                  ),
+                  cardWidth /
+                  CollectionCard.heightFor(context, lists, cardWidth, map: map),
               children: [
                 for (final (i, c) in lists.indexed)
                   FadeSlideIn(
                     index: i,
                     child: CollectionCard(
                       c: c,
+                      map: map,
                       onTap: () => _open(context, c.id),
                     ),
                   ),
@@ -1265,7 +1278,7 @@ class ListsScreen extends StatelessWidget {
                 'Map data $mapAttribution',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: Theme.of(context).hintColor.withValues(alpha: 0.7),
+                  color: Theme.of(context).hintColor,
                   fontSize: TextSize.tiny,
                   fontWeight: FontWeight.w600,
                 ),

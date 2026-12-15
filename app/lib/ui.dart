@@ -115,12 +115,19 @@ const appVersionLabel = '1.0.0 (4)';
 /// Shrinks a touch while pressed and springs back on release, with a haptic matched to what it does:
 /// everything tappable feels physical. [feel] defaults to a light detent; pass Haptics.tap for buttons, or
 /// null when the action plays its own (a like's heartbeat). A long press lands with a thud.
+///
+/// To VoiceOver and TalkBack it is one button that reads out what is written on it. Give an icon-only one a
+/// [label] (it then speaks for the whole thing); [selected] marks a tab or a filter that is on, and [button]
+/// keeps a button that is switched off (no [onTap]) announced as one.
 class Pressable extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final double scale;
   final void Function()? feel;
+  final String? label;
+  final bool? selected;
+  final bool? button;
   const Pressable({
     super.key,
     required this.child,
@@ -128,6 +135,9 @@ class Pressable extends StatefulWidget {
     this.onLongPress,
     this.scale = 0.96,
     this.feel = Haptics.select,
+    this.label,
+    this.selected,
+    this.button,
   });
 
   @override
@@ -143,7 +153,22 @@ class _PressableState extends State<Pressable> {
   }
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) {
+    final button = widget.button ?? widget.onTap != null;
+    return Semantics(
+      container: true,
+      button: button,
+      enabled: button ? widget.onTap != null : null,
+      selected: widget.selected,
+      label: widget.label,
+      excludeSemantics: widget.label != null,
+      onTap: widget.label != null ? widget.onTap : null,
+      onLongPress: widget.label != null ? widget.onLongPress : null,
+      child: _gestures(),
+    );
+  }
+
+  Widget _gestures() => GestureDetector(
     behavior: HitTestBehavior.opaque,
     onTapDown: (_) => _set(true),
     onTapUp: (_) => _set(false),
@@ -213,15 +238,19 @@ class MainButton extends StatelessWidget {
             Icon(icon, color: Colors.white, size: 20),
             const SizedBox(width: 8),
           ],
+          // with large text a long label shrinks to fit the button rather than being cut short
           Flexible(
-            child: Text(
-              label,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-                fontSize: TextSize.title,
-                letterSpacing: -0.1,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  fontSize: TextSize.title,
+                  letterSpacing: -0.1,
+                ),
               ),
             ),
           ),
@@ -230,6 +259,7 @@ class MainButton extends StatelessWidget {
     );
     return Pressable(
       onTap: enabled ? onTap : null,
+      button: true,
       feel: Haptics.tap,
       child: AnimatedOpacity(
         duration: const Duration(milliseconds: 150),
@@ -362,7 +392,12 @@ class ActionTile extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOut,
-          height: 64,
+          // taller with larger text; the word shrinks to fit its quarter rather than being cut short
+          height:
+              64 +
+              (MediaQuery.textScalerOf(context).scale(TextSize.small) -
+                      TextSize.small) *
+                  1.2,
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(18),
@@ -382,15 +417,17 @@ class ActionTile extends StatelessWidget {
               const SizedBox(height: 5),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: TextSize.small,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.1,
-                    color: fg,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: TextSize.small,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.1,
+                      color: fg,
+                    ),
                   ),
                 ),
               ),
@@ -804,7 +841,14 @@ class RubberStamp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mark = Transform.rotate(
+    // ink pressed at one size: its letters don't follow the phone's text size (the place says the same in words)
+    final mark = MediaQuery.withNoTextScaling(child: _ink());
+    if (!animate) return Opacity(opacity: 0.88, child: mark);
+    return _landing(mark);
+  }
+
+  Widget _ink() {
+    return Transform.rotate(
       angle: -11 * math.pi / 180,
       child: Container(
         padding: const EdgeInsets.fromLTRB(9, 4, 9, 5),
@@ -837,7 +881,9 @@ class RubberStamp extends StatelessWidget {
         ),
       ),
     );
-    if (!animate) return Opacity(opacity: 0.88, child: mark);
+  }
+
+  Widget _landing(Widget mark) {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 340),

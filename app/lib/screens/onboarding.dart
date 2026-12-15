@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 
@@ -168,9 +170,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             Expanded(
               child: LayoutBuilder(
                 builder: (context, box) {
-                  // the picture gets what the words leave
-                  final h = (box.maxHeight - 190).clamp(
-                    120.0,
+                  // the picture gets what the words leave, measured at the text size the phone uses
+                  final words = _wordsHeight(context, box.maxWidth - 56);
+                  final h = (box.maxHeight - words).clamp(
+                    110.0,
                     WelcomeScene.size.height,
                   );
                   return NotificationListener<ScrollNotification>(
@@ -223,9 +226,62 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     );
   }
 
+  /// How tall the tallest scene's words are at this width and text size: two lines of title kept, and the body.
+  double _wordsHeight(BuildContext context, double width) {
+    final ts = MediaQuery.textScalerOf(context);
+    double measure(String text, TextStyle style) {
+      final tp = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textScaler: ts,
+        textDirection: TextDirection.ltr,
+        textAlign: TextAlign.center,
+      )..layout(maxWidth: width);
+      final h = tp.height;
+      tp.dispose();
+      return h;
+    }
+
+    var tallest = 0.0;
+    for (final (title, body) in _introPages) {
+      final t = math.max(
+        measure(title, display(TextSize.hero, weight: FontWeight.w800)),
+        ts.scale(TextSize.hero) * 1.08 * 2,
+      );
+      final b = measure(
+        body,
+        const TextStyle(
+          fontFamily: bodyFont,
+          fontSize: TextSize.body,
+          height: 1.5,
+        ),
+      );
+      tallest = math.max(tallest, 26 + t + 12 + b + 8);
+    }
+    return tallest;
+  }
+
   /// One scene and its words. The words keep room for two lines, so the picture stays put as they change.
   Widget _scenePage(BuildContext context, int i, double pictureHeight) {
     final (title, body) = _introPages[i];
+    // with very large text the words can outgrow the page: then the page scrolls rather than clipping
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        physics: const ClampingScrollPhysics(),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight),
+          child: _sceneWords(context, i, title, body, pictureHeight),
+        ),
+      ),
+    );
+  }
+
+  Widget _sceneWords(
+    BuildContext context,
+    int i,
+    String title,
+    String body,
+    double pictureHeight,
+  ) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(28, 4, 28, 0),
       child: Column(
@@ -238,7 +294,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           const SizedBox(height: 26),
           Container(
             constraints: BoxConstraints(
-              minHeight: MediaQuery.textScalerOf(context).scale(34) * 1.08 * 2,
+              minHeight:
+                  MediaQuery.textScalerOf(context).scale(TextSize.hero) *
+                  1.08 *
+                  2,
             ),
             alignment: Alignment.bottomCenter,
             child: Text(

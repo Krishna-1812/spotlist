@@ -1047,8 +1047,22 @@ class VotesStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // the strip is as tall as its cards' words need at the text size in use; the first card widens with them
+    final ts = MediaQuery.textScalerOf(context);
+    final grow = ts.scale(TextSize.small) / TextSize.small;
+    final startWidth = (128 * grow).clamp(128.0, 190.0);
+    final height = [
+      112.0,
+      12 + 28 + 34 + ts.scale(TextSize.small) * 1.2 * (grow > 1.3 ? 3 : 2) + 6,
+      12 +
+          28 +
+          18 +
+          ts.scale(TextSize.body) * 1.2 +
+          ts.scale(TextSize.small) * 1.2 +
+          10,
+    ].reduce(math.max);
     return SizedBox(
-      height: 112,
+      height: height,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -1056,7 +1070,7 @@ class VotesStrip extends StatelessWidget {
           Pressable(
             onTap: () => startVote(context),
             child: Container(
-              width: 128,
+              width: startWidth,
               margin: const EdgeInsets.only(right: 10),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(

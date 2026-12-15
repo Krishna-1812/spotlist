@@ -552,8 +552,14 @@ def test_pin_address_skips_lookalike_results(monkeypatch):
 def test_normalize_url_drops_share_tracking_only():
     n = extract.normalize_url
     assert n("https://www.instagram.com/reel/Dev9UlqqqQ6/?igsh=MTFr") == "https://www.instagram.com/reel/Dev9UlqqqQ6/"
-    assert n("https://youtu.be/abc123?si=XyZ&t=42") == "https://youtu.be/abc123?t=42"
+    assert n("https://youtu.be/abc123?si=XyZ&t=42") == "https://www.youtube.com/watch?v=abc123&t=42"
     assert n("https://www.youtube.com/watch?v=abc123&feature=share") == "https://www.youtube.com/watch?v=abc123"
+    # however the YouTube app or a browser shares it, one video is one link
+    assert n("https://m.youtube.com/watch?si=Q&v=abc123") == "https://www.youtube.com/watch?v=abc123"
+    assert n("https://youtube.com/shorts/Sh0rt9?si=AbC") == "https://www.youtube.com/shorts/Sh0rt9"
+    assert n("https://www.youtube.com/shorts/Sh0rt9/") == "https://www.youtube.com/shorts/Sh0rt9"
+    assert n("https://www.youtube.com/live/L1ve99?si=x") == "https://www.youtube.com/watch?v=L1ve99"
+    assert n("https://www.youtube.com/@somechannel?si=x") == "https://www.youtube.com/@somechannel"
     assert n("https://blog.example/best-cafes?utm_source=ig&utm_medium=social&page=2#top") == \
         "https://blog.example/best-cafes?page=2"
     assert n("https://blog.example/?s=dosa") == "https://blog.example/?s=dosa"  # a site's own search stays

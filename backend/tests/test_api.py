@@ -740,5 +740,6 @@ def test_map_provider_types_become_spotlist_kinds():
     assert k("coffee_shop") == "cafe"
     assert k("ice_cream_shop") == "food"
     assert k("cocktail_bar") == "bar"
+    assert k("tower") == "attraction"         # OpenStreetMap: man_made=tower (the Eiffel Tower)
     assert k("car_park") == "other"
     assert k("") == "other"

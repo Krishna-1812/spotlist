@@ -65,6 +65,8 @@ TYPE_FROM_PROVIDER = {
     "guesthouse": "accommodation", "apartment": "accommodation", "theme_park": "activity",
     "ice_cream_shop": "food", "dessert_shop": "food", "donut_shop": "food", "juice_shop": "food",
     "chocolate_shop": "food", "tea_house": "cafe",
+    "tower": "attraction", "landmark": "attraction", "lighthouse": "attraction", "statue": "attraction",
+    "artwork": "attraction", "fountain": "attraction", "archaeological_site": "attraction",
 }
 
 

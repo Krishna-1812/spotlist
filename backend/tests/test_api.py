@@ -259,6 +259,22 @@ def test_shared_collection(client):
     assert client.post(f"/api/collections/{col['id']}/leave", headers=h2).status_code == 204
 
 
+def test_collection_cover_pins_and_cities(client):
+    """A list's card draws a small map of its places and names its cities, so the list carries both."""
+    h = auth(client)
+    a = client.post("/api/places", json={"name": "Taberna", "lat": 38.7123456, "lng": -9.1398765, "city": "Lisbon",
+                                         "primary_type": "restaurant"}, headers=h).json()
+    b = client.post("/api/places", json={"name": "Majestic", "lat": 41.147, "lng": -8.606, "city": "Porto",
+                                         "primary_type": "cafe"}, headers=h).json()
+    col = client.post("/api/collections", json={"title": "Date nights", "emoji": "\U0001F377"}, headers=h).json()
+    assert col["pins"] == [] and col["city_count"] == 0
+    client.post(f"/api/collections/{col['id']}/items", json={"place_ids": [a["id"], b["id"]]}, headers=h)
+    card = next(c for c in client.get("/api/collections", headers=h).json() if c["id"] == col["id"])
+    assert card["city_count"] == 2
+    assert sorted(p[2] for p in card["pins"]) == ["cafe", "restaurant"]
+    assert [38.71235, -9.13988, "restaurant"] in card["pins"]
+
+
 def test_username_rules(client):
     h1, h2 = auth(client), auth(client)
     assert client.patch("/api/me", json={"username": "asha.travels"}, headers=h1).status_code == 200

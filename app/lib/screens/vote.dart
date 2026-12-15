@@ -206,19 +206,7 @@ class _NewVoteSheetState extends State<_NewVoteSheet> {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: nameColor('vote'),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Text(
-                          '🗳️',
-                          style: TextStyle(fontSize: 22),
-                        ),
-                      ),
+                      const _BallotStamp(size: 46),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text('Let friends pick', style: display(26)),
@@ -551,10 +539,7 @@ class _VoteScreenState extends State<VoteScreen> {
                     children: [
                       Row(
                         children: [
-                          Text(
-                            p.closed ? '🎉' : '🗳️',
-                            style: const TextStyle(fontSize: 26),
-                          ),
+                          _BallotStamp(size: 40, closed: p.closed),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
@@ -1012,6 +997,33 @@ class _WinnerCard extends StatelessWidget {
 }
 
 // ------------------------------------------------------------------ the votes row on the Lists tab
+/// The vote's mark: a mint stamp with a ballot, or a trophy once the vote is closed.
+class _BallotStamp extends StatelessWidget {
+  final double size;
+  final bool closed;
+  const _BallotStamp({required this.size, this.closed = false});
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final deep = dark ? brand : brandDeep;
+    return Stamp(
+      size: size,
+      tilt: -5,
+      color: Color.alphaBlend(
+        brand.withValues(alpha: dark ? 0.22 : 0.13),
+        theme.colorScheme.surface,
+      ),
+      frame: deep.withValues(alpha: 0.35),
+      child: Icon(
+        closed ? Icons.emoji_events_rounded : Icons.how_to_vote_rounded,
+        size: size * 0.48,
+        color: deep,
+      ),
+    );
+  }
+}
+
 class VotesStrip extends StatelessWidget {
   final List<Poll> polls;
   const VotesStrip({super.key, required this.polls});
@@ -1043,7 +1055,7 @@ class VotesStrip extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('🗳️', style: TextStyle(fontSize: 24)),
+                  const _BallotStamp(size: 34),
                   Text(
                     'Where should we go?',
                     style: TextStyle(
@@ -1079,9 +1091,12 @@ class VotesStrip extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          p.closed ? '🎉' : '🗳️',
-                          style: const TextStyle(fontSize: 18),
+                        Icon(
+                          p.closed
+                              ? Icons.emoji_events_rounded
+                              : Icons.how_to_vote_rounded,
+                          size: 18,
+                          color: Colors.white,
                         ),
                         const Spacer(),
                         Text(
@@ -1111,7 +1126,7 @@ class VotesStrip extends StatelessWidget {
                                 : '→ ${p.winning!.name}')
                           : (p.leading == null
                                 ? '${p.options.length} places'
-                                : '👑 ${p.leading!.name}'),
+                                : 'Ahead: ${p.leading!.name}'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

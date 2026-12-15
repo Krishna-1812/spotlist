@@ -434,7 +434,13 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
               children: [
                 Row(
                   children: [
-                    const Text('⚡', style: TextStyle(fontSize: 18)),
+                    Icon(
+                      Icons.bolt_rounded,
+                      size: 20,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? brand
+                          : brandDeep,
+                    ),
                     const SizedBox(width: 8),
                     Text('Even faster', style: display(18)),
                   ],

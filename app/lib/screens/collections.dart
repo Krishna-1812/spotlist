@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -193,91 +195,129 @@ Future<void> showAddToListSheet(
   ),
 );
 
-/// A list as a poster: its emoji on a muted colour picked from its name, with who's in it.
+/// A list as a postcard: a small map of where its places are, the list's stamp stuck in the corner, and its
+/// name and where it is written underneath.
 class CollectionCard extends StatelessWidget {
   final Collection c;
   final VoidCallback onTap;
   const CollectionCard({super.key, required this.c, required this.onTap});
 
+  /// How tall the cards in a grid [width] wide should be for these lists at the text size in use: the map stays
+  /// the same and the writing gets the room it needs, two lines for the name only when one of them needs two.
+  static double heightFor(
+    BuildContext context,
+    List<Collection> lists,
+    double width,
+  ) {
+    final ts = MediaQuery.textScalerOf(context);
+    final two = lists.any((c) {
+      final tp = TextPainter(
+        text: TextSpan(text: c.title, style: _titleStyle(context)),
+        textScaler: ts,
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout(maxWidth: width - 26);
+      final over = tp.didExceedMaxLines;
+      tp.dispose();
+      return over;
+    });
+    return _map +
+        6 +
+        9 +
+        ts.scale(_title) * 1.15 * (two ? 2 : 1) +
+        6 +
+        ts.scale(13) * 1.3 +
+        13;
+  }
+
+  static const _map = 112.0, _title = 16.5;
+
+  static TextStyle _titleStyle(BuildContext context) => display(
+    _title,
+    weight: FontWeight.w800,
+    color: Theme.of(context).colorScheme.onSurface,
+    height: 1.15,
+  );
+
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final g = nameColor('${c.id}${c.title}');
     return Pressable(
       onTap: onTap,
       child: Container(
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: g,
-          borderRadius: BorderRadius.circular(26),
+          color: dark ? midnightCard : paperCard,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: scheme.outlineVariant.withValues(alpha: dark ? 0.45 : 0.6),
+          ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.12),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
+              color: Colors.black.withValues(alpha: dark ? 0.3 : 0.06),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
-        child: Stack(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // a big faded emoji as texture
-            Positioned(
-              right: -14,
-              bottom: -18,
-              child: Opacity(
-                opacity: 0.22,
-                child: Text(
-                  c.displayEmoji,
-                  style: const TextStyle(fontSize: 110),
-                ),
-              ),
-            ),
+            // the picture side of the postcard, set in from the edge like a printed photo
             Padding(
-              padding: const EdgeInsets.all(15),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(17),
+                child: SizedBox(
+                  height: _map,
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      if (c.members.length > 1)
-                        _Faces(members: c.members)
-                      else if (c.auto)
-                        const _AutoTag(label: 'Auto'),
-                      const Spacer(),
-                      // a postcard: the list's stamp stuck in the corner
-                      paperStamp(
-                        c.displayEmoji,
-                        size: 48,
-                        ink: g,
-                        tilt: stampTilt(c.id, max: 6),
+                      if (c.pins.isEmpty)
+                        _BlankCover(color: g)
+                      else
+                        RepaintBoundary(child: _PinMap(pins: c.pins)),
+                      if (c.members.length > 1 || c.auto)
+                        Positioned(
+                          left: 8,
+                          top: 8,
+                          child: c.members.length > 1
+                              ? _Faces(members: c.members)
+                              : const _AutoTag(label: 'Auto', onMap: true),
+                        ),
+                      Positioned(
+                        right: 7,
+                        top: 7,
+                        child: paperStamp(
+                          c.displayEmoji,
+                          size: 40,
+                          ink: g,
+                          tilt: stampTilt(c.id, max: 6),
+                        ),
                       ),
                     ],
                   ),
-                  const Spacer(),
-                  Text(
-                    c.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: display(
-                      19,
-                      color: Colors.white,
-                      weight: FontWeight.w800,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(13, 9, 13, 13),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      c.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: _titleStyle(context),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    [
-                      '${c.count} ${c.count == 1 ? 'place' : 'places'}',
-                      if (c.cities.isNotEmpty) c.cities.first,
-                    ].join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.88),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
+                    const Spacer(),
+                    _Meta(c: c),
+                  ],
+                ),
               ),
             ),
           ],
@@ -287,37 +327,225 @@ class CollectionCard extends StatelessWidget {
   }
 }
 
-/// Marks a list Spotlist made and keeps filling as you save.
-class _AutoTag extends StatelessWidget {
-  final String label;
-  const _AutoTag({required this.label});
+/// "4 places · Lisbon and Porto", or "· 2 cities" where both names won't fit on the card.
+class _Meta extends StatelessWidget {
+  final Collection c;
+  const _Meta({required this.c});
+
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: 0.24),
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(Icons.bolt_rounded, size: 13, color: Colors.white),
-        const SizedBox(width: 4),
-        Flexible(
-          child: Text(
-            label,
+  Widget build(BuildContext context) {
+    final style = TextStyle(
+      color: Theme.of(context).hintColor,
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      height: 1.3,
+    );
+    if (c.count == 0) return Text('No places yet', maxLines: 1, style: style);
+    final places = '${c.count} ${c.count == 1 ? 'place' : 'places'}';
+    String line(String where) => where.isEmpty ? places : '$places · $where';
+    return LayoutBuilder(
+      builder: (context, box) {
+        var text = line(c.where);
+        if (c.cityCount > 1) {
+          final tp = TextPainter(
+            text: TextSpan(text: text, style: style),
+            textScaler: MediaQuery.textScalerOf(context),
+            textDirection: TextDirection.ltr,
             maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
+          )..layout(maxWidth: box.maxWidth);
+          if (tp.didExceedMaxLines) text = line('${c.cityCount} cities');
+          tp.dispose();
+        }
+        return Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: style,
+        );
+      },
+    );
+  }
+}
+
+/// Where a list's places are, on a map too small to touch: one dot in its kind's colour for each, the newest on top.
+class _PinMap extends StatelessWidget {
+  final List<ListPin> pins;
+  const _PinMap({required this.pins});
+
+  @override
+  Widget build(BuildContext context) {
+    final pts = [for (final p in pins) LatLng(p.lat, p.lng)];
+    final bounds = LatLngBounds.fromPoints(pts);
+    final spread =
+        (bounds.north - bounds.south) + (bounds.east - bounds.west).abs();
+    return IgnorePointer(
+      child: FlutterMap(
+        options: MapOptions(
+          backgroundColor: mapLand(context),
+          backgroundGridOptions: null,
+          initialCenter: bounds.center,
+          initialZoom: 13,
+          // room on the right and at the top for the stamp and the faces, so no dot hides under them
+          initialCameraFit: spread > 0.002
+              ? CameraFit.bounds(
+                  bounds: bounds,
+                  padding: const EdgeInsets.fromLTRB(18, 30, 50, 16),
+                  maxZoom: 14,
+                )
+              : null,
+          interactionOptions: const InteractionOptions(
+            flags: InteractiveFlag.none,
           ),
+        ),
+        children: [
+          spotTiles(context),
+          MarkerLayer(
+            markers: [
+              for (final p in pins.reversed)
+                Marker(
+                  point: LatLng(p.lat, p.lng),
+                  width: 13,
+                  height: 13,
+                  child: _Dot(color: typeColor(p.type)),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Dot extends StatelessWidget {
+  final Color color;
+  const _Dot({required this.color});
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: color,
+      shape: BoxShape.circle,
+      border: Border.all(color: Colors.white, width: 2),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.25),
+          blurRadius: 3,
+          offset: const Offset(0, 1),
         ),
       ],
     ),
   );
+}
+
+/// A list with nowhere on it yet: plain map paper in the list's own colour, waiting for its first dot.
+class _BlankCover extends StatelessWidget {
+  final Color color;
+  const _BlankCover({required this.color});
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return CustomPaint(
+      painter: _MapPaperPainter(
+        paper: Color.alphaBlend(
+          color.withValues(alpha: dark ? 0.22 : 0.14),
+          dark ? midnightCard : paperCard,
+        ),
+        ink: color.withValues(alpha: dark ? 0.45 : 0.35),
+      ),
+    );
+  }
+}
+
+/// Squared map paper: a dot at every crossing, every fourth line a little stronger.
+class _MapPaperPainter extends CustomPainter {
+  final Color paper, ink;
+  const _MapPaperPainter({required this.paper, required this.ink});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = paper);
+    const step = 14.0;
+    final dot = Paint()..color = ink;
+    final line = Paint()
+      ..color = ink.withValues(alpha: ink.a * 0.5)
+      ..strokeWidth = 1;
+    for (var i = 0; i * step <= size.width; i++) {
+      if (i % 4 == 2) {
+        canvas.drawLine(
+          Offset(i * step, 0),
+          Offset(i * step, size.height),
+          line,
+        );
+      }
+    }
+    for (var j = 0; j * step <= size.height; j++) {
+      if (j % 4 == 2) {
+        canvas.drawLine(
+          Offset(0, j * step),
+          Offset(size.width, j * step),
+          line,
+        );
+      }
+    }
+    for (var i = 0; i * step <= size.width; i++) {
+      for (var j = 0; j * step <= size.height; j++) {
+        canvas.drawCircle(Offset(i * step, j * step), 1, dot);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MapPaperPainter old) =>
+      old.paper != paper || old.ink != ink;
+}
+
+/// Marks a list Spotlist made and keeps filling as you save. On a list's colour it is white; [onMap] it is a
+/// solid chip, so it reads over streets.
+class _AutoTag extends StatelessWidget {
+  final String label;
+  final bool onMap;
+  const _AutoTag({required this.label, this.onMap = false});
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final fg = onMap ? Theme.of(context).colorScheme.onSurface : Colors.white;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: onMap
+            ? (dark ? midnightCard : paperCard)
+            : Colors.white.withValues(alpha: 0.24),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: onMap
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.14),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ]
+            : null,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.bolt_rounded, size: 13, color: fg),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: fg,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Overlapping initials of the people in a shared list.
@@ -761,7 +989,9 @@ class _CollectionScreenState extends State<CollectionScreen> {
                               [
                                 '${col.count} ${col.count == 1 ? 'place' : 'places'}',
                                 if (col.cities.isNotEmpty)
-                                  col.cities.take(3).join(', '),
+                                  col.cityCount > 3
+                                      ? '${col.cities.take(3).join(', ')} and ${col.cityCount - 3} more'
+                                      : col.cities.take(3).join(', '),
                               ].join(' · '),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
@@ -967,7 +1197,13 @@ class ListsScreen extends StatelessWidget {
               crossAxisCount: 2,
               mainAxisSpacing: 14,
               crossAxisSpacing: 14,
-              childAspectRatio: 0.92,
+              childAspectRatio:
+                  ((MediaQuery.sizeOf(context).width - 46) / 2) /
+                  CollectionCard.heightFor(
+                    context,
+                    lists,
+                    (MediaQuery.sizeOf(context).width - 46) / 2,
+                  ),
               children: [
                 for (final (i, c) in lists.indexed)
                   FadeSlideIn(

@@ -390,6 +390,10 @@ class Collection {
   final List<String> cities;
   final List<Place> items;
 
+  /// How many cities its places are in, and where they are (newest first) for the card's small map.
+  final int cityCount;
+  final List<ListPin> pins;
+
   Collection({
     required this.id,
     required this.title,
@@ -403,6 +407,8 @@ class Collection {
     this.members = const [],
     this.cities = const [],
     this.items = const [],
+    this.cityCount = 0,
+    this.pins = const [],
   });
 
   factory Collection.fromJson(Map<String, dynamic> j) => Collection(
@@ -420,10 +426,32 @@ class Collection {
         .toList(),
     cities: ((j['cities'] as List?) ?? []).map(_s).toList(),
     items: ((j['items'] as List?) ?? []).map((e) => Place.fromJson(e)).toList(),
+    cityCount: (j['city_count'] as int?) ?? 0,
+    pins: [
+      for (final p in (j['pins'] as List?) ?? const [])
+        if (p is List && p.length >= 3 && p[0] is num && p[1] is num)
+          ListPin((p[0] as num).toDouble(), (p[1] as num).toDouble(), _s(p[2])),
+    ],
   );
 
   bool get isOwner => role == 'owner';
+
+  /// Where the list is, in words: "Lisbon", "Lisbon and Porto", or "5 cities".
+  String get where {
+    final n = cityCount > 0 ? cityCount : cities.length;
+    if (n == 0 || cities.isEmpty) return '';
+    if (n == 1) return cities.first;
+    if (n == 2 && cities.length >= 2) return '${cities[0]} and ${cities[1]}';
+    return '$n cities';
+  }
+
   String get displayEmoji => emoji.isEmpty ? '🗺️' : emoji;
+}
+
+class ListPin {
+  final double lat, lng;
+  final String type;
+  const ListPin(this.lat, this.lng, this.type);
 }
 
 class CityGroup {

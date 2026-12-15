@@ -1493,7 +1493,11 @@ Widget paperStamp(
   frame: ink.withValues(alpha: 0.55),
   tilt: tilt,
   elevation: elevation,
-  child: Text(emoji, style: TextStyle(fontSize: size * 0.46)),
+  // an emoji drawn as a plain glyph (some ✈ or ❤) takes the text colour: dark ink, so it shows on the paper
+  child: Text(
+    emoji,
+    style: TextStyle(fontSize: size * 0.46, color: const Color(0xFF2B2722)),
+  ),
 );
 
 // ------------------------------------------------------------------ tab pages

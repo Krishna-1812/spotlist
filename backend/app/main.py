@@ -1058,6 +1058,14 @@ def _collection_out(c, col: sqlite3.Row, uid: int, with_items: bool = False) -> 
     d["cities"] = [r[0] for r in c.execute(
         "SELECT p.city FROM collection_items ci JOIN places p ON p.id = ci.place_id WHERE ci.collection_id = ? "
         "AND p.city != '' GROUP BY p.city ORDER BY COUNT(*) DESC LIMIT 3", (col["id"],))]
+    d["city_count"] = c.execute(
+        "SELECT COUNT(DISTINCT p.city) FROM collection_items ci JOIN places p ON p.id = ci.place_id "
+        "WHERE ci.collection_id = ? AND p.city != ''", (col["id"],)).fetchone()[0]
+    # where its places are, for the small map on the list's cover: [lat, lng, kind], newest first
+    d["pins"] = [[round(r[0], 5), round(r[1], 5), r[2]] for r in c.execute(
+        "SELECT p.lat, p.lng, p.type FROM collection_items ci JOIN places p ON p.id = ci.place_id "
+        "WHERE ci.collection_id = ? AND p.lat IS NOT NULL AND p.lng IS NOT NULL "
+        "ORDER BY ci.created_at DESC LIMIT 40", (col["id"],))]
     if with_items:
         d["items"] = [{**(db.place_row(r) if r["user_id"] == uid else friends.public_place(r)),
                        "added_by": r["added_by"]} for r in c.execute(

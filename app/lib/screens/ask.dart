@@ -897,7 +897,7 @@ class _AskScreenState extends State<AskScreen> {
                       'Ask Spotlist · saved',
                       style: TextStyle(
                         color: theme.hintColor,
-                        fontSize: 12,
+                        fontSize: TextSize.small,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -954,7 +954,7 @@ class _AskScreenState extends State<AskScreen> {
           child: Text(
             'Ask anything about\nyour saves',
             textAlign: TextAlign.center,
-            style: display(30, weight: FontWeight.w800),
+            style: display(TextSize.hero, weight: FontWeight.w800),
           ),
         ),
         const SizedBox(height: 10),
@@ -968,7 +968,7 @@ class _AskScreenState extends State<AskScreen> {
             style: TextStyle(
               color: theme.hintColor,
               height: 1.45,
-              fontSize: 15,
+              fontSize: TextSize.body,
             ),
           ),
         ),
@@ -1020,7 +1020,7 @@ class _AskScreenState extends State<AskScreen> {
               'TRY ASKING',
               style: TextStyle(
                 color: theme.hintColor,
-                fontSize: 12,
+                fontSize: TextSize.small,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 1.1,
               ),
@@ -1050,7 +1050,7 @@ class _AskScreenState extends State<AskScreen> {
                           q,
                           style: const TextStyle(
                             fontWeight: FontWeight.w700,
-                            fontSize: 15,
+                            fontSize: TextSize.body,
                           ),
                         ),
                       ),
@@ -1077,7 +1077,7 @@ class _AskScreenState extends State<AskScreen> {
                     'RECENT CHATS',
                     style: TextStyle(
                       color: theme.hintColor,
-                      fontSize: 12,
+                      fontSize: TextSize.small,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1.1,
                     ),
@@ -1269,7 +1269,7 @@ class _AskScreenState extends State<AskScreen> {
                             ? aqua
                             : brandDeep,
                         fontWeight: FontWeight.w800,
-                        fontSize: 13,
+                        fontSize: TextSize.small,
                       ),
                     ),
                   ],
@@ -1353,7 +1353,7 @@ class _AskScreenState extends State<AskScreen> {
                     style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w600,
-                      fontSize: 15.5,
+                      fontSize: TextSize.body,
                       height: 1.35,
                     ),
                   ),
@@ -1438,7 +1438,7 @@ class _AskScreenState extends State<AskScreen> {
               'Stopped here',
               style: TextStyle(
                 color: theme.hintColor,
-                fontSize: 12.5,
+                fontSize: TextSize.small,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -1623,7 +1623,7 @@ class _AskScreenState extends State<AskScreen> {
                 maxLines: 5,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 18,
+                  fontSize: TextSize.title,
                   height: 1.35,
                   fontWeight: FontWeight.w700,
                   color: _heard.isEmpty ? theme.hintColor : null,
@@ -1818,7 +1818,7 @@ class _WayTile extends StatelessWidget {
             child: Icon(icon, color: Colors.white, size: 20),
           ),
           const SizedBox(height: 10),
-          Text(title, style: display(16, weight: FontWeight.w800)),
+          Text(title, style: display(TextSize.title, weight: FontWeight.w800)),
           const SizedBox(height: 2),
           // shrink rather than cut off on narrow phones ("Photo or P…" on a 360 dp Android)
           FittedBox(
@@ -1829,7 +1829,7 @@ class _WayTile extends StatelessWidget {
               maxLines: 1,
               style: TextStyle(
                 color: Theme.of(context).hintColor,
-                fontSize: 12.5,
+                fontSize: TextSize.small,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -1913,7 +1913,7 @@ class _FollowChip extends StatelessWidget {
                 text,
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
-                  fontSize: 13.5,
+                  fontSize: TextSize.small,
                 ),
               ),
             ),
@@ -1953,7 +1953,7 @@ class _PendingTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 10.5,
+                    fontSize: TextSize.tiny,
                     height: 1.15,
                     fontWeight: FontWeight.w700,
                   ),
@@ -2134,7 +2134,7 @@ class _SentPdf extends StatelessWidget {
                   ].join(' · '),
                   style: TextStyle(
                     color: Theme.of(context).hintColor,
-                    fontSize: 12.5,
+                    fontSize: TextSize.small,
                   ),
                 ),
               ],
@@ -2177,13 +2177,16 @@ class _AttachSheet extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: display(17, weight: FontWeight.w800)),
+                  Text(
+                    title,
+                    style: display(TextSize.title, weight: FontWeight.w800),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     sub,
                     style: TextStyle(
                       color: Theme.of(context).hintColor,
-                      fontSize: 13.5,
+                      fontSize: TextSize.small,
                     ),
                   ),
                 ],
@@ -2220,7 +2223,7 @@ class _AttachSheet extends StatelessWidget {
               ),
               Text(
                 'Show Spotlist something',
-                style: display(21, weight: FontWeight.w800),
+                style: display(TextSize.heading, weight: FontWeight.w800),
               ),
               const SizedBox(height: 4),
               Text(
@@ -2471,14 +2474,17 @@ class _ChatRow extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontWeight: FontWeight.w800,
-                            fontSize: 15,
+                            fontSize: TextSize.body,
                           ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Text(
                         _when(chat.updated),
-                        style: TextStyle(color: theme.hintColor, fontSize: 12),
+                        style: TextStyle(
+                          color: theme.hintColor,
+                          fontSize: TextSize.small,
+                        ),
                       ),
                     ],
                   ),
@@ -2488,7 +2494,10 @@ class _ChatRow extends StatelessWidget {
                       chat.preview,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: theme.hintColor, fontSize: 13),
+                      style: TextStyle(
+                        color: theme.hintColor,
+                        fontSize: TextSize.small,
+                      ),
                     ),
                   ],
                 ],
@@ -2625,7 +2634,7 @@ class _HistorySheetState extends State<_HistorySheet> {
                     maxLines: 2,
                     textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
-                    style: display(17, weight: FontWeight.w800),
+                    style: display(TextSize.title, weight: FontWeight.w800),
                   ),
                 ),
                 ListTile(
@@ -2758,7 +2767,7 @@ class _HistorySheetState extends State<_HistorySheet> {
                 g.toUpperCase(),
                 style: TextStyle(
                   color: theme.hintColor,
-                  fontSize: 12,
+                  fontSize: TextSize.small,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.1,
                 ),
@@ -2847,7 +2856,10 @@ class _HistorySheetState extends State<_HistorySheet> {
                     Expanded(
                       child: Text(
                         'Your chats',
-                        style: display(26, weight: FontWeight.w800),
+                        style: display(
+                          TextSize.heading,
+                          weight: FontWeight.w800,
+                        ),
                       ),
                     ),
                     if ((chats ?? const []).isNotEmpty && _q.text.isEmpty)
@@ -2863,7 +2875,7 @@ class _HistorySheetState extends State<_HistorySheet> {
                   'Kept until you delete them. Hold a chat to rename or pin it, swipe left to delete.',
                   style: TextStyle(
                     color: theme.hintColor,
-                    fontSize: 13.5,
+                    fontSize: TextSize.small,
                     height: 1.4,
                   ),
                 ),
@@ -2923,7 +2935,10 @@ class _HistorySheetState extends State<_HistorySheet> {
                           _q.text.isEmpty
                               ? 'No chats yet'
                               : 'Nothing matches "${_q.text}"',
-                          style: display(19, weight: FontWeight.w800),
+                          style: display(
+                            TextSize.title,
+                            weight: FontWeight.w800,
+                          ),
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 6),
@@ -2977,7 +2992,7 @@ class _Rich extends StatelessWidget {
   Widget build(BuildContext context) {
     final base = DefaultTextStyle.of(
       context,
-    ).style.copyWith(fontSize: 15.5, height: 1.45);
+    ).style.copyWith(fontSize: TextSize.body, height: 1.45);
     final t = visible(text);
     final spans = <InlineSpan>[];
     var at = 0;
@@ -3046,7 +3061,7 @@ class _PlaceChip extends StatelessWidget {
                 style: const TextStyle(
                   color: brandDeep,
                   fontWeight: FontWeight.w800,
-                  fontSize: 14.5,
+                  fontSize: TextSize.body,
                 ),
               ),
             ),
@@ -3117,7 +3132,7 @@ class _PlaceCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: Theme.of(context).hintColor,
-                            fontSize: 12.5,
+                            fontSize: TextSize.small,
                           ),
                         ),
                       ),

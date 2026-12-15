@@ -201,7 +201,7 @@ class _RateSheetState extends State<_RateSheet> {
                   widget.place.name,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: display(24),
+                  style: display(TextSize.heading),
                 ),
               ],
             ),
@@ -236,7 +236,7 @@ class _RateSheetState extends State<_RateSheet> {
                         v.label,
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
-                          fontSize: 18,
+                          fontSize: TextSize.title,
                           color: theme.colorScheme.onSurface,
                         ),
                       ),
@@ -250,7 +250,7 @@ class _RateSheetState extends State<_RateSheet> {
                       style: TextStyle(
                         color: v.color,
                         fontWeight: FontWeight.w800,
-                        fontSize: 13,
+                        fontSize: TextSize.small,
                       ),
                     ),
                     const SizedBox(width: 6),
@@ -275,7 +275,7 @@ class _RateSheetState extends State<_RateSheet> {
       key: ValueKey('compare-$lo-$hi'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Which did you like more?', style: display(26)),
+        Text('Which did you like more?', style: display(TextSize.heading)),
         const SizedBox(height: 4),
         Text(
           'Both are ${v.short == 'not for me' ? 'in “not for me”' : v.short}. ${asked + 1} of about $rounds ${rounds == 1 ? 'pick' : 'picks'}.',
@@ -366,14 +366,14 @@ class _RateSheetState extends State<_RateSheet> {
               children: [
                 Text(
                   x.toStringAsFixed(1),
-                  style: display(44, color: Colors.white),
+                  style: display(TextSize.hero, color: Colors.white),
                 ),
                 Text(
                   'out of 10',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.9),
                     fontWeight: FontWeight.w700,
-                    fontSize: 12,
+                    fontSize: TextSize.small,
                   ),
                 ),
               ],
@@ -385,7 +385,7 @@ class _RateSheetState extends State<_RateSheet> {
           rank == 1 && tier.length > 1 && v.key == 'loved'
               ? 'Your new favourite! 🏆'
               : '${v.emoji} ${v.label}',
-          style: display(24),
+          style: display(TextSize.heading),
         ),
         const SizedBox(height: 4),
         Text(
@@ -458,7 +458,7 @@ class _ChoiceCard extends StatelessWidget {
                       style: TextStyle(
                         color: color,
                         fontWeight: FontWeight.w900,
-                        fontSize: 11,
+                        fontSize: TextSize.tiny,
                         letterSpacing: 0.8,
                       ),
                     ),
@@ -468,7 +468,7 @@ class _ChoiceCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 17,
+                      fontSize: TextSize.title,
                     ),
                   ),
                   if (place.city.isNotEmpty)
@@ -477,7 +477,7 @@ class _ChoiceCard extends StatelessWidget {
                       style: TextStyle(
                         color: theme.hintColor,
                         fontWeight: FontWeight.w600,
-                        fontSize: 13,
+                        fontSize: TextSize.small,
                       ),
                     ),
                 ],
@@ -582,7 +582,11 @@ class _ScoreBadge extends StatelessWidget {
       ),
       child: Text(
         score.toStringAsFixed(1),
-        style: TextStyle(color: c, fontWeight: FontWeight.w900, fontSize: 15),
+        style: TextStyle(
+          color: c,
+          fontWeight: FontWeight.w900,
+          fontSize: TextSize.body,
+        ),
       ),
     );
   }
@@ -632,7 +636,7 @@ class PlaceScoreCard extends StatelessWidget {
                         'How was it?',
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
-                          fontSize: 16,
+                          fontSize: TextSize.title,
                         ),
                       ),
                       Text(
@@ -640,7 +644,7 @@ class PlaceScoreCard extends StatelessWidget {
                         style: TextStyle(
                           color: theme.hintColor,
                           fontWeight: FontWeight.w600,
-                          fontSize: 12.5,
+                          fontSize: TextSize.small,
                         ),
                       ),
                     ],
@@ -681,7 +685,7 @@ class PlaceScoreCard extends StatelessWidget {
                 decoration: BoxDecoration(shape: BoxShape.circle, color: c),
                 child: Text(
                   score.toStringAsFixed(1),
-                  style: display(21, color: Colors.white),
+                  style: display(TextSize.heading, color: Colors.white),
                 ),
               ),
               const SizedBox(width: 12),
@@ -693,7 +697,7 @@ class PlaceScoreCard extends StatelessWidget {
                       '${v.emoji} ${v.label}',
                       style: const TextStyle(
                         fontWeight: FontWeight.w800,
-                        fontSize: 16,
+                        fontSize: TextSize.title,
                       ),
                     ),
                     Text(
@@ -703,7 +707,7 @@ class PlaceScoreCard extends StatelessWidget {
                       style: TextStyle(
                         color: theme.hintColor,
                         fontWeight: FontWeight.w600,
-                        fontSize: 12.5,
+                        fontSize: TextSize.small,
                       ),
                     ),
                   ],

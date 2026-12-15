@@ -195,7 +195,7 @@ class _TabItem extends StatelessWidget {
         child: Text(
           letter,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: TextSize.small,
             height: 1,
             fontWeight: FontWeight.w800,
             color: selected ? Colors.white : off,
@@ -231,7 +231,7 @@ class _TabItem extends StatelessWidget {
                       count > 9 ? '9+' : '$count',
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 9.5,
+                        fontSize: TextSize.tiny,
                         height: 1,
                         fontWeight: FontWeight.w800,
                       ),
@@ -290,7 +290,7 @@ class _TabItem extends StatelessWidget {
                 label,
                 maxLines: 1,
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: TextSize.tiny,
                   height: 1.2,
                   fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
                   color: c,
@@ -345,7 +345,7 @@ class _SaveStamp extends StatelessWidget {
                 child: Text(
                   'Save',
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: TextSize.tiny,
                     height: 1.2,
                     fontWeight: FontWeight.w800,
                     color: Theme.of(context).colorScheme.onSurface,

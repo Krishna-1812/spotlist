@@ -87,6 +87,28 @@ Color nameColor(String seed) {
 const bodyFont = 'PlusJakartaSans';
 const displayFont = 'BricolageGrotesque';
 
+/// The six text sizes. All of the app's writing is set in one of these. Only the recap's story pages and the
+/// welcome pictures, which are posters, set their own, and an emoji drawn as a picture is sized like one.
+abstract final class TextSize {
+  /// Tags, credits, the count on a badge.
+  static const double tiny = 11;
+
+  /// The line under a name, hints, notes.
+  static const double small = 13;
+
+  /// Reading text and most labels.
+  static const double body = 15;
+
+  /// Names in rows, buttons, fields, small headings.
+  static const double title = 17;
+
+  /// Sheet and section headings.
+  static const double heading = 24;
+
+  /// A page's own title and its big moments.
+  static const double hero = 36;
+}
+
 TextStyle display(
   double size, {
   FontWeight weight = FontWeight.w700,
@@ -127,21 +149,36 @@ ThemeData buildTheme(Brightness b) {
     fontFamily: bodyFont,
   );
   final body = base.textTheme.apply(bodyColor: fg, displayColor: fg);
+  // every slot on the six sizes, so text that names no size (and Material's own widgets) lands on one too
   final text = body.copyWith(
-    displayLarge: display(44, color: fg),
-    displayMedium: display(36, color: fg),
-    displaySmall: display(30, color: fg),
-    headlineLarge: display(28, color: fg),
-    headlineMedium: display(24, color: fg),
-    headlineSmall: display(21, color: fg),
+    displayLarge: display(TextSize.hero, color: fg),
+    displayMedium: display(TextSize.hero, color: fg),
+    displaySmall: display(TextSize.hero, color: fg),
+    headlineLarge: display(TextSize.heading, color: fg),
+    headlineMedium: display(TextSize.heading, color: fg),
+    headlineSmall: display(TextSize.heading, color: fg),
     titleLarge: body.titleLarge?.copyWith(
+      fontSize: TextSize.heading,
       fontWeight: FontWeight.w700,
       letterSpacing: -0.2,
     ),
-    titleMedium: body.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-    bodyMedium: body.bodyMedium?.copyWith(height: 1.4),
-    bodySmall: body.bodySmall?.copyWith(color: muted, height: 1.35),
+    titleMedium: body.titleMedium?.copyWith(
+      fontSize: TextSize.title,
+      fontWeight: FontWeight.w700,
+    ),
+    titleSmall: body.titleSmall?.copyWith(fontSize: TextSize.body),
+    bodyLarge: body.bodyLarge?.copyWith(fontSize: TextSize.title),
+    bodyMedium: body.bodyMedium?.copyWith(fontSize: TextSize.body, height: 1.4),
+    bodySmall: body.bodySmall?.copyWith(
+      fontSize: TextSize.small,
+      color: muted,
+      height: 1.35,
+    ),
+    labelLarge: body.labelLarge?.copyWith(fontSize: TextSize.body),
+    labelMedium: body.labelMedium?.copyWith(fontSize: TextSize.small),
+    labelSmall: body.labelSmall?.copyWith(fontSize: TextSize.tiny),
   );
+
   return base.copyWith(
     scaffoldBackgroundColor: bg,
     canvasColor: bg,
@@ -159,7 +196,7 @@ ThemeData buildTheme(Brightness b) {
       scrolledUnderElevation: 0,
       centerTitle: false,
       foregroundColor: fg,
-      titleTextStyle: display(22, color: fg),
+      titleTextStyle: display(TextSize.heading, color: fg),
     ),
     cardTheme: CardThemeData(
       color: card,
@@ -174,7 +211,7 @@ ThemeData buildTheme(Brightness b) {
       labelStyle: TextStyle(
         fontFamily: bodyFont,
         fontWeight: FontWeight.w600,
-        fontSize: 13.5,
+        fontSize: TextSize.small,
         color: fg,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -186,7 +223,7 @@ ThemeData buildTheme(Brightness b) {
         textStyle: TextStyle(
           fontFamily: bodyFont,
           fontWeight: FontWeight.w700,
-          fontSize: 16,
+          fontSize: TextSize.title,
         ),
       ),
     ),
@@ -199,7 +236,7 @@ ThemeData buildTheme(Brightness b) {
         textStyle: TextStyle(
           fontFamily: bodyFont,
           fontWeight: FontWeight.w700,
-          fontSize: 15,
+          fontSize: TextSize.body,
         ),
       ),
     ),
@@ -208,7 +245,7 @@ ThemeData buildTheme(Brightness b) {
         textStyle: TextStyle(
           fontFamily: bodyFont,
           fontWeight: FontWeight.w700,
-          fontSize: 14.5,
+          fontSize: TextSize.body,
         ),
       ),
     ),
@@ -237,7 +274,7 @@ ThemeData buildTheme(Brightness b) {
     dialogTheme: DialogThemeData(
       backgroundColor: card,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      titleTextStyle: display(22, color: fg),
+      titleTextStyle: display(TextSize.heading, color: fg),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,

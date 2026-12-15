@@ -240,11 +240,11 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
     final theme = Theme.of(context);
     final failed = step == _Step.failed ? result : null;
     const sources = [
-      ('📸', 'Reels'),
-      ('🎵', 'TikTok'),
-      ('▶️', 'YouTube'),
-      ('🗺️', 'Maps'),
-      ('📰', 'Articles'),
+      (Icons.slideshow_rounded, 'Reels'),
+      (Icons.music_note_rounded, 'TikTok'),
+      (Icons.play_circle_rounded, 'YouTube'),
+      (Icons.map_rounded, 'Maps'),
+      (Icons.article_rounded, 'Articles'),
     ];
     return ListView(
       key: const ValueKey('input'),
@@ -253,7 +253,7 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
         FadeSlideIn(
           child: Text(
             'Save a spot',
-            style: display(38, weight: FontWeight.w800),
+            style: display(TextSize.hero, weight: FontWeight.w800),
           ),
         ),
         const SizedBox(height: 8),
@@ -262,7 +262,7 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
           child: Text(
             'Drop in a link. We read it, find every place it mentions and pin them on your map.',
             style: TextStyle(
-              fontSize: 15.5,
+              fontSize: TextSize.body,
               color: theme.hintColor,
               height: 1.45,
             ),
@@ -275,7 +275,7 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final (e, l) in sources)
+              for (final (icon, l) in sources)
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 11,
@@ -286,12 +286,25 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: theme.colorScheme.outlineVariant),
                   ),
-                  child: Text(
-                    '$e  $l',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        icon,
+                        size: 15,
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.72,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        l,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: TextSize.small,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
             ],
@@ -317,7 +330,10 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text("Couldn't pin this one", style: display(18)),
+                        Text(
+                          "Couldn't pin this one",
+                          style: display(TextSize.title),
+                        ),
                         const SizedBox(height: 4),
                         Text(
                           failed.error.isEmpty
@@ -355,7 +371,7 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
                   keyboardType: TextInputType.url,
                   style: const TextStyle(
                     fontWeight: FontWeight.w600,
-                    fontSize: 15.5,
+                    fontSize: TextSize.body,
                   ),
                   decoration: InputDecoration(
                     hintText: 'Paste a link here',
@@ -442,7 +458,7 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
                           : brandDeep,
                     ),
                     const SizedBox(width: 8),
-                    Text('Even faster', style: display(18)),
+                    Text('Even faster', style: display(TextSize.title)),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -468,7 +484,7 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
                             style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w800,
-                              fontSize: 12,
+                              fontSize: TextSize.small,
                             ),
                           ),
                         ),
@@ -534,7 +550,7 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
             digging ? 'Digging a little deeper…' : 'Finding the places…',
             key: ValueKey(digging),
             textAlign: TextAlign.center,
-            style: display(28, weight: FontWeight.w800),
+            style: display(TextSize.heading, weight: FontWeight.w800),
           ),
         ),
         const SizedBox(height: 8),
@@ -543,7 +559,7 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
               ? "This post doesn't say where it is, so we're checking where creators usually share it."
               : 'Reading the post and pinning everything it mentions.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: hint, height: 1.45, fontSize: 15),
+          style: TextStyle(color: hint, height: 1.45, fontSize: TextSize.body),
         ),
         const SizedBox(height: 22),
         if (l != null &&
@@ -647,7 +663,7 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
                     ? 'Already on your map'
                     : (n == 1 ? '1 place saved' : '$n places saved'),
                 textAlign: TextAlign.center,
-                style: display(32, weight: FontWeight.w800),
+                style: display(TextSize.hero, weight: FontWeight.w800),
               ),
             ),
             const SizedBox(height: 6),
@@ -1170,7 +1186,7 @@ class _StepRow extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
-                      fontSize: 16,
+                      fontSize: TextSize.title,
                       fontWeight: active ? FontWeight.w800 : FontWeight.w700,
                     ),
                   ),
@@ -1180,7 +1196,10 @@ class _StepRow extends StatelessWidget {
                     child: Text(
                       detail,
                       key: ValueKey(detail),
-                      style: TextStyle(color: theme.hintColor, fontSize: 13.5),
+                      style: TextStyle(
+                        color: theme.hintColor,
+                        fontSize: TextSize.small,
+                      ),
                     ),
                   ),
                 ],
@@ -1257,7 +1276,7 @@ class _PostPreview extends StatelessWidget {
                   ].join(' · '),
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: 13.5,
+                    fontSize: TextSize.small,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -1267,7 +1286,7 @@ class _PostPreview extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: theme.hintColor,
-                    fontSize: 13,
+                    fontSize: TextSize.small,
                     height: 1.3,
                   ),
                 ),
@@ -1325,13 +1344,16 @@ class _OldSaves extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Bring in your old saves', style: display(17.5)),
+                    Text(
+                      'Bring in your old saves',
+                      style: display(TextSize.title),
+                    ),
                     const SizedBox(height: 3),
                     Text(
                       'Instagram saved posts, Google Maps lists, screenshots or a pile of links',
                       style: TextStyle(
                         color: theme.hintColor,
-                        fontSize: 13,
+                        fontSize: TextSize.small,
                         fontWeight: FontWeight.w600,
                         height: 1.35,
                       ),

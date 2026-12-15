@@ -105,7 +105,7 @@ Future<void> showAddToListSheet(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text('Add to a list', style: display(24)),
+              child: Text('Add to a list', style: display(TextSize.heading)),
             ),
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 20),
@@ -336,7 +336,7 @@ class _Meta extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = TextStyle(
       color: Theme.of(context).hintColor,
-      fontSize: 13,
+      fontSize: TextSize.small,
       fontWeight: FontWeight.w600,
       height: 1.3,
     );
@@ -537,7 +537,7 @@ class _AutoTag extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: fg,
-                fontSize: 12,
+                fontSize: TextSize.small,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -577,7 +577,7 @@ class _Faces extends StatelessWidget {
                   m.displayName.isEmpty ? '?' : m.displayName[0].toUpperCase(),
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 11,
+                    fontSize: TextSize.tiny,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -631,7 +631,10 @@ class _CollectionScreenState extends State<CollectionScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: Text('Add from your saves', style: display(24)),
+                  child: Text(
+                    'Add from your saves',
+                    style: display(TextSize.heading),
+                  ),
                 ),
               ),
               Expanded(
@@ -1010,7 +1013,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
                             'With ${col.members.map((m) => m.displayName).join(', ')}',
                             style: TextStyle(
                               color: Colors.white.withValues(alpha: 0.85),
-                              fontSize: 13,
+                              fontSize: TextSize.small,
                             ),
                           ),
                         ),
@@ -1243,7 +1246,7 @@ class ListsScreen extends StatelessWidget {
                       ),
                       style: TextStyle(
                         color: Theme.of(context).hintColor,
-                        fontSize: 14,
+                        fontSize: TextSize.body,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -1263,7 +1266,7 @@ class ListsScreen extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Theme.of(context).hintColor.withValues(alpha: 0.7),
-                  fontSize: 11,
+                  fontSize: TextSize.tiny,
                   fontWeight: FontWeight.w600,
                 ),
               ),

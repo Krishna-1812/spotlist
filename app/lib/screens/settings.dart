@@ -135,7 +135,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 child: Text(
                                   name.isEmpty ? '?' : name[0].toUpperCase(),
                                   style: display(
-                                    28,
+                                    TextSize.heading,
                                     color: Colors.white,
                                     weight: FontWeight.w800,
                                   ),
@@ -149,7 +149,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     Text(
                                       name,
                                       style: display(
-                                        24,
+                                        TextSize.heading,
                                         color: Colors.white,
                                         weight: FontWeight.w800,
                                       ),
@@ -529,7 +529,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const SizedBox(width: 7),
                         Text(
                           'Spotlist',
-                          style: display(16, weight: FontWeight.w800),
+                          style: display(
+                            TextSize.title,
+                            weight: FontWeight.w800,
+                          ),
                         ),
                       ],
                     ),
@@ -548,7 +551,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               : 'Version $appVersionLabel',
                           style: TextStyle(
                             color: theme.hintColor,
-                            fontSize: 12,
+                            fontSize: TextSize.small,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -556,7 +559,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     Text(
                       'Map data $mapAttribution',
-                      style: TextStyle(color: theme.hintColor, fontSize: 12),
+                      style: TextStyle(
+                        color: theme.hintColor,
+                        fontSize: TextSize.small,
+                      ),
                     ),
                   ],
                 ),
@@ -580,7 +586,11 @@ class _Stat extends StatelessWidget {
       children: [
         Text(
           value,
-          style: display(24, color: Colors.white, weight: FontWeight.w800),
+          style: display(
+            TextSize.heading,
+            color: Colors.white,
+            weight: FontWeight.w800,
+          ),
         ),
         const SizedBox(height: 2),
         Row(
@@ -590,7 +600,7 @@ class _Stat extends StatelessWidget {
               label,
               style: TextStyle(
                 color: Colors.white.withValues(alpha: 0.85),
-                fontSize: 12.5,
+                fontSize: TextSize.small,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -710,7 +720,7 @@ class _Row extends StatelessWidget {
                   title,
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: 15,
+                    fontSize: TextSize.body,
                     color: danger ? _red : null,
                   ),
                 ),
@@ -721,7 +731,7 @@ class _Row extends StatelessWidget {
                       subtitle!,
                       style: TextStyle(
                         color: Theme.of(context).hintColor,
-                        fontSize: 13,
+                        fontSize: TextSize.small,
                         height: 1.35,
                       ),
                     ),
@@ -786,7 +796,7 @@ class _KeepSafeCard extends StatelessWidget {
                     saves > 1
                         ? 'Keep your $saves saves safe'
                         : 'Keep your account safe',
-                    style: display(17),
+                    style: display(TextSize.title),
                   ),
                   const SizedBox(height: 3),
                   Text(
@@ -796,7 +806,7 @@ class _KeepSafeCard extends StatelessWidget {
                     style: TextStyle(
                       color: theme.hintColor,
                       fontWeight: FontWeight.w600,
-                      fontSize: 12.5,
+                      fontSize: TextSize.small,
                       height: 1.35,
                     ),
                   ),

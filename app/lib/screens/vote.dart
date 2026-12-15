@@ -209,7 +209,10 @@ class _NewVoteSheetState extends State<_NewVoteSheet> {
                       const _BallotStamp(size: 46),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Text('Let friends pick', style: display(26)),
+                        child: Text(
+                          'Let friends pick',
+                          style: display(TextSize.heading),
+                        ),
                       ),
                     ],
                   ),
@@ -230,7 +233,7 @@ class _NewVoteSheetState extends State<_NewVoteSheet> {
                     onChanged: (_) => titleTouched = true,
                     style: const TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 17,
+                      fontSize: TextSize.title,
                     ),
                     decoration: InputDecoration(
                       counterText: '',
@@ -306,7 +309,7 @@ class _NewVoteSheetState extends State<_NewVoteSheet> {
                                       style: const TextStyle(
                                         color: Colors.white,
                                         fontWeight: FontWeight.w900,
-                                        fontSize: 13,
+                                        fontSize: TextSize.small,
                                       ),
                                     ),
                                   )
@@ -558,7 +561,10 @@ class _VoteScreenState extends State<VoteScreen> {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      Text(p.title, style: display(30, color: Colors.white)),
+                      Text(
+                        p.title,
+                        style: display(TextSize.hero, color: Colors.white),
+                      ),
                       if (p.names.isNotEmpty) ...[
                         const SizedBox(height: 8),
                         Text(
@@ -568,7 +574,7 @@ class _VoteScreenState extends State<VoteScreen> {
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.85),
                             fontWeight: FontWeight.w600,
-                            fontSize: 13,
+                            fontSize: TextSize.small,
                           ),
                         ),
                       ],
@@ -609,7 +615,7 @@ class _VoteScreenState extends State<VoteScreen> {
                     style: TextStyle(
                       color: theme.hintColor,
                       fontWeight: FontWeight.w800,
-                      fontSize: 13,
+                      fontSize: TextSize.small,
                     ),
                   ),
                 ),
@@ -660,7 +666,7 @@ class _VoteScreenState extends State<VoteScreen> {
                       style: TextStyle(
                         color: theme.hintColor,
                         fontWeight: FontWeight.w600,
-                        fontSize: 12.5,
+                        fontSize: TextSize.small,
                       ),
                     ),
                   ),
@@ -729,7 +735,7 @@ class _LiveDotState extends State<_LiveDot>
         style: TextStyle(
           color: Colors.white,
           fontWeight: FontWeight.w900,
-          fontSize: 11.5,
+          fontSize: TextSize.tiny,
           letterSpacing: 1,
         ),
       ),
@@ -768,7 +774,7 @@ class _WhitePill extends StatelessWidget {
             style: TextStyle(
               color: color,
               fontWeight: FontWeight.w800,
-              fontSize: 15.5,
+              fontSize: TextSize.body,
             ),
           ),
         ],
@@ -851,15 +857,22 @@ class _OptionRow extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w800,
-                                    fontSize: 15.5,
+                                    fontSize: TextSize.body,
                                   ),
                                 ),
                               ),
                               if (leading) ...[
                                 const SizedBox(width: 6),
-                                Text(
-                                  closed ? '🏆' : '👑',
-                                  style: const TextStyle(fontSize: 15),
+                                Icon(
+                                  closed
+                                      ? Icons.emoji_events_rounded
+                                      : Icons.star_rounded,
+                                  size: 17,
+                                  color:
+                                      Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? brand
+                                      : brandDeep,
                                 ),
                               ],
                             ],
@@ -874,7 +887,7 @@ class _OptionRow extends StatelessWidget {
                             style: TextStyle(
                               color: theme.hintColor,
                               fontWeight: FontWeight.w600,
-                              fontSize: 12.5,
+                              fontSize: TextSize.small,
                             ),
                           ),
                         ],
@@ -888,7 +901,10 @@ class _OptionRow extends StatelessWidget {
                       child: Text(
                         '${o.votes}',
                         key: ValueKey(o.votes),
-                        style: display(22, weight: FontWeight.w800),
+                        style: display(
+                          TextSize.heading,
+                          weight: FontWeight.w800,
+                        ),
                       ),
                     ),
                     if (!closed) ...[
@@ -965,21 +981,21 @@ class _WinnerCard extends StatelessWidget {
                   style: TextStyle(
                     color: brandDeep,
                     fontWeight: FontWeight.w800,
-                    fontSize: 13,
+                    fontSize: TextSize.small,
                   ),
                 ),
                 Text(
                   option.name,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: display(24),
+                  style: display(TextSize.heading),
                 ),
                 Text(
                   '${option.votes} of $voters ${voters == 1 ? 'vote' : 'votes'}${option.city.isEmpty ? '' : ' · ${option.city}'}',
                   style: TextStyle(
                     color: theme.hintColor,
                     fontWeight: FontWeight.w600,
-                    fontSize: 13,
+                    fontSize: TextSize.small,
                   ),
                 ),
               ],
@@ -1060,7 +1076,7 @@ class VotesStrip extends StatelessWidget {
                     'Where should we go?',
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 13.5,
+                      fontSize: TextSize.small,
                       color: theme.colorScheme.onSurface,
                       height: 1.2,
                     ),
@@ -1104,7 +1120,7 @@ class VotesStrip extends StatelessWidget {
                           style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w800,
-                            fontSize: 12,
+                            fontSize: TextSize.small,
                           ),
                         ),
                       ],
@@ -1116,7 +1132,7 @@ class VotesStrip extends StatelessWidget {
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w800,
-                        fontSize: 15,
+                        fontSize: TextSize.body,
                       ),
                     ),
                     Text(
@@ -1132,7 +1148,7 @@ class VotesStrip extends StatelessWidget {
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.9),
                         fontWeight: FontWeight.w700,
-                        fontSize: 12.5,
+                        fontSize: TextSize.small,
                       ),
                     ),
                   ],

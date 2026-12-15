@@ -150,7 +150,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Text('Spotlist', style: display(23, weight: FontWeight.w800)),
+                  Text(
+                    'Spotlist',
+                    style: display(TextSize.heading, weight: FontWeight.w800),
+                  ),
                   const Spacer(),
                   TextButton(
                     onPressed: () => _openAuth(signIn: true),
@@ -241,7 +244,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             child: Text(
               title,
               textAlign: TextAlign.center,
-              style: display(34, weight: FontWeight.w800),
+              style: display(TextSize.hero, weight: FontWeight.w800),
             ),
           ),
           const SizedBox(height: 12),
@@ -249,7 +252,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             body,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 15.5,
+              fontSize: TextSize.body,
               color: Theme.of(context).hintColor,
               height: 1.5,
             ),

@@ -130,7 +130,7 @@ class _NewFriendSheet extends StatelessWidget {
                 ? "You're already friends"
                 : "You and ${friend.person.first} are friends",
             textAlign: TextAlign.center,
-            style: display(26),
+            style: display(TextSize.heading),
           ),
           const SizedBox(height: 8),
           Text(
@@ -289,7 +289,7 @@ class _NoFriendsYet extends StatelessWidget {
                 const SizedBox(height: 18),
                 Text(
                   'Swap maps with friends',
-                  style: display(25),
+                  style: display(TextSize.heading),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
@@ -329,7 +329,7 @@ class _NoFriendsYet extends StatelessWidget {
                         'Your notes and screenshots are never shared.',
                         style: TextStyle(
                           color: theme.hintColor,
-                          fontSize: 12.5,
+                          fontSize: TextSize.small,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -460,7 +460,7 @@ class _RequestCardState extends State<_RequestCard> {
                   f.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: display(17),
+                  style: display(TextSize.title),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -470,7 +470,7 @@ class _RequestCardState extends State<_RequestCard> {
                   style: TextStyle(
                     color: theme.hintColor,
                     fontWeight: FontWeight.w600,
-                    fontSize: 13,
+                    fontSize: TextSize.small,
                   ),
                 ),
               ],
@@ -528,7 +528,7 @@ class _PendingRow extends StatelessWidget {
           friend.at == null
               ? 'Request sent'
               : 'Request sent ${ago(friend.at!)}',
-          style: TextStyle(color: theme.hintColor, fontSize: 12.5),
+          style: TextStyle(color: theme.hintColor, fontSize: TextSize.small),
         ),
         trailing: TextButton(
           onPressed: () async {
@@ -574,7 +574,10 @@ class _FriendRow extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: TextSize.small,
+              ),
             ),
             if (sub != null)
               Text(
@@ -582,7 +585,7 @@ class _FriendRow extends StatelessWidget {
                 maxLines: 1,
                 style: TextStyle(
                   color: theme.hintColor,
-                  fontSize: 11.5,
+                  fontSize: TextSize.tiny,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -711,7 +714,7 @@ class _FeedCard extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 14.5,
+                        fontSize: TextSize.body,
                         fontWeight: FontWeight.w600,
                         height: 1.3,
                       ),
@@ -722,7 +725,7 @@ class _FeedCard extends StatelessWidget {
                     ago(g.at),
                     style: TextStyle(
                       color: theme.hintColor,
-                      fontSize: 12,
+                      fontSize: TextSize.small,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -763,7 +766,7 @@ class _FeedCard extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
-                                  fontSize: 13,
+                                  fontSize: TextSize.small,
                                 ),
                               ),
                             ),
@@ -779,7 +782,7 @@ class _FeedCard extends StatelessWidget {
                       style: TextStyle(
                         color: theme.hintColor,
                         fontWeight: FontWeight.w700,
-                        fontSize: 13,
+                        fontSize: TextSize.small,
                       ),
                     ),
                   ),
@@ -920,7 +923,7 @@ class _AddFriendsSheetState extends State<_AddFriendsSheet> {
                   ),
                 ),
               ),
-              Text('Add friends', style: display(28)),
+              Text('Add friends', style: display(TextSize.heading)),
               const SizedBox(height: 6),
               Text(
                 'Anyone who opens your link becomes your friend, and you both see each other\'s maps.',
@@ -958,7 +961,10 @@ class _AddFriendsSheetState extends State<_AddFriendsSheet> {
                                 "${s.me?.displayName ?? 'Your'}'s map",
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: display(19, color: Colors.white),
+                                style: display(
+                                  TextSize.title,
+                                  color: Colors.white,
+                                ),
                               ),
                               Text(
                                 link.isEmpty
@@ -968,7 +974,7 @@ class _AddFriendsSheetState extends State<_AddFriendsSheet> {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.85),
-                                  fontSize: 12.5,
+                                  fontSize: TextSize.small,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -1014,7 +1020,7 @@ class _AddFriendsSheetState extends State<_AddFriendsSheet> {
                 ),
               ),
               const SizedBox(height: 22),
-              Text('Or add by username', style: display(18)),
+              Text('Or add by username', style: display(TextSize.title)),
               const SizedBox(height: 10),
               Row(
                 children: [
@@ -1088,7 +1094,7 @@ class _AddFriendsSheetState extends State<_AddFriendsSheet> {
                   style: TextStyle(
                     color: theme.hintColor,
                     fontWeight: FontWeight.w600,
-                    fontSize: 13,
+                    fontSize: TextSize.small,
                   ),
                 ),
               ],
@@ -1237,7 +1243,7 @@ class _ShareSettingsSheetState extends State<_ShareSettingsSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('What friends see', style: display(26)),
+          Text('What friends see', style: display(TextSize.heading)),
           const SizedBox(height: 6),
           Text(
             'Only people you\'re friends with. Your notes and screenshots stay private either way.',
@@ -1299,7 +1305,7 @@ class _ShareSettingsSheetState extends State<_ShareSettingsSheet> {
                               title,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w800,
-                                fontSize: 15.5,
+                                fontSize: TextSize.body,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -1307,7 +1313,7 @@ class _ShareSettingsSheetState extends State<_ShareSettingsSheet> {
                               body,
                               style: TextStyle(
                                 color: theme.hintColor,
-                                fontSize: 13,
+                                fontSize: TextSize.small,
                                 height: 1.3,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -1598,7 +1604,7 @@ class _FriendScreenState extends State<FriendScreen> {
                                   child: Text(
                                     mapAttribution,
                                     style: TextStyle(
-                                      fontSize: 9.5,
+                                      fontSize: TextSize.tiny,
                                       color: theme.hintColor,
                                     ),
                                   ),
@@ -1718,14 +1724,14 @@ class _FriendHeader extends StatelessWidget {
           CountUp(
             value: n,
             text: (v) => '$v',
-            style: display(24, weight: FontWeight.w800),
+            style: display(TextSize.heading, weight: FontWeight.w800),
           ),
           const SizedBox(height: 2),
           Text(
             label,
             style: TextStyle(
               color: theme.hintColor,
-              fontSize: 12,
+              fontSize: TextSize.small,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -1754,7 +1760,7 @@ class _FriendHeader extends StatelessWidget {
                           "${f.person.first}'s map",
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: display(26),
+                          style: display(TextSize.heading),
                         ),
                         if (f.username.isNotEmpty)
                           Text(
@@ -1824,7 +1830,7 @@ class _ListChip extends StatelessWidget {
             label,
             style: TextStyle(
               fontWeight: FontWeight.w800,
-              fontSize: 13.5,
+              fontSize: TextSize.small,
               color: selected ? Colors.white : null,
             ),
           ),

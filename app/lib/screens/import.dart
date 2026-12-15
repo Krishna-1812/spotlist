@@ -55,7 +55,7 @@ class ImportScreen extends StatelessWidget {
                 FadeSlideIn(
                   child: Text(
                     'Bring your saves home',
-                    style: display(34, weight: FontWeight.w800),
+                    style: display(TextSize.hero, weight: FontWeight.w800),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -65,7 +65,7 @@ class ImportScreen extends StatelessWidget {
                     'All those reels you saved and never went to. Spotlist reads them and pins every place, in lists like the ones you made.',
                     style: TextStyle(
                       color: hint,
-                      fontSize: 15.5,
+                      fontSize: TextSize.body,
                       height: 1.4,
                       fontWeight: FontWeight.w500,
                     ),
@@ -102,7 +102,7 @@ class ImportScreen extends StatelessWidget {
                     Expanded(
                       child: Text(
                         "Only your saves are read. Nothing is posted, and your password never leaves Instagram or Google.",
-                        style: TextStyle(color: hint, fontSize: 12.5),
+                        style: TextStyle(color: hint, fontSize: TextSize.small),
                       ),
                     ),
                   ],
@@ -184,7 +184,7 @@ class _HeroStack extends StatelessWidget {
                     label,
                     maxLines: 1,
                     style: display(
-                      15,
+                      TextSize.body,
                       color: Colors.white,
                       weight: FontWeight.w800,
                     ),
@@ -315,13 +315,16 @@ class _SourceCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: display(17.5, weight: FontWeight.w800)),
+                  Text(
+                    title,
+                    style: display(TextSize.title, weight: FontWeight.w800),
+                  ),
                   const SizedBox(height: 3),
                   Text(
                     body,
                     style: TextStyle(
                       color: Theme.of(context).hintColor,
-                      fontSize: 13,
+                      fontSize: TextSize.small,
                       height: 1.3,
                       fontWeight: FontWeight.w500,
                     ),
@@ -368,14 +371,14 @@ class _PastImport extends StatelessWidget {
                     job.label,
                     style: const TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 15,
+                      fontSize: TextSize.body,
                     ),
                   ),
                   Text(
                     status,
                     style: TextStyle(
                       color: Theme.of(context).hintColor,
-                      fontSize: 13,
+                      fontSize: TextSize.small,
                     ),
                   ),
                 ],
@@ -532,7 +535,7 @@ class _GuideSheetState extends State<_GuideSheet> {
                 Expanded(
                   child: Text(
                     ig ? 'Your Instagram saves' : 'Your Google Maps lists',
-                    style: display(23, weight: FontWeight.w800),
+                    style: display(TextSize.heading, weight: FontWeight.w800),
                   ),
                 ),
               ],
@@ -544,7 +547,7 @@ class _GuideSheetState extends State<_GuideSheet> {
                   : "Google gives you a copy of your lists through Takeout. Five steps, once.",
               style: TextStyle(
                 color: theme.hintColor,
-                fontSize: 14,
+                fontSize: TextSize.body,
                 height: 1.35,
               ),
             ),
@@ -641,7 +644,7 @@ class _Step extends StatelessWidget {
                 style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w800,
-                  fontSize: 13,
+                  fontSize: TextSize.small,
                 ),
               ),
             ),
@@ -666,7 +669,7 @@ class _Step extends StatelessWidget {
                   title,
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
-                    fontSize: 15,
+                    fontSize: TextSize.body,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -674,7 +677,7 @@ class _Step extends StatelessWidget {
                   body,
                   style: TextStyle(
                     color: Theme.of(context).hintColor,
-                    fontSize: 13,
+                    fontSize: TextSize.small,
                     height: 1.35,
                   ),
                 ),
@@ -731,14 +734,14 @@ class _PasteLinksSheetState extends State<_PasteLinksSheet> {
           children: [
             Text(
               'Paste your links',
-              style: display(23, weight: FontWeight.w800),
+              style: display(TextSize.heading, weight: FontWeight.w800),
             ),
             const SizedBox(height: 6),
             Text(
               'Reels, TikToks, YouTube, Google Maps or articles. Paste as many as you like, with any text around them.',
               style: TextStyle(
                 color: Theme.of(context).hintColor,
-                fontSize: 14,
+                fontSize: TextSize.body,
                 height: 1.35,
               ),
             ),
@@ -797,7 +800,7 @@ Future<void> pickScreenshots(BuildContext context) async {
                 const SizedBox(height: 16),
                 Text(
                   'Sending ${math.min(n + 1, picked.length)} of ${picked.length}',
-                  style: display(20),
+                  style: display(TextSize.heading),
                 ),
                 const SizedBox(height: 12),
                 LinearProgressIndicator(value: n / picked.length, color: brand),
@@ -886,11 +889,11 @@ class _PreviewSheetState extends State<_PreviewSheet> {
               child: nothing
                   ? Text(
                       'All caught up',
-                      style: display(30, weight: FontWeight.w800),
+                      style: display(TextSize.hero, weight: FontWeight.w800),
                     )
                   : CountUp(
                       value: j.total,
-                      style: display(34, weight: FontWeight.w800),
+                      style: display(TextSize.hero, weight: FontWeight.w800),
                       text: (n) => '$n ${n == 1 ? 'save' : 'saves'} found',
                     ),
             ),
@@ -907,7 +910,11 @@ class _PreviewSheetState extends State<_PreviewSheet> {
                         '${j.already} already in Spotlist, skipped.',
                     ].join(' '),
               textAlign: TextAlign.center,
-              style: TextStyle(color: hint, fontSize: 14.5, height: 1.35),
+              style: TextStyle(
+                color: hint,
+                fontSize: TextSize.body,
+                height: 1.35,
+              ),
             ),
             if (j.lists.isNotEmpty) ...[
               const SizedBox(height: 14),
@@ -931,7 +938,7 @@ class _PreviewSheetState extends State<_PreviewSheet> {
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w800,
-                          fontSize: 13,
+                          fontSize: TextSize.small,
                         ),
                       ),
                     ),
@@ -956,7 +963,7 @@ class _PreviewSheetState extends State<_PreviewSheet> {
                             : 'About $minutes min. You can leave the app: it keeps going.',
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
-                          fontSize: 13.5,
+                          fontSize: TextSize.small,
                           height: 1.3,
                         ),
                       ),
@@ -1135,7 +1142,7 @@ class _ImportProgressScreenState extends State<ImportProgressScreen> {
                         : j.places == 0
                         ? 'Finished'
                         : 'Your map just grew',
-                    style: display(26, weight: FontWeight.w800),
+                    style: display(TextSize.heading, weight: FontWeight.w800),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -1149,7 +1156,7 @@ class _ImportProgressScreenState extends State<ImportProgressScreen> {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: theme.hintColor,
-                      fontSize: 14,
+                      fontSize: TextSize.body,
                       height: 1.35,
                     ),
                   ),
@@ -1217,7 +1224,7 @@ class _ImportProgressScreenState extends State<ImportProgressScreen> {
                                   'Tap Dig on one to search its comments and the web.',
                                   style: TextStyle(
                                     color: theme.hintColor,
-                                    fontSize: 12.5,
+                                    fontSize: TextSize.small,
                                   ),
                                 ),
                               ],
@@ -1336,7 +1343,7 @@ class _RingState extends State<_Ring> with SingleTickerProviderStateMixin {
                   if (j.running || j.paused)
                     CountUp(
                       value: j.read,
-                      style: display(44, weight: FontWeight.w800),
+                      style: display(TextSize.hero, weight: FontWeight.w800),
                       text: (n) => '$n',
                     )
                   else
@@ -1425,7 +1432,11 @@ class _StatTile extends StatelessWidget {
         children: [
           CountUp(
             value: value,
-            style: display(28, weight: FontWeight.w800, color: color),
+            style: display(
+              TextSize.heading,
+              weight: FontWeight.w800,
+              color: color,
+            ),
             text: (n) => '$n',
           ),
           const SizedBox(height: 2),
@@ -1433,7 +1444,7 @@ class _StatTile extends StatelessWidget {
             label,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: TextSize.small,
               fontWeight: FontWeight.w700,
               color: Theme.of(context).hintColor,
             ),
@@ -1506,14 +1517,18 @@ class _FailureRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 14,
+                      fontSize: TextSize.body,
                     ),
                   ),
                   Text(
                     f.error,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: hint, fontSize: 12, height: 1.3),
+                    style: TextStyle(
+                      color: hint,
+                      fontSize: TextSize.small,
+                      height: 1.3,
+                    ),
                   ),
                 ],
               ),

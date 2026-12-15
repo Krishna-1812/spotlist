@@ -103,7 +103,7 @@ class PlaceTile extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
-                          fontSize: 16,
+                          fontSize: TextSize.title,
                           letterSpacing: -0.2,
                         ),
                       ),
@@ -150,7 +150,7 @@ class PlaceTile extends StatelessWidget {
                         style: TextStyle(
                           color: theme.hintColor,
                           fontWeight: FontWeight.w600,
-                          fontSize: 13.5,
+                          fontSize: TextSize.small,
                           height: 1.25,
                           fontStyle: place.note.isNotEmpty
                               ? FontStyle.italic
@@ -171,7 +171,7 @@ class PlaceTile extends StatelessWidget {
             Text(
               fmtDistance(metres),
               style: display(
-                15,
+                TextSize.body,
                 weight: FontWeight.w700,
                 color: theme.hintColor,
               ),
@@ -209,7 +209,10 @@ class ListLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-    child: Text(text.toUpperCase(), style: tagStyle(context, size: 11.5)),
+    child: Text(
+      text.toUpperCase(),
+      style: tagStyle(context, size: TextSize.tiny),
+    ),
   );
 }
 
@@ -234,14 +237,18 @@ class EmptyState extends StatelessWidget {
       children: [
         Floaty(child: _EmptyStamp(icon: icon)),
         const SizedBox(height: 16),
-        Text(title, textAlign: TextAlign.center, style: display(22)),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: display(TextSize.heading),
+        ),
         const SizedBox(height: 8),
         Text(
           body,
           textAlign: TextAlign.center,
           style: TextStyle(
             color: Theme.of(context).hintColor,
-            fontSize: 14.5,
+            fontSize: TextSize.body,
             height: 1.45,
           ),
         ),
@@ -286,7 +293,7 @@ class SectionLabel extends StatelessWidget {
     child: Text(
       text,
       style: display(
-        18,
+        TextSize.title,
         weight: FontWeight.w700,
         color: Theme.of(context).colorScheme.onSurface,
       ),
@@ -335,7 +342,7 @@ class EvidenceCard extends StatelessWidget {
                   e.headline,
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: 13.5,
+                    fontSize: TextSize.small,
                     color: dark ? Colors.white : accent,
                   ),
                 ),
@@ -378,7 +385,7 @@ class EvidenceCard extends StatelessWidget {
                         child: Text(
                           e.author.isEmpty ? '?' : e.author[0].toUpperCase(),
                           style: const TextStyle(
-                            fontSize: 11,
+                            fontSize: TextSize.tiny,
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
                           ),
@@ -391,7 +398,7 @@ class EvidenceCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontWeight: FontWeight.w600,
-                            fontSize: 13,
+                            fontSize: TextSize.small,
                           ),
                         ),
                       ),
@@ -410,7 +417,7 @@ class EvidenceCard extends StatelessWidget {
                             'Creator',
                             style: TextStyle(
                               color: Colors.white,
-                              fontSize: 10.5,
+                              fontSize: TextSize.tiny,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -421,7 +428,10 @@ class EvidenceCard extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     e.quote,
-                    style: const TextStyle(fontSize: 14.5, height: 1.42),
+                    style: const TextStyle(
+                      fontSize: TextSize.body,
+                      height: 1.42,
+                    ),
                   ),
                 ],
               ),
@@ -429,7 +439,10 @@ class EvidenceCard extends StatelessWidget {
           ],
           if (e.note.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(e.note, style: const TextStyle(fontSize: 13.5, height: 1.35)),
+            Text(
+              e.note,
+              style: const TextStyle(fontSize: TextSize.small, height: 1.35),
+            ),
           ],
           if (e.url.isNotEmpty)
             Padding(
@@ -448,7 +461,7 @@ class EvidenceCard extends StatelessWidget {
                         style: TextStyle(
                           color: accent,
                           fontWeight: FontWeight.w600,
-                          fontSize: 13,
+                          fontSize: TextSize.small,
                         ),
                       ),
                     ],
@@ -468,7 +481,7 @@ class EvidenceCard extends StatelessWidget {
                     e.pinnedAt.isEmpty || e.pinnedAt.length > 60
                         ? "Pinned from the address given. The place itself isn't on the map yet."
                         : "Pinned by ${e.pinnedAt}, from the address given. The place itself isn't on the map yet.",
-                    style: TextStyle(fontSize: 12.5, color: muted),
+                    style: TextStyle(fontSize: TextSize.small, color: muted),
                   ),
                 ),
               ],

@@ -302,7 +302,10 @@ class _AuthViewState extends State<AuthView> {
           child: const Icon(Icons.place_rounded, color: Colors.white, size: 19),
         ),
         const SizedBox(width: 8),
-        Text('Spotlist', style: display(19, weight: FontWeight.w800)),
+        Text(
+          'Spotlist',
+          style: display(TextSize.title, weight: FontWeight.w800),
+        ),
         const Spacer(),
         const SizedBox(width: 44),
       ],
@@ -332,12 +335,16 @@ class _AuthViewState extends State<AuthView> {
           children: [
             Text(
               welcome ? 'Welcome' : 'Every place',
-              style: display(42, weight: FontWeight.w800, height: 1.0),
+              style: display(
+                TextSize.hero,
+                weight: FontWeight.w800,
+                height: 1.0,
+              ),
             ),
             Text(
               welcome ? 'back.' : 'you mean to go.',
               style: display(
-                42,
+                TextSize.hero,
                 weight: FontWeight.w800,
                 height: 1.05,
                 color: theme.colorScheme.primary,
@@ -349,7 +356,7 @@ class _AuthViewState extends State<AuthView> {
                   ? 'Your places are right where you left them.'
                   : 'Save it once. Find it on any phone, with anyone.',
               style: TextStyle(
-                fontSize: 16,
+                fontSize: TextSize.title,
                 height: 1.4,
                 color: theme.hintColor,
                 fontWeight: FontWeight.w600,
@@ -473,7 +480,7 @@ class _AuthViewState extends State<AuthView> {
                 child: Text(
                   'privacy policy',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: TextSize.small,
                     color: theme.hintColor,
                     fontWeight: FontWeight.w700,
                     decoration: TextDecoration.underline,
@@ -487,7 +494,7 @@ class _AuthViewState extends State<AuthView> {
         ],
       ),
       textAlign: TextAlign.center,
-      style: TextStyle(fontSize: 12.5, color: theme.hintColor),
+      style: TextStyle(fontSize: TextSize.small, color: theme.hintColor),
     );
   }
 
@@ -500,7 +507,7 @@ class _AuthViewState extends State<AuthView> {
     final soft = Colors.white.withValues(alpha: 0.8);
     final quiet = TextStyle(
       color: soft,
-      fontSize: 13.5,
+      fontSize: TextSize.small,
       fontWeight: FontWeight.w600,
     );
     Widget link(String label, String say, VoidCallback onTap, {Widget? mark}) =>
@@ -520,7 +527,7 @@ class _AuthViewState extends State<AuthView> {
                     label,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 13.5,
+                      fontSize: TextSize.small,
                       fontWeight: FontWeight.w800,
                       decoration: TextDecoration.underline,
                       decorationColor: Colors.white54,
@@ -571,7 +578,11 @@ class _AuthViewState extends State<AuthView> {
                           children: [
                             Text(
                               'NAME',
-                              style: tagStyle(context, color: soft, size: 10),
+                              style: tagStyle(
+                                context,
+                                color: soft,
+                                size: TextSize.tiny,
+                              ),
                             ),
                             TextField(
                               controller: _name,
@@ -583,14 +594,14 @@ class _AuthViewState extends State<AuthView> {
                               onSubmitted: (_) => _skip(),
                               cursorColor: Colors.white,
                               style: display(
-                                25,
+                                TextSize.heading,
                                 color: Colors.white,
                                 weight: FontWeight.w800,
                               ),
                               decoration: InputDecoration(
                                 hintText: 'Your name',
                                 hintStyle: display(
-                                  25,
+                                  TextSize.heading,
                                   color: Colors.white.withValues(alpha: 0.5),
                                   weight: FontWeight.w800,
                                 ),
@@ -639,10 +650,10 @@ class _AuthViewState extends State<AuthView> {
                             error ??
                                 'Friends see this name when you share a list.',
                             style: error == null
-                                ? quiet.copyWith(fontSize: 13)
+                                ? quiet.copyWith(fontSize: TextSize.small)
                                 : const TextStyle(
                                     color: Colors.white,
-                                    fontSize: 13,
+                                    fontSize: TextSize.small,
                                     fontWeight: FontWeight.w800,
                                   ),
                           ),
@@ -735,7 +746,10 @@ class _AuthViewState extends State<AuthView> {
       trailing ??
       Semantics(
         header: true,
-        child: Text(title, style: display(22, weight: FontWeight.w800)),
+        child: Text(
+          title,
+          style: display(TextSize.heading, weight: FontWeight.w800),
+        ),
       );
 
   Widget _emailStage(ThemeData theme) {
@@ -819,7 +833,10 @@ class _AuthViewState extends State<AuthView> {
             padding: const EdgeInsets.only(top: 8, left: 4),
             child: Text(
               'At least 8 characters.',
-              style: TextStyle(color: theme.hintColor, fontSize: 13),
+              style: TextStyle(
+                color: theme.hintColor,
+                fontSize: TextSize.small,
+              ),
             ),
           ),
         errorLine(error),
@@ -927,7 +944,10 @@ class _AuthViewState extends State<AuthView> {
   );
 }
 
-const _fieldText = TextStyle(fontWeight: FontWeight.w600, fontSize: 16);
+const _fieldText = TextStyle(
+  fontWeight: FontWeight.w600,
+  fontSize: TextSize.title,
+);
 
 // ------------------------------------------------------------------ small parts
 /// The passport's photo: the first letter of the name being written, or a blank face until there is one.
@@ -964,7 +984,7 @@ class _Initial extends StatelessWidget {
                 t[0].toUpperCase(),
                 key: ValueKey(t[0].toUpperCase()),
                 style: display(
-                  27,
+                  TextSize.heading,
                   color: Colors.white,
                   weight: FontWeight.w800,
                 ),
@@ -1012,7 +1032,7 @@ class _PaperButton extends StatelessWidget {
                     label,
                     style: const TextStyle(
                       color: brandDeep,
-                      fontSize: 16.5,
+                      fontSize: TextSize.title,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -1087,7 +1107,7 @@ class _QuietLink extends StatelessWidget {
                 ),
               ],
             ),
-            style: const TextStyle(fontSize: 14.5),
+            style: const TextStyle(fontSize: TextSize.body),
           ),
         ),
       ),
@@ -1114,7 +1134,7 @@ class _ModeSwitch extends StatelessWidget {
             // this replaces the inherited style outright, so it names the app's font itself
             style: TextStyle(
               fontFamily: bodyFont,
-              fontSize: 14.5,
+              fontSize: TextSize.body,
               fontWeight: FontWeight.w800,
               color: on ? theme.colorScheme.onSurface : theme.hintColor,
             ),
@@ -1253,7 +1273,10 @@ class _CodeBoxesState extends State<CodeBoxes> {
                         key: ValueKey(
                           '$i${i < digits.length ? digits[i] : ''}',
                         ),
-                        style: display(24, weight: FontWeight.w800),
+                        style: display(
+                          TextSize.heading,
+                          weight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ),
@@ -1324,7 +1347,7 @@ class GoogleButton extends StatelessWidget {
                   style: TextStyle(
                     color: fg,
                     fontWeight: FontWeight.w700,
-                    fontSize: 16,
+                    fontSize: TextSize.title,
                     letterSpacing: -0.1,
                   ),
                 ),
@@ -1628,6 +1651,9 @@ class _SpotDeckState extends State<SpotDeck>
   }
 }
 
+// The deck's stamps are pictures, like the welcome scenes: their lettering is drawn to fit them, off the six text
+// sizes.
+
 /// One saved spot as a postage stamp, drawn at a fixed size and scaled to fit by its parent: the place's
 /// picture with its score as the stamp's value, where it was saved from, and a postmark with its town.
 /// [dim] fades it towards the page, for the stamps further back.
@@ -1889,7 +1915,10 @@ class _SecureSheetState extends State<_SecureSheet> {
             Expanded(
               child: Text(
                 'Your saves stay exactly as they are. Nothing is posted anywhere.',
-                style: TextStyle(color: theme.hintColor, fontSize: 12.5),
+                style: TextStyle(
+                  color: theme.hintColor,
+                  fontSize: TextSize.small,
+                ),
               ),
             ),
           ],

@@ -106,7 +106,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       onSubmitted: (_) => _searchNew(),
                       style: const TextStyle(
                         fontWeight: FontWeight.w600,
-                        fontSize: 16,
+                        fontSize: TextSize.title,
                       ),
                       decoration: InputDecoration(
                         hintText: 'Places, cities, notes',
@@ -150,7 +150,10 @@ class _SearchScreenState extends State<SearchScreen> {
                       child: Row(
                         children: [
                           Expanded(
-                            child: Text('Add a new spot', style: display(18)),
+                            child: Text(
+                              'Add a new spot',
+                              style: display(TextSize.title),
+                            ),
                           ),
                           if (searchingNew)
                             const SizedBox(
@@ -222,7 +225,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                           h.name,
                                           style: const TextStyle(
                                             fontWeight: FontWeight.w800,
-                                            fontSize: 15,
+                                            fontSize: TextSize.body,
                                           ),
                                         ),
                                         const SizedBox(height: 2),
@@ -232,7 +235,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
                                             color: theme.hintColor,
-                                            fontSize: 13,
+                                            fontSize: TextSize.small,
                                           ),
                                         ),
                                       ],
@@ -253,7 +256,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                       style: TextStyle(
                                         color: Colors.white,
                                         fontWeight: FontWeight.w800,
-                                        fontSize: 13,
+                                        fontSize: TextSize.small,
                                       ),
                                     ),
                                   ),

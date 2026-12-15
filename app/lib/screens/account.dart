@@ -60,7 +60,7 @@ class SheetCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(title, style: display(28)),
+              Text(title, style: display(TextSize.heading)),
               const SizedBox(height: 6),
               Text(
                 subtitle,
@@ -118,7 +118,10 @@ class _PasswordFieldState extends State<PasswordField> {
     autofillHints: [
       widget.isNew ? AutofillHints.newPassword : AutofillHints.password,
     ],
-    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+    style: const TextStyle(
+      fontWeight: FontWeight.w600,
+      fontSize: TextSize.title,
+    ),
     decoration: InputDecoration(
       hintText: widget.hint,
       prefixIcon: const Icon(Icons.lock_rounded),
@@ -284,7 +287,7 @@ class _PasswordSheetState extends State<_PasswordSheet> {
                   autofillHints: const [AutofillHints.email],
                   style: const TextStyle(
                     fontWeight: FontWeight.w600,
-                    fontSize: 16,
+                    fontSize: TextSize.title,
                   ),
                   decoration: const InputDecoration(
                     hintText: 'Email',
@@ -327,7 +330,7 @@ class _PasswordSheetState extends State<_PasswordSheet> {
               'At least 8 characters.',
               style: TextStyle(
                 color: Theme.of(context).hintColor,
-                fontSize: 13,
+                fontSize: TextSize.small,
               ),
             ),
           ),

@@ -327,7 +327,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text('${ps.length} saves in one spot', style: display(22)),
+              child: Text(
+                '${ps.length} saves in one spot',
+                style: display(TextSize.heading),
+              ),
             ),
             for (final p in ps)
               PlaceTile(place: p, onTap: () => Navigator.pop(ctx, p)),
@@ -511,7 +514,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                             child: Text(
                               mapAttribution,
                               style: TextStyle(
-                                fontSize: 9.5,
+                                fontSize: TextSize.tiny,
                                 color: Theme.of(context).hintColor,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -638,7 +641,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                               style: TextStyle(
                                 color: theme.hintColor,
                                 fontWeight: FontWeight.w600,
-                                fontSize: 15,
+                                fontSize: TextSize.body,
                               ),
                             ),
                           ),
@@ -743,7 +746,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final muted = TextStyle(
       color: theme.hintColor,
       fontWeight: FontWeight.w600,
-      fontSize: 13.5,
+      fontSize: TextSize.small,
     );
     final empty = s.places.isEmpty;
     final (described, parts) = _describe(s, inView, shown);
@@ -790,7 +793,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                             key: ValueKey(title),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: display(27),
+                            style: display(TextSize.heading),
                           ),
                         ),
                       ),
@@ -1123,7 +1126,7 @@ class _Way extends StatelessWidget {
                 Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 16,
+                    fontSize: TextSize.title,
                     fontWeight: FontWeight.w800,
                     height: 1.2,
                   ),
@@ -1132,7 +1135,7 @@ class _Way extends StatelessWidget {
                 Text(
                   body,
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: TextSize.small,
                     height: 1.35,
                     color: theme.hintColor,
                     fontWeight: FontWeight.w600,
@@ -1168,7 +1171,7 @@ class _PastePill extends StatelessWidget {
         'Paste',
         style: TextStyle(
           color: Colors.white,
-          fontSize: 13.5,
+          fontSize: TextSize.small,
           fontWeight: FontWeight.w800,
         ),
       ),
@@ -1232,7 +1235,7 @@ class _FilterChip extends StatelessWidget {
                 label,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  fontSize: 13.5,
+                  fontSize: TextSize.small,
                   color: fg,
                 ),
               ),
@@ -1270,7 +1273,7 @@ class _Banner extends StatelessWidget {
                   text,
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: 14,
+                    fontSize: TextSize.body,
                   ),
                 ),
               ),
@@ -1313,7 +1316,7 @@ class _AskChip extends StatelessWidget {
           children: [
             const AskSpark(size: 28, spinning: true),
             const SizedBox(width: 7),
-            Text('Ask', style: display(14.5, weight: FontWeight.w800)),
+            Text('Ask', style: display(TextSize.body, weight: FontWeight.w800)),
           ],
         ),
       ),
@@ -1370,7 +1373,7 @@ class _NearChip extends StatelessWidget {
               '$count near you',
               style: TextStyle(
                 fontWeight: FontWeight.w800,
-                fontSize: 13.5,
+                fontSize: TextSize.small,
                 color: fg,
               ),
             ),
@@ -1397,7 +1400,7 @@ class _NothingHere extends StatelessWidget {
               ? 'No matches on this part of the map'
               : 'No saves on this part of the map',
           textAlign: TextAlign.center,
-          style: display(19),
+          style: display(TextSize.title),
         ),
         const SizedBox(height: 6),
         Text(
@@ -1407,7 +1410,7 @@ class _NothingHere extends StatelessWidget {
           textAlign: TextAlign.center,
           style: TextStyle(
             color: Theme.of(context).hintColor,
-            fontSize: 14,
+            fontSize: TextSize.body,
             height: 1.4,
           ),
         ),

@@ -220,7 +220,7 @@ class MainButton extends StatelessWidget {
               style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.w800,
-                fontSize: 16,
+                fontSize: TextSize.title,
                 letterSpacing: -0.1,
               ),
             ),
@@ -298,7 +298,7 @@ class SoftButton extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: 15.5,
+                    fontSize: TextSize.body,
                     color: scheme.onSurface,
                   ),
                 ),
@@ -387,7 +387,7 @@ class ActionTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: TextSize.small,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.1,
                     color: fg,
@@ -818,7 +818,7 @@ class RubberStamp extends StatelessWidget {
             Text(
               text,
               style: display(
-                15,
+                TextSize.body,
                 weight: FontWeight.w800,
                 color: color,
               ).copyWith(letterSpacing: 1.6, height: 1.1),
@@ -827,7 +827,7 @@ class RubberStamp extends StatelessWidget {
               Text(
                 sub,
                 style: TextStyle(
-                  fontSize: 9.5,
+                  fontSize: TextSize.tiny,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.4,
                   color: color,
@@ -852,13 +852,16 @@ class RubberStamp extends StatelessWidget {
 }
 
 /// Small caps for labels: "RESTAURANT · BENGALURU".
-TextStyle tagStyle(BuildContext context, {Color? color, double size = 11}) =>
-    TextStyle(
-      fontSize: size,
-      fontWeight: FontWeight.w800,
-      letterSpacing: size * 0.12,
-      color: color ?? Theme.of(context).hintColor,
-    );
+TextStyle tagStyle(
+  BuildContext context, {
+  Color? color,
+  double size = TextSize.tiny,
+}) => TextStyle(
+  fontSize: size,
+  fontWeight: FontWeight.w800,
+  letterSpacing: size * 0.12,
+  color: color ?? Theme.of(context).hintColor,
+);
 
 /// A small rounded label: "☕ Cafe", "1.2 km", "Creator".
 class Pill extends StatelessWidget {
@@ -896,7 +899,7 @@ class Pill extends StatelessWidget {
           Text(
             text,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: TextSize.small,
               fontWeight: FontWeight.w700,
               color: fg,
             ),
@@ -980,7 +983,7 @@ class SpotPin extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: TextSize.small,
                         fontWeight: FontWeight.w800,
                         color: dark ? Colors.white : ink,
                         letterSpacing: -0.1,
@@ -1568,7 +1571,10 @@ class _TabPageState extends State<TabPage> {
                         header: true,
                         child: Text(
                           widget.title,
-                          style: display(36, weight: FontWeight.w800),
+                          style: display(
+                            TextSize.hero,
+                            weight: FontWeight.w800,
+                          ),
                         ),
                       ),
                       if (widget.subtitle != null) ...[
@@ -1577,7 +1583,7 @@ class _TabPageState extends State<TabPage> {
                           widget.subtitle!,
                           style: TextStyle(
                             color: theme.hintColor,
-                            fontSize: 14.5,
+                            fontSize: TextSize.body,
                             fontWeight: FontWeight.w600,
                             height: 1.3,
                           ),
@@ -1643,7 +1649,10 @@ class _TabPageState extends State<TabPage> {
                             offset: Offset(0, (1 - t) * 6),
                             child: Text(
                               widget.title,
-                              style: display(17, weight: FontWeight.w800),
+                              style: display(
+                                TextSize.title,
+                                weight: FontWeight.w800,
+                              ),
                             ),
                           ),
                         ),
@@ -1700,7 +1709,7 @@ class HeaderButton extends StatelessWidget {
                 style: TextStyle(
                   color: fg,
                   fontWeight: FontWeight.w800,
-                  fontSize: 14,
+                  fontSize: TextSize.body,
                 ),
               ),
             ],

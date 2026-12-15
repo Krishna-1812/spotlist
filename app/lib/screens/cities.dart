@@ -43,14 +43,14 @@ class CitySheet extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Your cities', style: display(26)),
+                  Text('Your cities', style: display(TextSize.heading)),
                   const SizedBox(height: 4),
                   Text(
                     'Pick where the map goes',
                     style: TextStyle(
                       color: theme.hintColor,
                       fontWeight: FontWeight.w600,
-                      fontSize: 14,
+                      fontSize: TextSize.body,
                     ),
                   ),
                 ],
@@ -85,7 +85,7 @@ class CitySheet extends StatelessWidget {
                     Text(
                       (real(c.country).isEmpty ? 'Somewhere' : c.country)
                           .toUpperCase(),
-                      style: tagStyle(context, size: 11.5),
+                      style: tagStyle(context, size: TextSize.tiny),
                     ),
                   ],
                 ),
@@ -190,7 +190,7 @@ class _CityRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: 16,
+                    fontSize: TextSize.title,
                     color: current ? mint : null,
                   ),
                 ),
@@ -199,7 +199,10 @@ class _CityRow extends StatelessWidget {
                 Icon(Icons.check_rounded, size: 20, color: mint),
                 const SizedBox(width: 10),
               ],
-              Text('$count', style: display(17, color: theme.hintColor)),
+              Text(
+                '$count',
+                style: display(TextSize.title, color: theme.hintColor),
+              ),
             ],
           ),
         ),

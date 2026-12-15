@@ -353,7 +353,10 @@ class _PlaceDetailState extends State<PlaceDetail> {
                     onTap: _editNote,
                     child: Text(
                       p.note,
-                      style: const TextStyle(fontSize: 15.5, height: 1.5),
+                      style: const TextStyle(
+                        fontSize: TextSize.body,
+                        height: 1.5,
+                      ),
                     ),
                   ),
           ),
@@ -438,7 +441,7 @@ class _PlaceDetailState extends State<PlaceDetail> {
                   foregroundColor: theme.hintColor,
                   textStyle: const TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: 14,
+                    fontSize: TextSize.body,
                   ),
                 ),
                 icon: const Icon(Icons.delete_outline_rounded, size: 19),
@@ -669,7 +672,7 @@ class _TicketTop extends StatelessWidget {
               ),
               style: TextStyle(
                 color: hint,
-                fontSize: 14,
+                fontSize: TextSize.body,
                 fontWeight: FontWeight.w700,
                 height: 1.4,
               ),
@@ -724,7 +727,7 @@ class _TicketMemory extends StatelessWidget {
                     style: TextStyle(
                       color: hint,
                       fontWeight: FontWeight.w700,
-                      fontSize: 13.5,
+                      fontSize: TextSize.small,
                     ),
                   ),
                 ),
@@ -778,7 +781,7 @@ class _SourceLine extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 14.5,
+                      fontSize: TextSize.body,
                     ),
                   ),
                   if (sub.isNotEmpty) ...[
@@ -790,7 +793,7 @@ class _SourceLine extends StatelessWidget {
                       style: TextStyle(
                         color: hint,
                         fontWeight: FontWeight.w600,
-                        fontSize: 12.5,
+                        fontSize: TextSize.small,
                       ),
                     ),
                   ],
@@ -913,7 +916,7 @@ class _FromFriend extends StatelessWidget {
                 style: TextStyle(
                   color: hint,
                   fontWeight: FontWeight.w600,
-                  fontSize: 14,
+                  fontSize: TextSize.body,
                 ),
               ),
             ),
@@ -953,7 +956,7 @@ class _Section extends StatelessWidget {
                   header: true,
                   child: Text(
                     label.toUpperCase(),
-                    style: tagStyle(context, size: 11.5),
+                    style: tagStyle(context, size: TextSize.tiny),
                   ),
                 ),
               ),
@@ -970,7 +973,7 @@ class _Section extends StatelessWidget {
                       style: const TextStyle(
                         color: brandDeep,
                         fontWeight: FontWeight.w800,
-                        fontSize: 13.5,
+                        fontSize: TextSize.small,
                       ),
                     ),
                   ),
@@ -1004,7 +1007,10 @@ class _TryChip extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+        style: const TextStyle(
+          fontWeight: FontWeight.w700,
+          fontSize: TextSize.body,
+        ),
       ),
     );
   }
@@ -1039,7 +1045,7 @@ class _AddNote extends StatelessWidget {
                     style: TextStyle(
                       color: hint,
                       fontWeight: FontWeight.w600,
-                      fontSize: 14,
+                      fontSize: TextSize.body,
                       height: 1.35,
                     ),
                   ),
@@ -1112,7 +1118,7 @@ class _InfoRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontWeight: FontWeight.w600,
-                  fontSize: 15,
+                  fontSize: TextSize.body,
                 ),
               ),
             ),
@@ -1207,7 +1213,7 @@ class _HoursRowState extends State<_HoursRow> {
                               padding: const EdgeInsets.symmetric(vertical: 3),
                               child: Text(
                                 l,
-                                style: const TextStyle(fontSize: 14),
+                                style: const TextStyle(fontSize: TextSize.body),
                               ),
                             ),
                           )
@@ -1222,7 +1228,7 @@ class _HoursRowState extends State<_HoursRow> {
                                   child: Text(
                                     day,
                                     style: TextStyle(
-                                      fontSize: 14,
+                                      fontSize: TextSize.body,
                                       fontWeight: i == week.$2
                                           ? FontWeight.w800
                                           : FontWeight.w600,
@@ -1234,7 +1240,7 @@ class _HoursRowState extends State<_HoursRow> {
                                   child: Text(
                                     h,
                                     style: TextStyle(
-                                      fontSize: 14,
+                                      fontSize: TextSize.body,
                                       fontWeight: i == week.$2
                                           ? FontWeight.w800
                                           : FontWeight.w500,
@@ -1290,7 +1296,10 @@ class _ListChip extends StatelessWidget {
               ),
             Text(
               '${list.emoji} ${list.title}'.trim(),
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: TextSize.body,
+              ),
             ),
           ],
         ),
@@ -1346,7 +1355,7 @@ class _FriendsWhoSaved extends StatelessWidget {
                   title,
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
-                    fontSize: 15,
+                    fontSize: TextSize.body,
                   ),
                 ),
               ),
@@ -1385,7 +1394,7 @@ class _FriendsWhoSaved extends StatelessWidget {
                         style: TextStyle(
                           color: theme.hintColor,
                           fontWeight: FontWeight.w600,
-                          fontSize: 13,
+                          fontSize: TextSize.small,
                         ),
                       ),
                   ],

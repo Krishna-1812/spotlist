@@ -131,7 +131,7 @@ Every push that touches `app/` runs two workflows (or start them by hand from th
 
 | Workflow | Runs on | What it does |
 |---|---|---|
-| `.github/workflows/android.yml` | Linux | `flutter analyze --no-fatal-infos`, `flutter test`, release APK, then opens it on an API 35 emulator (`app/tool/ci/android_smoke.sh`): screenshot, and fails on a crash or `E/flutter` in the log. Then the full device test (below). |
+| `.github/workflows/android.yml` | Linux | `flutter analyze --no-fatal-infos`, `flutter test`, release APK, then opens it on an API 35 emulator (`app/tool/ci/android_smoke.sh`): screenshot, and fails on a crash or `E/flutter` in the log. Then the full device test (below), then the share test (`app/tool/ci/android_share.sh`): a link shared while Settings is in front must reach the test server with Spotlist staying in the background, and signed out the same share must open Spotlist. |
 | `.github/workflows/ios.yml` | macOS (`macos-26`) | Simulator debug build opened on the newest iPhone simulator (`app/tool/ci/ios_smoke.sh`) with a screenshot and a check that the share extension's version matches the app's, then the full device test, then an unsigned release build (`--no-codesign`) to prove the release target and share extension compile. |
 
 The full device test is `app/integration_test/app_flow_test.dart`: the welcome page, a new account (a name on the passport),
@@ -152,7 +152,8 @@ flow; the test fakes the share plugin and location there.
   each run; the README there names the commit and run). Read them with `git fetch origin ci-screens-android`.
 - The CI APK is signed with a throwaway debug key (the release key is never in GitHub), so it won't install over a
   friend's copy. It's a 7-day run artifact for checking only; ship APKs built on the Mac.
-- CI opens the app signed out and never shares a link, so it doesn't write to the live server or spend money.
+- CI only ever talks to the throwaway server on the runner (the share test included), so it doesn't write to the
+  live server or spend money.
 - macOS minutes count 10x against GitHub's free allowance for private repos; that's why iPhone runs only on `app/` changes.
 - Cloud Claude sessions (claude.ai/code) can clone this repo, run `uv run pytest`, `flutter analyze`, `flutter test`
   and build the APK, but have no KVM (no emulator) and no Mac, so they rely on CI for both devices. The Actions
@@ -176,8 +177,15 @@ flow; the test fakes the share plugin and location there.
 - Ask (chat about your saves): saved chats, pin/rename/search/delete, photo and PDF questions, follow-up chips,
   voice input (speech_to_text) and read-aloud (flutter_tts). Lives in the Home search pill ("Ask" chip).
 - Daily database backups on the volume; `/api/health` shows `backup_age_h`.
-- iPhone share extension (opens `spotlist://share?text=...` plus a clipboard fallback, since a free Apple ID has no
-  App Groups).
+- Sharing a link to Spotlist saves it without leaving the app the person is in (Instagram, say):
+  - Android: the share target is `ShareActivity` (no screen), which queues the link for `ShareWorker` (WorkManager,
+    `POST /api/links` with the sign-in from Flutter's shared_preferences: `flutter.token`, `flutter.share_server`)
+    and shows a "Saved to Spotlist" toast. Signed out, or for a Spotlist link, it opens the app as before.
+  - iPhone: the share card posts to `/api/share` with its own random key, shows a tick and closes. A free Apple ID
+    has no App Groups, so the first share (and the first after signing out) can't be saved there: the card opens
+    `spotlist://share?text=...&key=...` (plus a clipboard fallback) and the app registers the key
+    (`PUT /api/me/share-key`, `AppState.adoptShareKey`), then sends it again after each new sign-in. The card's
+    server is `SpotlistServer` in `ios/ShareExtension/Info.plist`.
 
 ## 7. Look and feel (current design)
 

@@ -104,7 +104,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 FadeSlideIn(
                   // a passport page: who you are on top, the tally below the tear line
                   child: Ticket(
-                    color: brand,
+                    color: brandDeep,
                     top: Padding(
                       padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
                       child: Column(

@@ -92,27 +92,24 @@ void main() {
       app.main(); // returns void; it finishes start-up on its own
       await waitFor(
         t,
-        find.text('Next'),
+        find.text('Get started'),
         seconds: 40,
         what: 'the welcome page',
       );
       await wait(t, 1500);
       await shot(t, '01-welcome');
-
-      await tapText(t, 'Next');
-      await tapText(t, 'Next');
-      await shot(t, '02-welcome-last');
+      // the welcome page moves on to its next picture by itself
+      await wait(t, 4500);
+      await shot(t, '02-welcome-later');
       await tapText(t, 'Get started');
 
-      await waitFor(t, find.text('Skip for now'), what: 'the sign-up choices');
+      // someone new writes their name on a passport, and that's the whole sign-up
+      await waitFor(t, find.text('Start saving'), what: 'the passport');
       await wait(t, 800);
-      await shot(t, '03-sign-up');
-      await tapText(t, 'Skip for now');
-
-      await waitFor(t, find.text('What should we call you?'));
+      await shot(t, '03-passport');
       await t.enterText(find.byType(TextField).last, 'CI Tester');
-      await wait(t, 400);
-      await shot(t, '04-name');
+      await wait(t, 600);
+      await shot(t, '04-passport-named');
       await tapText(t, 'Start saving');
 
       await waitFor(
@@ -204,7 +201,7 @@ void main() {
 
       await waitFor(
         t,
-        find.text('Next'),
+        find.text('Get started'),
         seconds: 30,
         what: 'the welcome page after deleting',
       );

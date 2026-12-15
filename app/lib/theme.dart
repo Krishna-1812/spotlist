@@ -201,7 +201,7 @@ ThemeData buildTheme(Brightness b) {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: dark ? const Color(0xFF20222A) : const Color(0xFFEAF4EF),
-      hintStyle: TextStyle(color: muted),
+      hintStyle: GoogleFonts.plusJakartaSans(color: muted),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
         borderSide: BorderSide.none,

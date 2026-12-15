@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../api.dart';
@@ -13,8 +14,9 @@ import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
 import 'account.dart';
+import 'welcome_scenes.dart';
 
-enum _Stage { choose, email, forgot, code, name }
+enum _Stage { choose, email, forgot, code }
 
 /// The front door: a hand of saved-spot cards that flicks through itself, and a card that turns into
 /// whichever way in someone picks: Google, an email and password, or "skip for now".
@@ -34,6 +36,7 @@ class _AuthViewState extends State<AuthView> {
   final _password = TextEditingController();
   final _code = TextEditingController();
   final _newPassword = TextEditingController();
+  final _nameFocus = FocusNode();
   bool busy = false;
   bool googleBusy = false;
   String? error;
@@ -47,6 +50,8 @@ class _AuthViewState extends State<AuthView> {
       });
     }
     context.read<AppState>().loadAuthOptions();
+    // writing your name folds the headline away, so the passport stays in view above the keyboard
+    _nameFocus.addListener(() => setState(() {}));
   }
 
   @override
@@ -54,6 +59,7 @@ class _AuthViewState extends State<AuthView> {
     for (final c in [_name, _email, _password, _code, _newPassword]) {
       c.dispose();
     }
+    _nameFocus.dispose();
     super.dispose();
   }
 
@@ -166,9 +172,27 @@ class _AuthViewState extends State<AuthView> {
     });
   }
 
+  /// One way back, a stage at a time, then out to the welcome page.
+  void _back() {
+    if (busy || googleBusy) return;
+    switch (stage) {
+      case _Stage.choose:
+        widget.onBack?.call();
+      case _Stage.email:
+        _go(_Stage.choose);
+      case _Stage.forgot:
+        _go(_Stage.email);
+      case _Stage.code:
+        _go(_Stage.forgot);
+    }
+  }
+
   Future<void> _skip() async {
     final name = _name.text.trim();
-    if (name.isEmpty) return _fail('Tell us your name');
+    if (name.isEmpty) {
+      _nameFocus.requestFocus();
+      return _fail('Add your name to start');
+    }
     await _run(() async {
       await context.read<AppState>().signUp(name, '');
       Haptics.celebrate();
@@ -180,43 +204,78 @@ class _AuthViewState extends State<AuthView> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     // past the first choice the form is what matters: the headline folds away and the deck gets its room
-    final calm = stage != _Stage.choose;
-    return Scaffold(
-      body: Stack(
-        children: [
-          const Positioned.fill(child: _AuthBackdrop()),
-          SafeArea(
-            bottom: false,
-            child: CustomScrollView(
-              physics: const ClampingScrollPhysics(),
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              slivers: [
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Column(
-                    children: [
-                      _topBar(theme),
-                      const Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(24, 18, 24, 22),
-                          child: SpotDeck(),
+    final calm = stage != _Stage.choose || _nameFocus.hasFocus;
+    final passport = stage == _Stage.choose && creating;
+    return PopScope(
+      canPop: stage == _Stage.choose && widget.onBack == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
+        body: Stack(
+          children: [
+            const Positioned.fill(child: _AuthBackdrop()),
+            SafeArea(
+              bottom: false,
+              child: CustomScrollView(
+                physics: const ClampingScrollPhysics(),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Column(
+                      children: [
+                        _topBar(theme),
+                        const Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(24, 18, 24, 22),
+                            child: SpotDeck(),
+                          ),
                         ),
-                      ),
-                      AnimatedSize(
-                        duration: const Duration(milliseconds: 260),
-                        curve: Curves.easeOutCubic,
-                        child: calm
-                            ? const SizedBox(width: double.infinity)
-                            : _headline(theme),
-                      ),
-                      _card(theme),
-                    ],
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 260),
+                          curve: Curves.easeOutCubic,
+                          child: calm
+                              ? const SizedBox(width: double.infinity)
+                              : _headline(theme),
+                        ),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 320),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          layoutBuilder: (current, previous) => Stack(
+                            alignment: Alignment.bottomCenter,
+                            children: [...previous, ?current],
+                          ),
+                          transitionBuilder: (w, a) => FadeTransition(
+                            opacity: a,
+                            child: SlideTransition(
+                              position: Tween(
+                                begin: const Offset(0, 0.05),
+                                end: Offset.zero,
+                              ).animate(a),
+                              child: w,
+                            ),
+                          ),
+                          child: passport
+                              ? KeyedSubtree(
+                                  key: const ValueKey('passport'),
+                                  child: _passport(theme),
+                                )
+                              : KeyedSubtree(
+                                  key: const ValueKey('card'),
+                                  child: _card(theme),
+                                ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -225,11 +284,11 @@ class _AuthViewState extends State<AuthView> {
     padding: const EdgeInsets.fromLTRB(12, 8, 20, 0),
     child: Row(
       children: [
-        if (widget.onBack != null)
+        if (widget.onBack != null || stage != _Stage.choose)
           _RoundIcon(
             icon: Icons.arrow_back_rounded,
             tooltip: 'Back',
-            onTap: busy || googleBusy ? null : widget.onBack,
+            onTap: busy || googleBusy ? null : _back,
           )
         else
           const SizedBox(width: 44),
@@ -336,7 +395,7 @@ class _AuthViewState extends State<AuthView> {
           switchOutCurve: Curves.easeInCubic,
           layoutBuilder: (current, previous) => Stack(
             alignment: Alignment.topCenter,
-            children: [...previous, if (current != null) current],
+            children: [...previous, ?current],
           ),
           transitionBuilder: (w, a) => FadeTransition(
             opacity: a,
@@ -355,7 +414,6 @@ class _AuthViewState extends State<AuthView> {
               _Stage.email => _emailStage(theme),
               _Stage.forgot => _forgotStage(theme),
               _Stage.code => _codeStage(theme),
-              _Stage.name => _nameStage(theme),
             },
           ),
         ),
@@ -363,8 +421,8 @@ class _AuthViewState extends State<AuthView> {
     );
   }
 
+  /// Coming back: Google, or an email and password. Someone new is sent to the passport instead.
   Widget _chooseStage(ThemeData theme) {
-    final s = context.read<AppState>();
     // Only once the server has Google's client IDs (SIGN_IN_SETUP.md); until then the button could only say no.
     final google = context.select<AppState, bool>((s) => s.googleReady);
     return Column(
@@ -380,69 +438,305 @@ class _AuthViewState extends State<AuthView> {
           onTap: googleBusy ? null : () => _go(_Stage.email),
         ),
         const SizedBox(height: 14),
-        if (creating)
-          _QuietLink(
-            text: 'Skip for now',
-            onTap: googleBusy ? null : () => _go(_Stage.name),
-          )
-        else
-          _QuietLink(
-            lead: 'New here? ',
-            text: 'Create an account',
-            onTap: () {
-              Haptics.select();
-              setState(() => creating = true);
-            },
-          ),
-        const SizedBox(height: 10),
-        Text.rich(
-          TextSpan(
-            text: 'By continuing you accept our ',
-            children: [
-              WidgetSpan(
-                alignment: PlaceholderAlignment.baseline,
-                baseline: TextBaseline.alphabetic,
-                child: GestureDetector(
-                  onTap: () =>
-                      openUrl(context, '${s.server}/privacy', inApp: true),
-                  child: Text(
-                    'privacy policy',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: theme.hintColor,
-                      fontWeight: FontWeight.w700,
-                      decoration: TextDecoration.underline,
-                      decorationColor: theme.hintColor.withValues(alpha: 0.5),
-                    ),
-                  ),
-                ),
-              ),
-              const TextSpan(text: '.'),
-            ],
-          ),
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12.5, color: theme.hintColor),
+        _QuietLink(
+          lead: 'New here? ',
+          text: 'Make a passport',
+          onTap: googleBusy ? null : _newHere,
         ),
+        const SizedBox(height: 10),
+        _privacy(theme),
       ],
     );
   }
 
-  Widget _stageHeader(String title, {VoidCallback? back, Widget? trailing}) =>
-      Row(
+  void _newHere() {
+    Haptics.select();
+    setState(() {
+      creating = true;
+      error = null;
+    });
+  }
+
+  Widget _privacy(ThemeData theme) {
+    final s = context.read<AppState>();
+    return Text.rich(
+      TextSpan(
+        text: 'By continuing you accept our ',
         children: [
-          _RoundIcon(
-            icon: Icons.arrow_back_rounded,
-            tooltip: 'Back',
-            small: true,
-            onTap: busy ? null : back,
+          WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: Semantics(
+              link: true,
+              child: GestureDetector(
+                onTap: () =>
+                    openUrl(context, '${s.server}/privacy', inApp: true),
+                child: Text(
+                  'privacy policy',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: theme.hintColor,
+                    fontWeight: FontWeight.w700,
+                    decoration: TextDecoration.underline,
+                    decorationColor: theme.hintColor.withValues(alpha: 0.5),
+                  ),
+                ),
+              ),
+            ),
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child:
-                trailing ??
-                Text(title, style: display(22, weight: FontWeight.w800)),
-          ),
+          const TextSpan(text: '.'),
         ],
+      ),
+      textAlign: TextAlign.center,
+      style: TextStyle(fontSize: 12.5, color: theme.hintColor),
+    );
+  }
+
+  // ---------------------------------------------------------------- the passport
+  /// Someone new gets a blank Spotlist passport to write their name on: the same passport that sits on You
+  /// later, with their saves counted on it. Their name is all it takes to start.
+  Widget _passport(ThemeData theme) {
+    final google = context.select<AppState, bool>((s) => s.googleReady);
+    final bottom = MediaQuery.of(context).padding.bottom;
+    final soft = Colors.white.withValues(alpha: 0.8);
+    final quiet = TextStyle(
+      color: soft,
+      fontSize: 13.5,
+      fontWeight: FontWeight.w600,
+    );
+    Widget link(String label, String say, VoidCallback onTap, {Widget? mark}) =>
+        Semantics(
+          button: true,
+          label: say,
+          excludeSemantics: true,
+          child: Pressable(
+            onTap: busy || googleBusy ? null : onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (mark != null) ...[mark, const SizedBox(width: 5)],
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      decoration: TextDecoration.underline,
+                      decorationColor: Colors.white54,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(12, 0, 12, 6 + bottom * 0.5),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Ticket(
+            color: brandDeep,
+            radius: 30,
+            notch: 13,
+            top: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        'SPOTLIST PASSPORT',
+                        style: tagStyle(context, color: soft),
+                      ),
+                      const Spacer(),
+                      Icon(Icons.public_rounded, size: 16, color: soft),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _name,
+                        builder: (context, v, _) => _Initial(v.text),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'NAME',
+                              style: tagStyle(context, color: soft, size: 10),
+                            ),
+                            TextField(
+                              controller: _name,
+                              focusNode: _nameFocus,
+                              textCapitalization: TextCapitalization.words,
+                              textInputAction: TextInputAction.go,
+                              autofillHints: const [AutofillHints.name],
+                              maxLength: 60,
+                              onSubmitted: (_) => _skip(),
+                              cursorColor: Colors.white,
+                              style: display(
+                                25,
+                                color: Colors.white,
+                                weight: FontWeight.w800,
+                              ),
+                              decoration: InputDecoration(
+                                hintText: 'Your name',
+                                hintStyle: display(
+                                  25,
+                                  color: Colors.white.withValues(alpha: 0.5),
+                                  weight: FontWeight.w800,
+                                ),
+                                counterText: '',
+                                filled: false,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                isDense: true,
+                                contentPadding: const EdgeInsets.only(
+                                  top: 4,
+                                  bottom: 6,
+                                ),
+                              ),
+                            ),
+                            // the line you write on
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              height: _nameFocus.hasFocus ? 2 : 1.4,
+                              color: Colors.white.withValues(
+                                alpha: _nameFocus.hasFocus ? 0.9 : 0.45,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    child: Row(
+                      key: ValueKey(error),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (error != null) ...[
+                          const Icon(
+                            Icons.error_rounded,
+                            size: 16,
+                            color: Colors.white,
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Expanded(
+                          child: Text(
+                            error ??
+                                'Friends see this name when you share a list.',
+                            style: error == null
+                                ? quiet.copyWith(fontSize: 13)
+                                : const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            bottom: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+              child: Column(
+                children: [
+                  _PaperButton(
+                    label: 'Start saving',
+                    busy: busy,
+                    onTap: busy || googleBusy ? null : _skip,
+                  ),
+                  const SizedBox(height: 12),
+                  Text.rich(
+                    TextSpan(
+                      style: quiet,
+                      children: [
+                        const TextSpan(
+                          text:
+                              'Saved on this phone. To use it on any phone, sign up with ',
+                        ),
+                        if (google) ...[
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: link(
+                              'Google',
+                              'Sign up with Google',
+                              _google,
+                              mark: Container(
+                                width: 18,
+                                height: 18,
+                                decoration: const BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                ),
+                                alignment: Alignment.center,
+                                child: const GoogleMark(size: 12),
+                              ),
+                            ),
+                          ),
+                          const TextSpan(text: ' or '),
+                        ],
+                        WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: link(
+                            'email',
+                            'Sign up with email',
+                            () => _go(_Stage.email),
+                          ),
+                        ),
+                        const TextSpan(text: '.'),
+                      ],
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          _QuietLink(
+            lead: 'Have an account? ',
+            text: 'Sign in',
+            onTap: busy || googleBusy
+                ? null
+                : () {
+                    Haptics.select();
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    setState(() {
+                      creating = false;
+                      error = null;
+                    });
+                  },
+          ),
+          _privacy(theme),
+        ],
+      ),
+    );
+  }
+
+  /// A stage's title. Going back is the arrow at the top, the same on every stage.
+  Widget _stageHeader(String title, {Widget? trailing}) =>
+      trailing ??
+      Semantics(
+        header: true,
+        child: Text(title, style: display(22, weight: FontWeight.w800)),
       );
 
   Widget _emailStage(ThemeData theme) {
@@ -455,7 +749,6 @@ class _AuthViewState extends State<AuthView> {
       children: [
         _stageHeader(
           '',
-          back: () => _go(_Stage.choose),
           trailing: _ModeSwitch(
             creating: creating,
             onChanged: busy
@@ -553,7 +846,7 @@ class _AuthViewState extends State<AuthView> {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _stageHeader('Reset your password', back: () => _go(_Stage.email)),
+      _stageHeader('Reset your password'),
       const SizedBox(height: 8),
       Text(
         "We'll email you a 6-digit code. It works for 15 minutes.",
@@ -589,7 +882,7 @@ class _AuthViewState extends State<AuthView> {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _stageHeader('Check your email', back: () => _go(_Stage.forgot)),
+      _stageHeader('Check your email'),
       const SizedBox(height: 8),
       Text(
         'Type the code we sent to ${_email.text.trim()}, then pick a new password.',
@@ -633,67 +926,120 @@ class _AuthViewState extends State<AuthView> {
       ),
     ],
   );
-
-  Widget _nameStage(ThemeData theme) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _stageHeader('What should we call you?', back: () => _go(_Stage.choose)),
-      const SizedBox(height: 8),
-      Text(
-        'Friends see this name when you share a list.',
-        style: TextStyle(color: theme.hintColor, fontWeight: FontWeight.w600),
-      ),
-      const SizedBox(height: 18),
-      TextField(
-        controller: _name,
-        autofocus: true,
-        textCapitalization: TextCapitalization.words,
-        textInputAction: TextInputAction.done,
-        onSubmitted: (_) => _skip(),
-        style: _fieldText,
-        decoration: const InputDecoration(
-          hintText: 'Your name',
-          prefixIcon: Icon(Icons.person_rounded),
-        ),
-      ),
-      errorLine(error),
-      const SizedBox(height: 14),
-      _Note(
-        icon: Icons.smartphone_rounded,
-        text:
-            'This account lives on this phone only. Add Google or an email later in You, and it follows you to a new phone.',
-      ),
-      const SizedBox(height: 16),
-      MainButton(
-        label: 'Start saving',
-        icon: Icons.rocket_launch_rounded,
-        busy: busy,
-        onTap: busy ? null : _skip,
-      ),
-    ],
-  );
 }
 
 const _fieldText = TextStyle(fontWeight: FontWeight.w600, fontSize: 16);
 
 // ------------------------------------------------------------------ small parts
+/// The passport's photo: the first letter of the name being written, or a blank face until there is one.
+class _Initial extends StatelessWidget {
+  final String name;
+  const _Initial(this.name);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = name.trim();
+    return Container(
+      width: 60,
+      height: 60,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white.withValues(alpha: 0.18),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.75),
+          width: 2,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        transitionBuilder: (w, a) => ScaleTransition(scale: a, child: w),
+        child: t.isEmpty
+            ? Icon(
+                Icons.person_rounded,
+                key: const ValueKey(''),
+                size: 30,
+                color: Colors.white.withValues(alpha: 0.85),
+              )
+            : Text(
+                t[0].toUpperCase(),
+                key: ValueKey(t[0].toUpperCase()),
+                style: display(
+                  27,
+                  color: Colors.white,
+                  weight: FontWeight.w800,
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+/// A white button for a coloured card: paper on the passport, its words in the passport's green.
+class _PaperButton extends StatelessWidget {
+  final String label;
+  final bool busy;
+  final VoidCallback? onTap;
+  const _PaperButton({required this.label, this.busy = false, this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: label,
+    excludeSemantics: true,
+    child: Pressable(
+      onTap: onTap,
+      feel: Haptics.tap,
+      child: Container(
+        height: 54,
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(27),
+        ),
+        alignment: Alignment.center,
+        child: busy
+            ? const SizedBox.square(
+                dimension: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.4,
+                  color: brandDeep,
+                ),
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      color: brandDeep,
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Icon(
+                    Icons.arrow_forward_rounded,
+                    color: brandDeep,
+                    size: 20,
+                  ),
+                ],
+              ),
+      ),
+    ),
+  );
+}
+
 class _RoundIcon extends StatelessWidget {
   final IconData icon;
   final String tooltip;
   final VoidCallback? onTap;
-  final bool small;
-  const _RoundIcon({
-    required this.icon,
-    required this.tooltip,
-    this.onTap,
-    this.small = false,
-  });
+  const _RoundIcon({required this.icon, required this.tooltip, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final d = small ? 38.0 : 44.0;
+    const d = 44.0;
     return Tooltip(
       message: tooltip,
       child: Pressable(
@@ -702,12 +1048,10 @@ class _RoundIcon extends StatelessWidget {
           width: d,
           height: d,
           decoration: BoxDecoration(
-            color: small
-                ? theme.colorScheme.surfaceContainerHighest
-                : theme.colorScheme.surface.withValues(alpha: 0.85),
+            color: theme.colorScheme.surface.withValues(alpha: 0.85),
             shape: BoxShape.circle,
           ),
-          child: Icon(icon, size: small ? 20 : 22),
+          child: Icon(icon, size: 22),
         ),
       ),
     );
@@ -752,42 +1096,6 @@ class _QuietLink extends StatelessWidget {
   }
 }
 
-class _Note extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  const _Note({required this.icon, required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
-      decoration: BoxDecoration(
-        color: brand.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 18, color: brandDeep),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.35,
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.75),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// "Create account | Sign in", with a pill that slides to the chosen side.
 class _ModeSwitch extends StatelessWidget {
   final bool creating;
@@ -804,7 +1112,8 @@ class _ModeSwitch extends StatelessWidget {
         child: Center(
           child: AnimatedDefaultTextStyle(
             duration: const Duration(milliseconds: 200),
-            style: TextStyle(
+            // this replaces the inherited style outright, so it names the app's font itself
+            style: GoogleFonts.plusJakartaSans(
               fontSize: 14.5,
               fontWeight: FontWeight.w800,
               color: on ? theme.colorScheme.onSurface : theme.hintColor,
@@ -1113,51 +1422,51 @@ class _DotGridPainter extends CustomPainter {
 }
 
 class _DeckSpot {
-  final String emoji, name, area, source, score, verdict;
-  final IconData sourceIcon;
+  final String name, area, town, source, score;
+  final IconData icon, sourceIcon;
   final Color tone;
-  const _DeckSpot(
-    this.emoji,
-    this.name,
-    this.area,
-    this.source,
-    this.sourceIcon,
-    this.score,
-    this.verdict,
-    this.tone,
-  );
+  const _DeckSpot({
+    required this.name,
+    required this.area,
+    required this.town,
+    required this.source,
+    required this.sourceIcon,
+    required this.score,
+    required this.icon,
+    required this.tone,
+  });
 }
 
 const _deckSpots = [
   _DeckSpot(
-    '🍜',
-    'Kōen Ramen',
-    'Shibuya, Tokyo',
-    'From a reel',
-    Icons.play_circle_fill_rounded,
-    '9.4',
-    'Loved it',
-    Color(0xFFD7735A),
+    name: 'Kōen Ramen',
+    area: 'Shibuya, Tokyo',
+    town: 'TOKYO',
+    source: 'REEL',
+    sourceIcon: Icons.play_arrow_rounded,
+    score: '9.4',
+    icon: Icons.ramen_dining_rounded,
+    tone: Color(0xFFD7735A),
   ),
   _DeckSpot(
-    '☕',
-    'Little Fern',
-    'Indiranagar, Bengaluru',
-    'From a TikTok',
-    Icons.music_note_rounded,
-    '8.8',
-    'Go back',
-    Color(0xFF3E9C86),
+    name: 'Little Fern',
+    area: 'Indiranagar, Bengaluru',
+    town: 'BENGALURU',
+    source: 'TIKTOK',
+    sourceIcon: Icons.music_note_rounded,
+    score: '8.8',
+    icon: Icons.local_cafe_rounded,
+    tone: Color(0xFF3E9C86),
   ),
   _DeckSpot(
-    '🌅',
-    'Cliffside Point',
-    'Vagator, Goa',
-    'From Maps',
-    Icons.map_rounded,
-    '9.7',
-    'Sunset spot',
-    Color(0xFF7D7BB8),
+    name: 'Cliffside Point',
+    area: 'Vagator, Goa',
+    town: 'GOA',
+    source: 'MAPS',
+    sourceIcon: Icons.map_rounded,
+    score: '9.7',
+    icon: Icons.wb_twilight_rounded,
+    tone: Color(0xFF7D7BB8),
   ),
 ];
 
@@ -1241,54 +1550,55 @@ class _SpotDeckState extends State<SpotDeck>
 
   @override
   Widget build(BuildContext context) => _ZeroIntrinsics(
-    child: LayoutBuilder(
-      builder: (context, box) {
-        final h = box.maxHeight;
-        if (h < 130) return const SizedBox.shrink();
-        final cardH = math.min(h * 0.8, 250.0);
-        final cardW = cardH * _SpotCard.aspect;
-        // paint the back card first; the one being flicked stays on top until it lands
-        final paint = [order[2], order[1], order[0]];
-        if (tossing != null) {
-          paint
-            ..remove(tossing)
-            ..add(tossing!);
-        }
-        return AnimatedBuilder(
-          animation: _float,
-          builder: (context, child) {
-            final t = Curves.easeInOut.transform(_float.value);
-            return Transform.translate(
-              offset: Offset(0, (t - 0.5) * 8),
-              child: child,
-            );
-          },
-          child: Stack(
-            alignment: Alignment.center,
-            clipBehavior: Clip.none,
-            children: [
-              for (final i in paint)
-                _placed(
-                  i,
-                  !dealt
-                      ? _pile
-                      : i == tossing
-                      ? _tossed
-                      : _slots[order.indexOf(i)],
-                  cardW,
-                  cardH,
-                ),
-            ],
-          ),
-        );
-      },
+    child: ExcludeSemantics(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final h = box.maxHeight;
+          if (h < 130) return const SizedBox.shrink();
+          final cardH = math.min(h * 0.8, 250.0);
+          final cardW = cardH * _SpotCard.aspect;
+          // paint the back card first; the one being flicked stays on top until it lands
+          final paint = [order[2], order[1], order[0]];
+          if (tossing != null) {
+            paint
+              ..remove(tossing)
+              ..add(tossing!);
+          }
+          return AnimatedBuilder(
+            animation: _float,
+            builder: (context, child) {
+              final t = Curves.easeInOut.transform(_float.value);
+              return Transform.translate(
+                offset: Offset(0, (t - 0.5) * 8),
+                child: child,
+              );
+            },
+            child: Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                for (final i in paint)
+                  _placed(
+                    i,
+                    !dealt
+                        ? _pile
+                        : i == tossing
+                        ? _tossed
+                        : _slots[order.indexOf(i)],
+                    cardW,
+                    cardH,
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
     ),
   );
 
   Widget _placed(int i, _Slot s, double w, double h) {
     const d = Duration(milliseconds: 520);
     final curve = dealt ? Curves.easeOutCubic : Curves.easeOutBack;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return AnimatedSlide(
       key: ValueKey('deck-$i'),
       offset: Offset(s.dx, s.dy),
@@ -1302,21 +1612,14 @@ class _SpotDeckState extends State<SpotDeck>
           scale: s.scale,
           duration: d,
           curve: curve,
-          child: AnimatedContainer(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: s.dim),
             duration: d,
             curve: curve,
-            foregroundDecoration: BoxDecoration(
-              color: (dark ? Colors.black : Colors.white).withValues(
-                alpha: s.dim * (dark ? 1 : 0.8),
-              ),
-              borderRadius: BorderRadius.circular(
-                _SpotCard.radius * h / _SpotCard.h,
-              ),
-            ),
-            child: SizedBox(
+            builder: (context, dim, _) => SizedBox(
               width: w,
               height: h,
-              child: FittedBox(child: _SpotCard(_deckSpots[i])),
+              child: FittedBox(child: _SpotCard(_deckSpots[i], dim: dim)),
             ),
           ),
         ),
@@ -1325,106 +1628,102 @@ class _SpotDeckState extends State<SpotDeck>
   }
 }
 
-/// One saved spot, drawn at a fixed size and scaled to fit by its parent.
+/// One saved spot as a postage stamp, drawn at a fixed size and scaled to fit by its parent: the place's
+/// picture with its score as the stamp's value, where it was saved from, and a postmark with its town.
+/// [dim] fades it towards the page, for the stamps further back.
 class _SpotCard extends StatelessWidget {
-  static const w = 205.0, h = 250.0, radius = 24.0;
+  static const w = 184.0, h = 228.0;
   static const aspect = w / h;
+  // inside the perforations and the frame line
+  static const _inset = 17.0;
+  static const _picture = 132.0;
   final _DeckSpot spot;
-  const _SpotCard(this.spot);
+  final double dim;
+  const _SpotCard(this.spot, {this.dim = 0});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    return Container(
+    final paper = dark ? const Color(0xFF23262E) : Colors.white;
+    final white = Colors.white.withValues(alpha: 0.92);
+    return SizedBox(
       width: w,
       height: h,
-      padding: const EdgeInsets.all(7),
-      decoration: BoxDecoration(
-        color: dark ? const Color(0xFF1C1F27) : Colors.white,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: (dark ? Colors.white : ink).withValues(
-            alpha: dark ? 0.09 : 0.06,
-          ),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: dark ? 0.5 : 0.14),
-            blurRadius: 30,
-            offset: const Offset(0, 16),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          SizedBox(
-            height: 150,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(radius - 6),
+          Positioned.fill(
+            child: CustomPaint(
+              painter: StampPainter(
+                fill: paper,
+                frame: spot.tone.withValues(alpha: dark ? 0.7 : 0.55),
+                elevation: dark ? 10 : 8,
+              ),
+            ),
+          ),
+          // the picture
+          Positioned(
+            left: _inset,
+            top: _inset,
+            right: _inset,
+            height: _picture,
+            child: ColoredBox(
+              color: spot.tone,
               child: Stack(
-                fit: StackFit.expand,
                 children: [
-                  ColoredBox(color: spot.tone),
+                  // an engraved line just inside the picture
+                  Positioned.fill(
+                    child: Container(
+                      margin: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.32),
+                        ),
+                      ),
+                    ),
+                  ),
                   Center(
                     child: Padding(
-                      padding: const EdgeInsets.only(top: 14),
-                      child: Text(
-                        spot.emoji,
-                        style: const TextStyle(fontSize: 58, height: 1),
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Icon(spot.icon, size: 64, color: white),
+                    ),
+                  ),
+                  Positioned(
+                    left: 12,
+                    top: 10,
+                    child: Text(
+                      spot.score,
+                      style: display(
+                        21,
+                        weight: FontWeight.w800,
+                        color: Colors.white,
+                        height: 1,
                       ),
                     ),
                   ),
                   Positioned(
-                    left: 8,
-                    top: 8,
-                    child: Container(
-                      padding: const EdgeInsets.fromLTRB(6, 4, 9, 4),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.30),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(spot.sourceIcon, size: 12, color: Colors.white),
-                          const SizedBox(width: 4),
-                          Text(
-                            spot.source,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    right: 8,
-                    top: 8,
-                    child: Container(
-                      width: 26,
-                      height: 26,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.92),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.favorite_rounded,
-                        size: 14,
-                        color: rose,
-                      ),
+                    left: 12,
+                    bottom: 11,
+                    child: Row(
+                      children: [
+                        Icon(spot.sourceIcon, size: 13, color: white),
+                        const SizedBox(width: 3),
+                        Text(
+                          spot.source,
+                          style: tagStyle(context, color: white, size: 9),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(6, 10, 6, 0),
+          Positioned(
+            left: _inset + 2,
+            right: _inset,
+            top: _inset + _picture + 11,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1434,66 +1733,61 @@ class _SpotCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: display(17, weight: FontWeight.w800, height: 1.1),
                 ),
-                const SizedBox(height: 3),
-                Row(
-                  children: [
-                    Icon(Icons.place_rounded, size: 12, color: theme.hintColor),
-                    const SizedBox(width: 3),
-                    Expanded(
-                      child: Text(
-                        spot.area,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: theme.hintColor,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 9),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: brand,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        spot.score,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      spot.verdict,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.onSurface.withValues(
-                          alpha: 0.75,
-                        ),
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 4),
+                Text(
+                  spot.area.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: tagStyle(context, size: 9),
                 ),
               ],
             ),
           ),
+          if (dim > 0)
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _StampShade(
+                  theme.scaffoldBackgroundColor.withValues(
+                    alpha: dim * (dark ? 0.9 : 0.8),
+                  ),
+                ),
+              ),
+            ),
+          // the postmark lands on the top corner and runs off the stamp
+          if (dim < 0.2)
+            Positioned(
+              left: w - 58,
+              top: -8,
+              child: Transform.rotate(
+                angle: -14 * math.pi / 180,
+                alignment: const Alignment(-0.44, 0),
+                child: CustomPaint(
+                  size: const Size(128, 72),
+                  painter: PostmarkPainter(
+                    // only the stamp in front is franked; it fades in as the stamp comes forward
+                    ink: (dark ? Colors.white : ink).withValues(
+                      alpha: (dark ? 0.62 : 0.6) * (1 - dim / 0.2).clamp(0, 1),
+                    ),
+                    date: spot.town,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
   }
+}
+
+/// A wash of the page's colour in the shape of a stamp, perforations and all.
+class _StampShade extends CustomPainter {
+  final Color color;
+  const _StampShade(this.color);
+  @override
+  void paint(Canvas canvas, Size size) =>
+      canvas.drawPath(stampPath(size), Paint()..color = color);
+  @override
+  bool shouldRepaint(_StampShade old) => old.color != color;
 }
 
 /// Reports no intrinsic height, so the deck can sit in an Expanded inside the scrolling column

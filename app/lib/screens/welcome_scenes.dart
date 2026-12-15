@@ -279,7 +279,7 @@ class _SaveScene extends StatelessWidget {
                 alignment: const Alignment(-0.44, 0),
                 child: CustomPaint(
                   size: const Size(128, 72),
-                  painter: _PostmarkPainter(
+                  painter: PostmarkPainter(
                     ink: dark
                         ? Colors.white.withValues(alpha: 0.9)
                         : ink.withValues(alpha: 0.82),
@@ -314,11 +314,16 @@ class _SaveScene extends StatelessWidget {
   }
 }
 
-/// A round postmark with "SAVED" and the date, and wavy lines running off to the right.
-class _PostmarkPainter extends CustomPainter {
+/// A round postmark with a word ("SAVED") and the date or the town, and wavy lines running off to the right.
+/// Drawn for a 128 x 72 box.
+class PostmarkPainter extends CustomPainter {
   final Color ink;
-  final String date;
-  const _PostmarkPainter({required this.ink, required this.date});
+  final String word, date;
+  const PostmarkPainter({
+    required this.ink,
+    required this.date,
+    this.word = 'SAVED',
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -330,19 +335,27 @@ class _PostmarkPainter extends CustomPainter {
     canvas.drawCircle(c, 33, line..strokeWidth = 2.4);
     canvas.drawCircle(c, 27, line..strokeWidth = 1.1);
 
+    // a long town ("BENGALURU") is set smaller so it stays inside the ring
     void text(String s, double fontSize, double dy, double spacing) {
-      final p = TextPainter(
+      TextPainter set(double size) => TextPainter(
         text: TextSpan(
           text: s,
           style: display(
-            fontSize,
+            size,
             weight: FontWeight.w800,
             color: ink,
             height: 1,
-          ).copyWith(letterSpacing: spacing),
+          ).copyWith(letterSpacing: spacing * size / fontSize),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
+      final room = 2 * math.sqrt(27 * 27 - dy * dy) - 9;
+      var p = set(fontSize);
+      if (p.width > room) {
+        final smaller = fontSize * room / p.width;
+        p.dispose();
+        p = set(smaller);
+      }
       p.paint(
         canvas,
         c + Offset(-p.width / 2 + spacing / 2, dy - p.height / 2),
@@ -350,7 +363,7 @@ class _PostmarkPainter extends CustomPainter {
       p.dispose();
     }
 
-    text('SAVED', 11, -3, 0.8);
+    text(word, 11, -3, 0.8);
     text(date, 7.5, 9, 0.8);
 
     line.strokeWidth = 2.2;
@@ -365,8 +378,8 @@ class _PostmarkPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PostmarkPainter old) =>
-      old.ink != ink || old.date != date;
+  bool shouldRepaint(PostmarkPainter old) =>
+      old.ink != ink || old.date != date || old.word != word;
 }
 
 // ------------------------------------------------------------------ 2: every place on one map

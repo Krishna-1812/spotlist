@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import '../haptics.dart';
 import '../theme.dart';
@@ -12,11 +13,41 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
-  final _pages = PageController();
-  int page = 0;
+class _OnboardingScreenState extends State<OnboardingScreen>
+    with SingleTickerProviderStateMixin {
+  // A long run of pages, so the three scenes go round and round in either direction.
+  static const _start = 3000;
+  final _pages = PageController(initialPage: _start);
+  int page = _start;
   bool _auth = false; // showing the sign-in page
   bool _authSignIn = false; // opened from "Sign in" rather than "Get started"
+
+  /// How long each scene has before the next slides in; the bar under the words fills as it runs.
+  late final _dwell =
+      AnimationController(vsync: this, duration: const Duration(seconds: 4))
+        ..addStatusListener((st) {
+          if (st == AnimationStatus.completed && mounted && !_auth) {
+            _pages.nextPage(
+              duration: const Duration(milliseconds: 650),
+              curve: Curves.easeInOutCubic,
+            );
+          }
+        });
+
+  int get _scene => page % _introPages.length;
+
+  /// Scenes move on by themselves unless motion is turned down or a screen reader is reading them.
+  bool get _cycles {
+    final mq = MediaQuery.of(context);
+    return !mq.disableAnimations && !mq.accessibleNavigation;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_cycles && !_auth && !_dwell.isAnimating) _dwell.forward(from: 0);
+    if (!_cycles) _dwell.stop();
+  }
 
   static const _introPages = [
     (
@@ -35,24 +66,45 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void _openAuth({required bool signIn}) {
     Haptics.select();
+    _dwell.stop();
     setState(() {
       _auth = true;
       _authSignIn = signIn;
     });
   }
 
+  void _closeAuth() {
+    Haptics.select();
+    setState(() => _auth = false);
+    if (_cycles) _dwell.forward(from: 0);
+  }
+
+  bool _swiping = false;
+
+  /// A swipe takes over from the timer; it picks up again once the page settles.
+  bool _onScroll(ScrollNotification n) {
+    if (n is UserScrollNotification) {
+      _swiping = n.direction != ScrollDirection.idle;
+      if (_swiping) {
+        _dwell.stop();
+      } else if (_cycles && !_auth) {
+        _dwell.forward(from: 0);
+      }
+    }
+    return false;
+  }
+
   @override
   void dispose() {
+    _dwell.dispose();
     _pages.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => PopScope(
+    // the sign-in page steps back through its own stages (see AuthView), then here
     canPop: !_auth,
-    onPopInvokedWithResult: (popped, _) {
-      if (!popped && _auth) setState(() => _auth = false);
-    },
     child: AnimatedSwitcher(
       duration: const Duration(milliseconds: 420),
       switchInCurve: Curves.easeOutCubic,
@@ -68,165 +120,206 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ? AuthView(
               key: ValueKey('auth$_authSignIn'),
               signIn: _authSignIn,
-              onBack: () {
-                Haptics.select();
-                setState(() => _auth = false);
-              },
+              onBack: _closeAuth,
             )
           : KeyedSubtree(key: const ValueKey('intro'), child: _intro(context)),
     ),
   );
 
-  /// One welcome page: its picture, scaled to the room left once the words have theirs, then the words.
-  Widget _introPage(BuildContext context, int i) {
-    final (title, body) = _introPages[i];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 8, 28, 8),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final h = (box.maxHeight - 230).clamp(
-            150.0,
-            WelcomeScene.size.height,
-          );
-          return Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              SizedBox(
-                width: box.maxWidth,
-                height: h,
-                child: FittedBox(child: WelcomeScene(index: i)),
+  /// The welcome: one page whose three scenes take turns, each with its words. Swipe to move them along.
+  Widget _intro(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 14, 16, 0),
+              child: Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: brand,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(
+                      Icons.location_on_rounded,
+                      color: Colors.white,
+                      size: 21,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text('Spotlist', style: display(23, weight: FontWeight.w800)),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: () => _openAuth(signIn: true),
+                    child: const Text(
+                      'Sign in',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 30),
-              // room for two lines on every page, so the picture stays put as you swipe
-              Container(
-                constraints: BoxConstraints(
-                  minHeight:
-                      MediaQuery.textScalerOf(context).scale(36) * 1.08 * 2,
-                ),
-                alignment: Alignment.bottomCenter,
-                child: Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: display(36, weight: FontWeight.w800),
-                ),
+            ),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  // the picture gets what the words leave
+                  final h = (box.maxHeight - 190).clamp(
+                    120.0,
+                    WelcomeScene.size.height,
+                  );
+                  return NotificationListener<ScrollNotification>(
+                    onNotification: _onScroll,
+                    child: PageView.builder(
+                      controller: _pages,
+                      onPageChanged: (i) {
+                        // a swipe gets a tick; the timer moves on quietly
+                        if (_swiping) {
+                          Haptics.select();
+                        }
+                        setState(() => page = i);
+                        if (_cycles && !_auth && !_swiping) {
+                          _dwell.forward(from: 0);
+                        }
+                      },
+                      itemBuilder: (context, i) =>
+                          _scenePage(context, i % _introPages.length, h),
+                    ),
+                  );
+                },
               ),
-              const SizedBox(height: 14),
-              Text(
-                body,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16,
-                  color: Theme.of(context).hintColor,
-                  height: 1.5,
-                ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 4, 24, 18),
+              child: Column(
+                children: [
+                  _Progress(
+                    count: _introPages.length,
+                    at: _scene,
+                    run: _dwell,
+                    onTap: (i) => _pages.animateToPage(
+                      page - _scene + i,
+                      duration: const Duration(milliseconds: 500),
+                      curve: Curves.easeInOutCubic,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  MainButton(
+                    label: 'Get started',
+                    icon: Icons.arrow_forward_rounded,
+                    onTap: () => _openAuth(signIn: false),
+                  ),
+                ],
               ),
-            ],
-          );
-        },
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _intro(BuildContext context) {
-    final theme = Theme.of(context);
-    final last = page == _introPages.length - 1;
-    return Scaffold(
-      body: Stack(
+  /// One scene and its words. The words keep room for two lines, so the picture stays put as they change.
+  Widget _scenePage(BuildContext context, int i, double pictureHeight) {
+    final (title, body) = _introPages[i];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 4, 28, 0),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          SafeArea(
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: brand,
-                          borderRadius: BorderRadius.circular(11),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.14),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
+          SizedBox(
+            height: pictureHeight,
+            child: FittedBox(child: WelcomeScene(index: i)),
+          ),
+          const SizedBox(height: 26),
+          Container(
+            constraints: BoxConstraints(
+              minHeight: MediaQuery.textScalerOf(context).scale(34) * 1.08 * 2,
+            ),
+            alignment: Alignment.bottomCenter,
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              style: display(34, weight: FontWeight.w800),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            body,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 15.5,
+              color: Theme.of(context).hintColor,
+              height: 1.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Where the welcome is: a short bar per scene. Scenes already seen are full, the one showing fills as its time
+/// runs. Tap a bar to go to its scene.
+class _Progress extends StatelessWidget {
+  final int count, at;
+  final Animation<double> run;
+  final ValueChanged<int> onTap;
+  const _Progress({
+    required this.count,
+    required this.at,
+    required this.run,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final track = theme.colorScheme.onSurface.withValues(alpha: 0.12);
+    return Semantics(
+      label: 'Scene ${at + 1} of $count',
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (var i = 0; i < count; i++)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onTap(i),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 3,
+                  vertical: 10,
+                ),
+                child: SizedBox(
+                  width: 34,
+                  height: 5,
+                  child: AnimatedBuilder(
+                    animation: run,
+                    builder: (context, _) {
+                      final fill = i < at
+                          ? 1.0
+                          : i == at
+                          ? (run.isAnimating || run.value > 0 ? run.value : 1.0)
+                          : 0.0;
+                      return ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: Stack(
+                          children: [
+                            Positioned.fill(child: ColoredBox(color: track)),
+                            FractionallySizedBox(
+                              widthFactor: fill,
+                              heightFactor: 1,
+                              child: const ColoredBox(color: brand),
                             ),
                           ],
                         ),
-                        child: const Icon(
-                          Icons.location_on_rounded,
-                          color: Colors.white,
-                          size: 21,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        'Spotlist',
-                        style: display(23, weight: FontWeight.w800),
-                      ),
-                      const Spacer(),
-                      TextButton(
-                        onPressed: () => _openAuth(signIn: true),
-                        child: const Text(
-                          'Sign in',
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: PageView(
-                    controller: _pages,
-                    onPageChanged: (i) {
-                      Haptics.select();
-                      setState(() => page = i);
+                      );
                     },
-                    children: [
-                      for (var i = 0; i < _introPages.length; i++)
-                        _introPage(context, i),
-                    ],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-                  child: Row(
-                    children: [
-                      for (var i = 0; i < _introPages.length; i++)
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeOutCubic,
-                          margin: const EdgeInsets.only(right: 6),
-                          width: i == page ? 26 : 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: i == page
-                                ? brand
-                                : theme.colorScheme.onSurface.withValues(
-                                    alpha: 0.15,
-                                  ),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
-                      const Spacer(),
-                      MainButton(
-                        expand: false,
-                        label: last ? 'Get started' : 'Next',
-                        icon: Icons.arrow_forward_rounded,
-                        onTap: last
-                            ? () => _openAuth(signIn: false)
-                            : () => _pages.nextPage(
-                                duration: const Duration(milliseconds: 400),
-                                curve: Curves.easeOutCubic,
-                              ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
         ],
       ),
     );

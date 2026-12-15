@@ -134,7 +134,7 @@ Every push that touches `app/` runs two workflows (or start them by hand from th
 | `.github/workflows/android.yml` | Linux | `flutter analyze --no-fatal-infos`, `flutter test`, release APK, then opens it on an API 35 emulator (`app/tool/ci/android_smoke.sh`): screenshot, and fails on a crash or `E/flutter` in the log. Then the full device test (below). |
 | `.github/workflows/ios.yml` | macOS (`macos-26`) | Simulator debug build opened on the newest iPhone simulator (`app/tool/ci/ios_smoke.sh`) with a screenshot and a check that the share extension's version matches the app's, then the full device test, then an unsigned release build (`--no-codesign`) to prove the release target and share extension compile. |
 
-The full device test is `app/integration_test/app_flow_test.dart`: welcome pages, a new account ("Skip for now"),
+The full device test is `app/integration_test/app_flow_test.dart`: the welcome page, a new account (a name on the passport),
 saving a Google Maps link (Eiffel Tower), the place on the map, a new list, Settings, then deleting the account,
 with a screenshot at each step (`screens/flow/` on the screens branches). It runs against a throwaway server started
 on the runner (`app/tool/ci/start_test_server.sh`: empty database, no Claude or Apify keys), never the live one.

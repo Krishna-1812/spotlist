@@ -74,15 +74,27 @@ read in `backend/app/*.py`): spend limits `SPOTLIST_DIG_DAILY` (15/person), `SPO
 `SPOTLIST_LINKS_DAILY` (100), `SPOTLIST_CHAT_DAILY` (60/person), `SPOTLIST_CHAT_DAILY_ALL` (1500); model
 `SPOTLIST_MODEL` (default `claude-opus-5-5`), `SPOTLIST_EFFORT` / `SPOTLIST_CHAT_EFFORT` (default low); Google
 sign-in `SPOTLIST_GOOGLE_WEB_CLIENT_ID`, `..._IOS_...`, `..._ANDROID_...`; email codes `RESEND_API_KEY` or
-`SPOTLIST_SMTP_*` + `SPOTLIST_MAIL_FROM`; `SPOTLIST_SECRET`, `SPOTLIST_OPERATOR`. `GOOGLE_PLACES_API_KEY` is only in
-the local `.env`, so production uses OpenStreetMap.
+`SPOTLIST_SMTP_*` + `SPOTLIST_MAIL_FROM`; `SPOTLIST_SECRET`, `SPOTLIST_OPERATOR`.
 
-Map tiles: without settings the app draws OpenStreetMap's own tiles, recoloured to its palette. Those servers are for
-light use only, so move to a map provider before many people use the app: set `SPOTLIST_TILES_URL` (a template with
-`{z}`, `{x}`, `{y}`, and `{r}` for sharp tiles), `SPOTLIST_TILES_URL_DARK` (the provider's dark style) and
-`SPOTLIST_TILES_ATTRIBUTION` (the credit it asks for). Phones pick them up at their next launch, with no app update.
-A key in the URL reaches every phone, as with any map provider, so restrict it to the app in the provider's dashboard.
-See `backend/app/maptiles.py`.
+Google Maps Platform (two keys, one Cloud project, both set as Railway variables; until they are, production uses
+OpenStreetMap for both, as before):
+- `GOOGLE_PLACES_API_KEY`: allowed only "Places API (New)". Stays on the server. Matching asks for the Pro tier's
+  fields only; rating, hours, phone and website are fetched live when a place is opened (`/api/places/{id}/live`,
+  300 a person a day) and never stored, as Google's terms ask. Google pins are renewed every 25 days (coordinates
+  may be kept 30). See `backend/app/places.py`.
+- `GOOGLE_MAPS_TILES_KEY`: allowed only "Map Tiles API". It travels in every tile URL, so every signed-in phone can
+  see it: give it nothing else, and cap its daily tiles in the Cloud console (the free allowance is 100,000 tiles a
+  month). `SPOTLIST_MAP_REGION` (default `IN`) sets whose borders and names the map shows. The server makes one
+  Google session per theme (styled to the app's palette, kept in the `meta` table across deploys) and only signed-in
+  people get it. See `backend/app/maptiles.py`.
+- Google's terms ask that Places data shown on a map is shown on a Google map, so set both together.
+- Every Google map shows Google's official "Google Maps" logo (`app/assets/google/`, unaltered, 16 to 19 points high,
+  10 points clear) and the data credit Google returns for the view (`MapCredits` / `MapCreditFeed` in `lib/ui.dart`).
+
+Other map tiles: without Google's key, the app draws OpenStreetMap's own tiles, recoloured to its palette. Those
+servers are for light use only. Another provider can be set with `SPOTLIST_TILES_URL` (a template with `{z}`, `{x}`,
+`{y}`, and `{r}` for sharp tiles), `SPOTLIST_TILES_URL_DARK` and `SPOTLIST_TILES_ATTRIBUTION`. Phones pick the map
+setup up at launch and after signing in, with no app update.
 
 ## 4. Secrets: where they are (never print, paste or commit them)
 
@@ -199,6 +211,8 @@ flow; the test fakes the share plugin and location there.
   Anything filled that carries white words (buttons, the selected chip, chat bubbles, badges) is `brandDeep`, day
   and night: white on the bright mint reads at only 2.6:1. Bright mint is for marks, stamps and tints.
 - Maps: OpenStreetMap tiles under ONE ColorFiltered around the whole TileLayer (per-tile filtering broke mini maps).
+  Google's tiles come styled by the server and are shown as they are, with `MapCredits` last in each map's children.
+- Anything that animates forever sits in its own `RepaintBoundary`, so the screen around it isn't redrawn each frame.
 - Not yet restyled to the stamp look: sign-in, Import, vote and recap screens.
 
 ## 8. The owner's rules (follow every time)
@@ -214,7 +228,8 @@ flow; the test fakes the share plugin and location there.
 5. British spelling in the app (locale `en_GB`: "favourite", "licences").
 6. Errors shown to people go through `friendlyError()` / `ApiException` (`lib/api.dart`), never raw `e.toString()`.
 7. Never print or paste secrets; never put the owner's email on public pages without asking.
-8. Only the Google "G" may appear as a third-party logo (on the Google button). No Instagram or other logos.
+8. Only the Google "G" may appear as a third-party logo (on the Google button). No Instagram or other logos. The one
+   exception: Google's terms require the "Google Maps" logo on maps drawn from Google's tiles (section 3).
 9. Check changes on the iPhone simulator and the Android emulator before saying they're done, and say plainly what
    wasn't checked.
 10. Ask before anything destructive or outward-facing (deleting data, deploying something risky, messaging people).
@@ -233,8 +248,7 @@ flow; the test fakes the share plugin and location there.
 - Not verified: WhatsApp rendering the invite preview; a fresh reel save showing "Filed in" on production; the
   Instagram export import against a real export.
 - Turn on Railway's own volume backups (the app's copies live on the same disk).
-- Before opening to strangers: paid map tiles and place search (OpenStreetMap's free servers are for light use),
-  possibly Postgres instead of SQLite.
+- Before opening to strangers: set the two Google keys (section 3), possibly Postgres instead of SQLite.
 - Railway warns that `railway.json` (config as code) stops being read on 2027-01-01: migrate with
   `railway config migrate` before then.
 

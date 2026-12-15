@@ -18,5 +18,18 @@ SCREENSHOT_DIR="$OUT" flutter drive \
   --use-application-binary="$APK" \
   -d emulator-5554 2>&1 | tee "$OUT/flow.txt" || status=$?
 adb logcat -d > "$OUT/flow-logcat.txt"
-grep -nE "FATAL EXCEPTION" "$OUT/flow-logcat.txt" && status=1
+found=0
+bash "$(dirname "$0")/android_crashes.sh" "$OUT/flow-logcat.txt" > "$OUT/flow-errors.txt" || found=$?
+case $found in
+  0)
+    echo "::error::The log shows Spotlist crashing (see flow-errors.txt)"
+    head -40 "$OUT/flow-errors.txt"
+    status=1
+    ;;
+  1) rm -f "$OUT/flow-errors.txt" ;;
+  *)
+    echo "::error::Couldn't read the emulator's log"
+    status=1
+    ;;
+esac
 exit $status

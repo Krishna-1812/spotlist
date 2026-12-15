@@ -53,6 +53,7 @@ class ShareWorker(context: Context, params: WorkerParameters) : Worker(context, 
             when {
                 code in 200..299 -> Result.success()
                 code == 401 -> done("Open Spotlist and sign in again to save links.")
+                code == 408 || code == 429 -> again() // busy for now: try again a little later
                 code in 400..499 -> done(detail(answer) ?: "Spotlist couldn't save that link.")
                 else -> again()
             }

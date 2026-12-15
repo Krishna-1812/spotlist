@@ -375,10 +375,18 @@ class AppState extends ChangeNotifier {
 
   /// Coming back to the app: catch up quietly if it has been a while, so requests and friends' saves are current.
   Future<void> refreshIfStale() async {
-    if (me == null ||
-        DateTime.now().difference(_lastRefresh) < const Duration(minutes: 1))
+    if (me == null) return;
+    if (DateTime.now().difference(_lastRefresh) >= const Duration(minutes: 1)) {
+      await refreshAll();
       return;
-    await refreshAll();
+    }
+    // Back within the minute, perhaps from sharing a reel to Spotlist without leaving Instagram: one light look
+    // for links saved meanwhile, and the full refresh only if there are any.
+    try {
+      final now = await api.links();
+      final known = {for (final l in links) l.id};
+      if (now.any((l) => !known.contains(l.id))) await refreshAll();
+    } catch (_) {}
   }
 
   Future<void> refreshAll() async {

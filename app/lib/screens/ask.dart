@@ -3219,7 +3219,7 @@ class _AskSparkState extends State<AskSpark>
             height: s,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: brand,
+              color: brandDeep,
               boxShadow: widget.glow
                   ? [
                       BoxShadow(

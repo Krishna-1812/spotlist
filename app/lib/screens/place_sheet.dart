@@ -856,6 +856,7 @@ class _SourceThumb extends StatelessWidget {
                   Image.network(
                     s.thumbnailUrl,
                     fit: BoxFit.cover,
+                    cacheWidth: thumbDecodeWidth(context, _size),
                     errorBuilder: (_, _, _) => tile(),
                   ),
                   if (video)

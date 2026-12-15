@@ -1266,6 +1266,7 @@ class _PostPreview extends StatelessWidget {
                   : Image.network(
                       s.thumbnailUrl,
                       fit: BoxFit.cover,
+                      cacheWidth: thumbDecodeWidth(context, 90),
                       errorBuilder: (_, _, _) => Container(
                         color: brand.withValues(alpha: 0.12),
                         child: const Icon(

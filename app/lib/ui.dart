@@ -1765,3 +1765,9 @@ class HeaderButton extends StatelessWidget {
     );
   }
 }
+
+/// The width to decode a post's cover at for a small tile: a reel's cover is about 1080 px wide and these tiles
+/// are under 100 points, so decoding it whole wastes memory and stalls a scrolling list. Twice the tile keeps a
+/// wide video cover sharp under BoxFit.cover.
+int thumbDecodeWidth(BuildContext context, double side) =>
+    (side * 2 * MediaQuery.devicePixelRatioOf(context)).round();

@@ -1486,6 +1486,7 @@ class _FailureRow extends StatelessWidget {
                   ? Image.network(
                       f.thumbnailUrl,
                       fit: BoxFit.cover,
+                      cacheWidth: thumbDecodeWidth(context, 48),
                       errorBuilder: (_, _, _) =>
                           Container(color: hint.withValues(alpha: 0.15)),
                     )

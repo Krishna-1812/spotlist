@@ -1307,13 +1307,16 @@ class ListsScreen extends StatelessWidget {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-              child: Text(
-                'Map data $mapAttribution',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Theme.of(context).hintColor,
-                  fontSize: TextSize.tiny,
-                  fontWeight: FontWeight.w600,
+              child: ValueListenableBuilder<MapStyle>(
+                valueListenable: mapStyle, // the tiles can change after sign-in
+                builder: (context, style, _) => Text(
+                  'Map data ${style.attribution}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Theme.of(context).hintColor,
+                    fontSize: TextSize.tiny,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
@@ -1338,16 +1341,26 @@ class _ListIdeas extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    // the city with the most saves gets a list of its own
+    // the city with the most saves gets a list of its own; on a tie, the city of the first save (usually home)
     final byCity = <String, int>{};
+    final first = <String, double>{};
     for (final p in places) {
-      if (p.city.isNotEmpty) byCity[p.city] = (byCity[p.city] ?? 0) + 1;
+      if (p.city.isEmpty) continue;
+      byCity[p.city] = (byCity[p.city] ?? 0) + 1;
+      final at = p.createdAt ?? double.infinity;
+      if (at < (first[p.city] ?? double.infinity)) first[p.city] = at;
     }
     final city = byCity.isEmpty
         ? null
-        : (byCity.entries.toList()..sort((a, b) => b.value - a.value))
-              .first
-              .key;
+        : (byCity.keys.toList()..sort((a, b) {
+                final more = byCity[b]! - byCity[a]!;
+                return more != 0
+                    ? more
+                    : (first[a] ?? double.infinity).compareTo(
+                        first[b] ?? double.infinity,
+                      );
+              }))
+              .first;
     final taken = {for (final c in lists) c.title.trim().toLowerCase()};
     final ideas = [
       if (city != null) ('🗺️', 'Best of $city'),

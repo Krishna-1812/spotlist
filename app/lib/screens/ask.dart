@@ -988,7 +988,7 @@ class _AskScreenState extends State<AskScreen> {
                   icon: Icons.mic_rounded,
                   title: 'Say it',
                   sub: 'Ask out loud',
-                  tone: brand,
+                  tone: brandDeep, // carries a white mic
                   onTap: _startVoice,
                 ),
               ),

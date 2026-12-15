@@ -456,7 +456,10 @@ class _ChoiceCard extends StatelessWidget {
                     Text(
                       tag!.toUpperCase(),
                       style: TextStyle(
-                        color: color,
+                        color: inkOf(
+                          color,
+                          dark: theme.brightness == Brightness.dark,
+                        ),
                         fontWeight: FontWeight.w900,
                         fontSize: TextSize.tiny,
                         letterSpacing: 0.8,

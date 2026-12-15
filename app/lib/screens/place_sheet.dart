@@ -572,7 +572,11 @@ class _TicketTop extends StatelessWidget {
     final p = place;
     final theme = Theme.of(context);
     final hint = theme.hintColor;
-    final tc = typeColor(p.type);
+    // the kind's deep ink: the bright colour is too faint for small capitals on the ticket's tint
+    final tc = typeInk(
+      p.type,
+      dark: Theme.of(context).brightness == Brightness.dark,
+    );
     // a fact never breaks inside itself; a long line wraps after a dot
     final dot = TextSpan(
       text: '$_nb$_nb·  ',
@@ -585,11 +589,7 @@ class _TicketTop extends StatelessWidget {
             TextSpan(
               text: hours!.lead,
               style: TextStyle(
-                color: switch (hours!.kind) {
-                  OpenKind.open => leaf,
-                  OpenKind.closingSoon || OpenKind.openingSoon => attention,
-                  _ => rose,
-                },
+                color: openColour(context, hours!.kind),
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -1188,11 +1188,7 @@ class _HoursRowState extends State<_HoursRow> {
                   text: s.lead,
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
-                    color: switch (s.kind) {
-                      OpenKind.open => leaf,
-                      OpenKind.closingSoon || OpenKind.openingSoon => attention,
-                      _ => rose,
-                    },
+                    color: openColour(context, s.kind),
                   ),
                 ),
               if (s.lead.isNotEmpty && s.rest.isNotEmpty)
@@ -1430,3 +1426,10 @@ class _FriendsWhoSaved extends StatelessWidget {
     );
   }
 }
+
+/// Open, closing soon or closed, in words dark enough to read on the ticket's tint (lighter at night).
+Color openColour(BuildContext context, OpenKind kind) => inkOf(switch (kind) {
+  OpenKind.open => leaf,
+  OpenKind.closingSoon || OpenKind.openingSoon => attention,
+  _ => rose,
+}, dark: Theme.of(context).brightness == Brightness.dark);

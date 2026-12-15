@@ -62,12 +62,13 @@ const typeIcons = <String, IconData>{
 
 IconData typeIcon(String type) => typeIcons[type] ?? typeIcons['other']!;
 
+/// A colour made deep enough for small words or an icon on a tint of itself, or on a card (lighter at night).
+Color inkOf(Color c, {required bool dark}) =>
+    Color.lerp(c, dark ? Colors.white : Colors.black, dark ? 0.3 : 0.32)!;
+
 /// A kind's colour made deep enough to draw its icon on a tint of itself.
-Color typeInk(String type, {required bool dark}) => Color.lerp(
-  typeColor(type),
-  dark ? Colors.white : Colors.black,
-  dark ? 0.3 : 0.24,
-)!;
+Color typeInk(String type, {required bool dark}) =>
+    inkOf(typeColor(type), dark: dark);
 
 /// A flat, muted colour for anything with a name (lists, avatars). Same name, same colour.
 Color nameColor(String seed) {
@@ -170,7 +171,8 @@ ThemeData buildTheme(Brightness b) {
     seedColor: brand,
     brightness: b,
     primary: dark ? const Color(0xFF5BE0B5) : brandDeep,
-    onPrimary: Colors.white,
+    // the night primary is a light mint: what sits on it is dark, so it reads
+    onPrimary: dark ? const Color(0xFF00382A) : Colors.white,
     secondary: aqua,
     surface: card,
     onSurface: fg,

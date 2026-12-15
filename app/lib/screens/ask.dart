@@ -1772,7 +1772,7 @@ class _RoundButton extends StatelessWidget {
           height: 46,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: filled ? brand : on.withValues(alpha: 0.07),
+            color: filled ? brandDeep : on.withValues(alpha: 0.07),
             shape: BoxShape.circle,
             boxShadow: filled
                 ? [

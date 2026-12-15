@@ -477,7 +477,7 @@ class _MapScene extends StatelessWidget {
                     width: 24,
                     height: 24,
                     decoration: const BoxDecoration(
-                      color: brand,
+                      color: brandDeep,
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
@@ -896,7 +896,7 @@ class _FriendsScene extends StatelessWidget {
                               width: 36,
                               height: 36,
                               decoration: const BoxDecoration(
-                                color: brand,
+                                color: brandDeep,
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(

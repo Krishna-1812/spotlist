@@ -109,7 +109,7 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
             width: 40,
             height: 40,
             decoration: const BoxDecoration(
-              color: brand,
+              color: brandDeep,
               shape: BoxShape.circle,
             ),
             child: const Icon(

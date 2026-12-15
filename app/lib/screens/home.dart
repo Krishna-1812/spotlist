@@ -656,7 +656,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                             width: 36,
                             height: 36,
                             decoration: const BoxDecoration(
-                              color: brand,
+                              color: brandDeep,
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
@@ -1240,6 +1240,10 @@ class _FilterChip extends StatelessWidget {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final c = color == ink && dark ? Colors.white : color;
+    // white words need a deep fill: a kind's colour darkened the way its ink is
+    final fill = c == Colors.white || c == ink
+        ? c
+        : Color.lerp(c, Colors.black, 0.32)!;
     final fg = selected
         ? (c == Colors.white ? ink : Colors.white)
         : theme.colorScheme.onSurface;
@@ -1255,10 +1259,10 @@ class _FilterChip extends StatelessWidget {
             curve: Curves.easeOut,
             padding: const EdgeInsets.symmetric(horizontal: 13),
             decoration: BoxDecoration(
-              color: selected ? c : theme.colorScheme.surface,
+              color: selected ? fill : theme.colorScheme.surface,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: selected ? c : theme.colorScheme.outlineVariant,
+                color: selected ? fill : theme.colorScheme.outlineVariant,
                 width: 1.3,
               ),
               boxShadow: selected

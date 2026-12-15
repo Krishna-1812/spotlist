@@ -126,7 +126,7 @@ Future<void> showAddToListSheet(
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: brand,
+                  color: brandDeep,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(Icons.add_rounded, color: Colors.white),

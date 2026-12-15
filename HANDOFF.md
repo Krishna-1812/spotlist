@@ -88,6 +88,9 @@ OpenStreetMap for both, as before):
   Google session per theme (styled to the app's palette, kept in the `meta` table across deploys) and only signed-in
   people get it. See `backend/app/maptiles.py`.
 - Google's terms ask that Places data shown on a map is shown on a Google map, so set both together.
+- Known gap, kept on purpose: strictly, Google's terms let only place IDs be kept for good, but each place's name and
+  address are still stored. The owner chose on 2026-12-15 to accept that small risk while the app is only for him and
+  friends. Revisit before opening it to the public (keep the person's own name for a place, fetch Google's when shown).
 - Every Google map shows Google's official "Google Maps" logo (`app/assets/google/`, unaltered, 16 to 19 points high,
   10 points clear) and the data credit Google returns for the view (`MapCredits` / `MapCreditFeed` in `lib/ui.dart`).
 

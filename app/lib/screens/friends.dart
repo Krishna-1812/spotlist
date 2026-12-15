@@ -2094,7 +2094,7 @@ class _ListChip extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected
-                ? brand
+                ? brandDeep
                 : theme.colorScheme.surfaceContainerHighest.withValues(
                     alpha: 0.8,
                   ),

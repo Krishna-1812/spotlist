@@ -730,3 +730,15 @@ def test_config_gives_the_map_tiles(client, monkeypatch):
     for bad in ("http://tiles.example.com/{z}/{x}/{y}.png", "https://tiles.example.com/map.png", "javascript:x"):
         monkeypatch.setenv("SPOTLIST_TILES_URL", bad)
         assert client.get("/api/config").json()["map"]["url"] == "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+
+
+def test_map_provider_types_become_spotlist_kinds():
+    from app.main import _kind_from_provider as k
+    assert k("garden") == "nature"            # OpenStreetMap: leisure=garden (Lalbagh)
+    assert k("park") == "nature"
+    assert k("indian_restaurant") == "restaurant"
+    assert k("coffee_shop") == "cafe"
+    assert k("ice_cream_shop") == "food"
+    assert k("cocktail_bar") == "bar"
+    assert k("car_park") == "other"
+    assert k("") == "other"

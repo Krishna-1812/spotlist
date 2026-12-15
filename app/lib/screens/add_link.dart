@@ -466,7 +466,7 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
                 for (final (i, t) in const [
                   'Open a reel, video or place in its app',
                   'Tap Share',
-                  'Pick Spotlist. It lands here on its own.',
+                  'Pick Spotlist. It saves in the background, so you can keep scrolling.',
                 ].indexed)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 9),
@@ -476,7 +476,7 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
                           width: 24,
                           height: 24,
                           decoration: const BoxDecoration(
-                            color: brand,
+                            color: brandDeep,
                             shape: BoxShape.circle,
                           ),
                           alignment: Alignment.center,
@@ -523,8 +523,11 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
     final reachedWeb = stage == 'web' || checked.containsKey('web');
     final sorting = stage == 'sorting';
     final digging = reachedComments || reachedWeb;
+    // a Google Maps link has no post or caption: it is one pin, so say so
+    final map = l?.kind == 'google_maps';
     String captionDone() {
       final f = checked['caption']?.found ?? 0;
+      if (map) return f > 0 ? 'Found it' : "The link doesn't name the place";
       if (f > 0) return f == 1 ? 'Found 1 place' : 'Found $f places';
       return "The caption doesn't name the place";
     }
@@ -548,7 +551,11 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 300),
           child: Text(
-            digging ? 'Digging a little deeper…' : 'Finding the places…',
+            digging
+                ? 'Digging a little deeper…'
+                : map
+                ? 'Finding the place…'
+                : 'Finding the places…',
             key: ValueKey(digging),
             textAlign: TextAlign.center,
             style: display(TextSize.heading, weight: FontWeight.w800),
@@ -558,6 +565,8 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
         Text(
           digging
               ? "This post doesn't say where it is, so we're checking where creators usually share it."
+              : map
+              ? 'Reading the map link and pinning the place.'
               : 'Reading the post and pinning everything it mentions.',
           textAlign: TextAlign.center,
           style: TextStyle(color: hint, height: 1.45, fontSize: TextSize.body),
@@ -571,12 +580,14 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
         const SizedBox(height: 6),
         _StepRow(
           icon: Icons.notes_rounded,
-          title: 'Reading the caption',
+          title: map ? 'Reading the map link' : 'Reading the caption',
           state: checked.containsKey('caption')
               ? _StepState.done
               : _StepState.active,
           detail: checked.containsKey('caption')
               ? captionDone()
+              : map
+              ? 'Looking for the name and the pin'
               : 'Looking for names, areas and addresses',
           last: !reachedComments && !reachedWeb && !sorting,
         ),

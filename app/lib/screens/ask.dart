@@ -948,7 +948,10 @@ class _AskScreenState extends State<AskScreen> {
           child: Text(
             'ASK YOUR MAP',
             textAlign: TextAlign.center,
-            style: tagStyle(context, color: brand),
+            style: tagStyle(
+              context,
+              color: Theme.of(context).colorScheme.primary,
+            ),
           ),
         ),
         const SizedBox(height: 8),
@@ -966,7 +969,7 @@ class _AskScreenState extends State<AskScreen> {
           child: Text(
             n == 0
                 ? 'Save a few reels first, then ask me to find them, compare them or plan a day out.'
-                : 'I know ${n == 1 ? 'your saved place' : 'all $n of your places'}, what each post said and where it was found.',
+                : 'I know ${_knownPlaces(n)}, what each post said and where it was found.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: theme.hintColor,
@@ -1087,11 +1090,7 @@ class _AskScreenState extends State<AskScreen> {
                   ),
                 ),
                 const Spacer(),
-                TextButton(
-                  onPressed: _history,
-                  style: TextButton.styleFrom(foregroundColor: brand),
-                  child: const Text('See all'),
-                ),
+                TextButton(onPressed: _history, child: const Text('See all')),
               ],
             ),
           ),
@@ -1320,7 +1319,7 @@ class _AskScreenState extends State<AskScreen> {
                     vertical: 11,
                   ),
                   decoration: BoxDecoration(
-                    color: brand,
+                    color: brandDeep,
                     borderRadius: const BorderRadius.only(
                       topLeft: Radius.circular(22),
                       topRight: Radius.circular(22),
@@ -1395,10 +1394,7 @@ class _AskScreenState extends State<AskScreen> {
               onPressed: _busy ? null : _again,
               icon: const Icon(Icons.refresh_rounded, size: 18),
               label: const Text('Try again'),
-              style: TextButton.styleFrom(
-                foregroundColor: brand,
-                padding: EdgeInsets.zero,
-              ),
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
             ),
           ],
         ],
@@ -3326,3 +3322,10 @@ class _CursorState extends State<_Cursor> with SingleTickerProviderStateMixin {
     ),
   );
 }
+
+/// "your saved place", "both of your places", "all 12 of your places".
+String _knownPlaces(int n) => switch (n) {
+  1 => 'your saved place',
+  2 => 'both of your places',
+  _ => 'all $n of your places',
+};

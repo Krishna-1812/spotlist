@@ -258,7 +258,10 @@ ThemeData buildTheme(Brightness b) {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
     ),
     filledButtonTheme: FilledButtonThemeData(
+      // one green for every filled action, day and night: white words read on it at 6:1
       style: FilledButton.styleFrom(
+        backgroundColor: brandDeep,
+        foregroundColor: Colors.white,
         minimumSize: const Size(48, 54),
         shape: const StadiumBorder(),
         textStyle: TextStyle(

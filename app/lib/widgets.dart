@@ -410,7 +410,7 @@ class EvidenceCard extends StatelessWidget {
                             vertical: 1,
                           ),
                           decoration: BoxDecoration(
-                            color: brand,
+                            color: brandDeep,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: const Text(

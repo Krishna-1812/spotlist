@@ -249,7 +249,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                       vertical: 7,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: brand,
+                                      color: brandDeep,
                                       borderRadius: BorderRadius.circular(16),
                                     ),
                                     child: const Text(

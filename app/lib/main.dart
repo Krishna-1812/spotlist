@@ -31,6 +31,11 @@ void main() async {
   );
 }
 
+// Built once: the app rebuilds on every state change, and a fresh ThemeData each time makes Flutter compare
+// and animate between two equal themes.
+final _lightTheme = buildTheme(Brightness.light);
+final _darkTheme = buildTheme(Brightness.dark);
+
 class SpotlistApp extends StatefulWidget {
   const SpotlistApp({super.key});
   @override
@@ -343,8 +348,8 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
       locale: const Locale('en', 'GB'),
       supportedLocales: const [Locale('en', 'GB'), Locale('en', 'US')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
+      theme: _lightTheme,
+      darkTheme: _darkTheme,
       themeMode: s.themeMode,
       // Screens without an app bar (welcome, sign-in, splash) set no status bar style, and Android then draws
       // white icons on the light background. This default follows the theme; app bars and screens that set

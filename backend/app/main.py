@@ -54,7 +54,30 @@ TYPE_FROM_PROVIDER = {
     "museum": "attraction", "tourist_attraction": "attraction", "attraction": "attraction", "viewpoint": "attraction",
     "park": "nature", "beach": "nature", "national_park": "nature", "peak": "nature",
     "shopping_mall": "shopping", "store": "shopping", "market": "shopping",
+    # OpenStreetMap's words for the same kinds, for when there is no Google key
+    "garden": "nature", "botanical_garden": "nature", "nature_reserve": "nature", "hiking_area": "nature",
+    "lake": "nature", "waterfall": "nature", "zoo": "attraction", "aquarium": "attraction",
+    "monument": "attraction", "memorial": "attraction", "castle": "attraction", "palace": "attraction",
+    "fort": "attraction", "ruins": "attraction", "gallery": "attraction", "art_gallery": "attraction",
+    "place_of_worship": "attraction", "temple": "attraction", "historic_site": "attraction",
+    "food_court": "food", "biergarten": "bar", "confectionery": "food", "deli": "food",
+    "mall": "shopping", "department_store": "shopping", "marketplace": "shopping",
+    "guesthouse": "accommodation", "apartment": "accommodation", "theme_park": "activity",
+    "ice_cream_shop": "food", "dessert_shop": "food", "donut_shop": "food", "juice_shop": "food",
+    "chocolate_shop": "food", "tea_house": "cafe",
 }
+
+
+def _kind_from_provider(t: str) -> str:
+    """The Spotlist kind for a map provider's place type ("indian_restaurant" is a restaurant)."""
+    t = (t or "").lower()
+    if t in TYPE_FROM_PROVIDER:
+        return TYPE_FROM_PROVIDER[t]
+    for end, kind in (("_restaurant", "restaurant"), ("_cafe", "cafe"), ("_bar", "bar"), ("_shop", "shopping"),
+                      ("_store", "shopping"), ("_hotel", "accommodation")):
+        if t.endswith(end):
+            return kind
+    return "other"
 
 
 # ------------------------------------------------------------------ auth
@@ -772,7 +795,7 @@ def process_source(source_id: int, pasted: str = "", *, dig: bool = True) -> Non
                           event_hooks={"request": [netguard.guard]}) as http:
             if s["kind"] == "google_maps":
                 m = _maps_place(s["url"], hint, http)
-                found.append((m, TYPE_FROM_PROVIDER.get(m.primary_type, "other"), "", {}, locate.Evidence(via="maps")))
+                found.append((m, _kind_from_provider(m.primary_type), "", {}, locate.Evidence(via="maps")))
                 meta = {"title": hint.get("name") or m.name}
             elif s["kind"] == "screenshot":
                 meta = {"title": "Screenshot", "thumbnail_url": s["thumbnail_url"]}
@@ -990,7 +1013,7 @@ class ManualPlaceIn(BaseModel):
 def save_place(body: ManualPlaceIn, u=Depends(current_user)):
     m = places.Match(**body.model_dump())
     with db.session() as c:
-        pid = _upsert_place(c, u["id"], m, TYPE_FROM_PROVIDER.get(m.primary_type, "other"), "", {})
+        pid = _upsert_place(c, u["id"], m, _kind_from_provider(m.primary_type), "", {})
         return db.place_row(c.execute("SELECT * FROM places WHERE id = ?", (pid,)).fetchone())
 
 

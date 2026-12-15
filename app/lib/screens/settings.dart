@@ -303,7 +303,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: Icons.ios_share_rounded,
                     title: 'Share from any app',
                     subtitle:
-                        'In Instagram, TikTok, YouTube or Google Maps tap Share, then Spotlist.',
+                        'In Instagram, TikTok, YouTube or Google Maps tap Share, then Spotlist. It saves while you keep watching.',
                   ),
                 ],
               ),

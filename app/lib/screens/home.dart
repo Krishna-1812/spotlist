@@ -1073,8 +1073,8 @@ class _StartCard extends StatelessWidget {
             tilt: 3,
             title: 'Share it to Spotlist',
             body: apple
-                ? 'In Instagram, TikTok or YouTube, tap Share, then Spotlist. It may be under More.'
-                : 'In Instagram, TikTok or YouTube, tap Share, then Spotlist.',
+                ? 'In Instagram, TikTok or YouTube, tap Share, then Spotlist. It may be under More. You stay where you are.'
+                : 'In Instagram, TikTok or YouTube, tap Share, then Spotlist. You stay where you are.',
           ),
           line,
           _Way(

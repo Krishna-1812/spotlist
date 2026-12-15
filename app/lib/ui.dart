@@ -214,7 +214,7 @@ class MainButton extends StatelessWidget {
     this.busy = false,
     this.expand = true,
     this.height = 56,
-    this.color = brand,
+    this.color = brandDeep,
   });
 
   @override

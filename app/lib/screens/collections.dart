@@ -803,7 +803,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
               const Padding(
                 padding: EdgeInsets.only(top: 30),
                 child: EmptyState(
-                  emoji: '📌',
+                  icon: Icons.push_pin_rounded,
                   title: 'Nothing here yet',
                   body:
                       'Add places from your saves, or share links straight into this list.',
@@ -949,7 +949,7 @@ class ListsScreen extends StatelessWidget {
         if (lists.isEmpty)
           SliverToBoxAdapter(
             child: EmptyState(
-              emoji: '📒',
+              icon: Icons.bookmarks_rounded,
               title: 'Make your first list',
               body:
                   'Group saves into trips, cravings or date ideas, and plan them with friends.',

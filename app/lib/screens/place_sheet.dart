@@ -614,7 +614,6 @@ class _TicketTop extends StatelessWidget {
               Stamp.type(
                 context,
                 type: p.type,
-                emoji: p.emoji,
                 size: 62,
                 tilt: stampTilt(p.id, max: 5),
                 elevation: 1.5,

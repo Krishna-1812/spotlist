@@ -359,7 +359,7 @@ class _AvatarCluster extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget bubble(String emoji, Color g, double size) => Container(
+    Widget bubble(IconData icon, Color g, double size) => Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
@@ -378,7 +378,7 @@ class _AvatarCluster extends StatelessWidget {
         ],
       ),
       alignment: Alignment.center,
-      child: Text(emoji, style: TextStyle(fontSize: size * 0.42)),
+      child: Icon(icon, size: size * 0.44, color: Colors.white),
     );
     return SizedBox(
       height: 96,
@@ -389,14 +389,20 @@ class _AvatarCluster extends StatelessWidget {
           Positioned(
             left: 8,
             top: 18,
-            child: Floaty(lift: 4, child: bubble('🍜', nameColor('a1'), 64)),
+            child: Floaty(
+              lift: 4,
+              child: bubble(Icons.ramen_dining_rounded, nameColor('a1'), 64),
+            ),
           ),
           Positioned(
             right: 8,
             top: 18,
-            child: Floaty(lift: 5, child: bubble('🏝️', nameColor('c3'), 64)),
+            child: Floaty(
+              lift: 5,
+              child: bubble(Icons.beach_access_rounded, nameColor('c3'), 64),
+            ),
           ),
-          Floaty(lift: 6, child: bubble('☕', brand, 86)),
+          Floaty(lift: 6, child: bubble(Icons.local_cafe_rounded, brand, 86)),
         ],
       ),
     );
@@ -747,12 +753,7 @@ class _FeedCard extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Stamp.type(
-                              context,
-                              type: p.type,
-                              emoji: p.emoji,
-                              size: 28,
-                            ),
+                            Stamp.type(context, type: p.type, size: 28),
                             const SizedBox(width: 7),
                             ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 170),
@@ -1182,19 +1183,19 @@ class _ShareSettingsSheetState extends State<_ShareSettingsSheet> {
   static const options = [
     (
       'all',
-      '🗺️',
+      Icons.map_rounded,
       'All my saves',
       'Friends see every spot on your map, what you liked and where you\'ve been.',
     ),
     (
       'lists',
-      '📚',
+      Icons.bookmarks_rounded,
       'Only my lists',
       'Friends see the spots in your lists. Turn off any list in its menu to keep it to yourself.',
     ),
     (
       'none',
-      '🔒',
+      Icons.lock_rounded,
       'Nothing',
       'Stay friends, but your map is hidden. You can still see theirs.',
     ),
@@ -1247,7 +1248,7 @@ class _ShareSettingsSheetState extends State<_ShareSettingsSheet> {
             ),
           ),
           const SizedBox(height: 16),
-          for (final (mode, emoji, title, body) in options)
+          for (final (mode, icon, title, body) in options)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Pressable(
@@ -1277,9 +1278,16 @@ class _ShareSettingsSheetState extends State<_ShareSettingsSheet> {
                           color: theme.colorScheme.surface,
                           borderRadius: BorderRadius.circular(15),
                         ),
-                        child: Text(
-                          emoji,
-                          style: const TextStyle(fontSize: 22),
+                        child: Icon(
+                          icon,
+                          size: 22,
+                          color: mode == current
+                              ? (theme.brightness == Brightness.dark
+                                    ? brand
+                                    : brandDeep)
+                              : theme.colorScheme.onSurface.withValues(
+                                  alpha: 0.7,
+                                ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -1468,7 +1476,7 @@ class _FriendScreenState extends State<FriendScreen> {
               child: error == null
                   ? const CircularProgressIndicator(strokeWidth: 2.4)
                   : EmptyState(
-                      emoji: '🫥',
+                      icon: Icons.person_off_rounded,
                       title: error!,
                       body: 'Pull back and try again from your Friends tab.',
                       action: SoftButton(
@@ -1638,7 +1646,9 @@ class _FriendScreenState extends State<FriendScreen> {
                 if (places.isEmpty)
                   SliverToBoxAdapter(
                     child: EmptyState(
-                      emoji: d.friend.shares == 'none' ? '🔒' : '🌱',
+                      icon: d.friend.shares == 'none'
+                          ? Icons.lock_rounded
+                          : Icons.eco_rounded,
                       title: d.friend.shares == 'none'
                           ? '${d.friend.person.first} keeps their map private'
                           : 'Nothing here yet',

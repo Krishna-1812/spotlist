@@ -358,7 +358,7 @@ class _PastImport extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            Text(job.emoji, style: const TextStyle(fontSize: 26)),
+            _KindStamp(kind: job.kind, size: 42),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -877,10 +877,9 @@ class _PreviewSheetState extends State<_PreviewSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Center(
-              child: Text(
-                nothing ? '👌' : j.emoji,
-                style: const TextStyle(fontSize: 54),
-              ),
+              child: nothing
+                  ? const _KindStamp(kind: 'done', size: 72)
+                  : _KindStamp(kind: j.kind, size: 72),
             ),
             const SizedBox(height: 8),
             Center(
@@ -1114,7 +1113,7 @@ class _ImportProgressScreenState extends State<ImportProgressScreen> {
           ? Center(
               child: error != null
                   ? EmptyState(
-                      emoji: '📡',
+                      icon: Icons.cloud_off_rounded,
                       title: "Couldn't load this import",
                       body: error!,
                     )
@@ -1533,6 +1532,41 @@ class _FailureRow extends StatelessWidget {
                   )
                 : TextButton(onPressed: onDig, child: const Text('Dig')),
         ],
+      ),
+    );
+  }
+}
+
+/// Where an import came from, as a mint stamp with that source's icon.
+class _KindStamp extends StatelessWidget {
+  final String kind;
+  final double size;
+  const _KindStamp({required this.kind, required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final deep = dark ? brand : brandDeep;
+    return Stamp(
+      size: size,
+      tilt: -3,
+      color: Color.alphaBlend(
+        brand.withValues(alpha: dark ? 0.22 : 0.13),
+        theme.colorScheme.surface,
+      ),
+      frame: deep.withValues(alpha: 0.35),
+      child: Icon(
+        switch (kind) {
+          'instagram' => Icons.photo_camera_rounded,
+          'google' => Icons.map_rounded,
+          'screenshots' => Icons.image_rounded,
+          'links' => Icons.link_rounded,
+          'done' => Icons.check_rounded,
+          _ => Icons.inventory_2_rounded,
+        },
+        size: size * 0.46,
+        color: deep,
       ),
     );
   }

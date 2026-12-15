@@ -276,7 +276,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     const Padding(
                       padding: EdgeInsets.only(top: 60),
                       child: EmptyState(
-                        emoji: '🔎',
+                        icon: Icons.search_rounded,
                         title: 'Find a spot',
                         body:
                             'Search what you saved, or look up a new place to add.',

@@ -281,7 +281,7 @@ class _NewVoteSheetState extends State<_NewVoteSheet> {
             Expanded(
               child: pool.isEmpty
                   ? const EmptyState(
-                      emoji: '📍',
+                      icon: Icons.place_rounded,
                       title: 'Nothing saved yet',
                       body: 'Save a few places first, then let friends pick.',
                     )
@@ -519,7 +519,7 @@ class _VoteScreenState extends State<VoteScreen> {
               child: error == null
                   ? const CircularProgressIndicator(strokeWidth: 2.4)
                   : EmptyState(
-                      emoji: '🗳️',
+                      icon: Icons.how_to_vote_rounded,
                       title: error!,
                       body: 'Start a new one from any list.',
                     ),
@@ -851,19 +851,7 @@ class _OptionRow extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
                 child: Row(
                   children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: typeColor(o.type),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Text(
-                        o.emoji,
-                        style: const TextStyle(fontSize: 21),
-                      ),
-                    ),
+                    Stamp.type(context, type: o.type, size: 44),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -980,16 +968,7 @@ class _WinnerCard extends StatelessWidget {
         children: [
           Floaty(
             lift: 5,
-            child: Container(
-              width: 64,
-              height: 64,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: typeColor(option.type),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(option.emoji, style: const TextStyle(fontSize: 32)),
-            ),
+            child: Stamp.type(context, type: option.type, size: 64),
           ),
           const SizedBox(width: 14),
           Expanded(

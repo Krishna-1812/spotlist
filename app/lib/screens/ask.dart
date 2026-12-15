@@ -3075,7 +3075,6 @@ class _PlaceCard extends StatelessWidget {
             Stamp.type(
               context,
               type: place.type,
-              emoji: place.emoji,
               size: 52,
               tilt: stampTilt(place.id, max: 4),
             ),

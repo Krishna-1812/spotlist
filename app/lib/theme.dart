@@ -41,6 +41,30 @@ const typeColors = <String, Color>{
 
 Color typeColor(String type) => typeColors[type] ?? typeColors['other']!;
 
+/// Each kind of place has one icon too, drawn inside its stamp; the same set the welcome pictures use.
+const typeIcons = <String, IconData>{
+  'restaurant': Icons.restaurant_rounded,
+  'cafe': Icons.local_cafe_rounded,
+  'bar': Icons.local_bar_rounded,
+  'food': Icons.bakery_dining_rounded,
+  'attraction': Icons.account_balance_rounded,
+  'nature': Icons.park_rounded,
+  'shopping': Icons.shopping_bag_rounded,
+  'accommodation': Icons.bed_rounded,
+  'event': Icons.confirmation_number_rounded,
+  'activity': Icons.attractions_rounded,
+  'other': Icons.place_rounded,
+};
+
+IconData typeIcon(String type) => typeIcons[type] ?? typeIcons['other']!;
+
+/// A kind's colour made deep enough to draw its icon on a tint of itself.
+Color typeInk(String type, {required bool dark}) => Color.lerp(
+  typeColor(type),
+  dark ? Colors.white : Colors.black,
+  dark ? 0.3 : 0.24,
+)!;
+
 /// A flat, muted colour for anything with a name (lists, avatars). Same name, same colour.
 Color nameColor(String seed) {
   const tones = [

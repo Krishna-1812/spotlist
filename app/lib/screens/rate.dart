@@ -510,7 +510,7 @@ class RankingScreen extends StatelessWidget {
       ),
       body: rated == 0 && unrated.isEmpty
           ? const EmptyState(
-              emoji: '🏆',
+              icon: Icons.emoji_events_rounded,
               title: 'Nothing ranked yet',
               body:
                   'Tap “Been?” on a place you went to. Say how it was and it gets a score here.',

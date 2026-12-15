@@ -912,7 +912,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   for (final t in types)
                     _FilterChip(
                       label: placeTypes[t] ?? 'Place',
-                      emoji: placeEmoji[t],
+                      icon: typeIcon(t),
                       color: typeColor(t),
                       selected: typeFilter == t,
                       onTap: () => setState(
@@ -1179,7 +1179,6 @@ class _PastePill extends StatelessWidget {
 class _FilterChip extends StatelessWidget {
   final String label;
   final IconData? icon;
-  final String? emoji;
   final Color color;
   final bool selected;
   final VoidCallback onTap;
@@ -1189,7 +1188,6 @@ class _FilterChip extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.icon,
-    this.emoji,
   });
 
   @override
@@ -1228,8 +1226,6 @@ class _FilterChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (emoji != null)
-                Text(emoji!, style: const TextStyle(fontSize: 14)),
               if (icon != null) Icon(icon, size: 15, color: selected ? fg : c),
               const SizedBox(width: 6),
               Text(

@@ -450,10 +450,7 @@ class _Count extends StatelessWidget {
           const SizedBox(height: 10),
           FadeSlideIn(
             index: 5,
-            child: Text(
-              'It started with ${r.first!.name} ${r.first!.emoji}',
-              style: _soft(16),
-            ),
+            child: Text('It started with ${r.first!.name}', style: _soft(16)),
           ),
         ],
       ],
@@ -712,10 +709,7 @@ class _Top extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Floaty(
-                  lift: 4,
-                  child: TypeTile(type: best.type, emoji: best.emoji, size: 72),
-                ),
+                Floaty(lift: 4, child: TypeTile(type: best.type, size: 72)),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -779,7 +773,7 @@ class _Top extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Text(p.emoji, style: const TextStyle(fontSize: 22)),
+                  Icon(typeIcon(p.type), size: 22, color: Colors.white),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(

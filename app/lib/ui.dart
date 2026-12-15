@@ -540,7 +540,7 @@ class Panel extends StatelessWidget {
 }
 
 // ------------------------------------------------------------------ type tile
-/// The emoji on a soft tint of its type's colour: used in lists, headers and search.
+/// The kind's icon on a soft tint of its colour: used in lists, headers and search.
 // Spotlist's signature: every saved place is a postage stamp. Perforated edges, a thin inner frame, flat colour.
 // It is the one shape the whole app shares (rows, the place ticket, pins, Ask, the passport in Settings).
 
@@ -622,7 +622,6 @@ class Stamp extends StatelessWidget {
   factory Stamp.type(
     BuildContext context, {
     required String type,
-    required String emoji,
     double size = 52,
     double tilt = 0,
     double elevation = 0,
@@ -637,7 +636,11 @@ class Stamp extends StatelessWidget {
         c.withValues(alpha: dark ? 0.30 : 0.17),
         Theme.of(context).colorScheme.surface,
       ),
-      child: Text(emoji, style: TextStyle(fontSize: size * 0.42)),
+      child: Icon(
+        typeIcon(type),
+        size: size * 0.46,
+        color: typeInk(type, dark: dark),
+      ),
     );
   }
 
@@ -671,20 +674,14 @@ double stampTilt(int seed, {double max = 5}) =>
 
 class TypeTile extends StatelessWidget {
   final String type;
-  final String emoji;
   final double size;
-  const TypeTile({
-    super.key,
-    required this.type,
-    required this.emoji,
-    this.size = 52,
-  });
+  const TypeTile({super.key, required this.type, this.size = 52});
   factory TypeTile.of(Place p, {double size = 52}) =>
-      TypeTile(type: p.type, emoji: p.emoji, size: size);
+      TypeTile(type: p.type, size: size);
 
   @override
   Widget build(BuildContext context) =>
-      Stamp.type(context, type: type, emoji: emoji, size: size);
+      Stamp.type(context, type: type, size: size);
 }
 
 // ------------------------------------------------------------------ ticket
@@ -1015,9 +1012,10 @@ class SpotPin extends StatelessWidget {
                         borderRadius: BorderRadius.circular(2),
                       ),
                       alignment: Alignment.center,
-                      child: Text(
-                        place.emoji,
-                        style: TextStyle(fontSize: size * 0.40),
+                      child: Icon(
+                        typeIcon(place.type),
+                        size: size * 0.42,
+                        color: Colors.white,
                       ),
                     ),
                   ),

@@ -85,7 +85,6 @@ class PlaceTile extends StatelessWidget {
           Stamp.type(
             context,
             type: place.type,
-            emoji: place.emoji,
             size: _stamp,
             tilt: stampTilt(place.id, max: 4),
           ),
@@ -214,12 +213,14 @@ class ListLabel extends StatelessWidget {
   );
 }
 
+/// A page with nothing on it yet: a stamp with an icon, what this place is for, and the way to start.
 class EmptyState extends StatelessWidget {
-  final String emoji, title, body;
+  final IconData icon;
+  final String title, body;
   final Widget? action;
   const EmptyState({
     super.key,
-    required this.emoji,
+    required this.icon,
     required this.title,
     required this.body,
     this.action,
@@ -231,18 +232,7 @@ class EmptyState extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 84,
-          height: 84,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: brand.withValues(alpha: 0.13),
-          ),
-          alignment: Alignment.center,
-          child: Floaty(
-            child: Text(emoji, style: const TextStyle(fontSize: 38)),
-          ),
-        ),
+        Floaty(child: _EmptyStamp(icon: icon)),
         const SizedBox(height: 16),
         Text(title, textAlign: TextAlign.center, style: display(22)),
         const SizedBox(height: 8),
@@ -259,6 +249,27 @@ class EmptyState extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _EmptyStamp extends StatelessWidget {
+  final IconData icon;
+  const _EmptyStamp({required this.icon});
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final deep = dark ? brand : brandDeep;
+    return Stamp(
+      size: 76,
+      tilt: -4,
+      color: Color.alphaBlend(
+        brand.withValues(alpha: dark ? 0.22 : 0.13),
+        theme.colorScheme.surface,
+      ),
+      frame: deep.withValues(alpha: 0.35),
+      child: Icon(icon, size: 34, color: deep),
+    );
+  }
 }
 
 class SectionLabel extends StatelessWidget {

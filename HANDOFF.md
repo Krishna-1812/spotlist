@@ -196,6 +196,8 @@ flow; the test fakes the share plugin and location there.
   PASSPORT", a friend's map ticket and Ask's compass stamp all use this language.
 - Fonts bundled: Bricolage Grotesque (display) + Plus Jakarta Sans. Colours: mint brand, muted "postage ink" type
   colours (`typeColors`, `nameColor()` in `theme.dart`), `danger` for errors (never mint, which reads as success).
+  Anything filled that carries white words (buttons, the selected chip, chat bubbles, badges) is `brandDeep`, day
+  and night: white on the bright mint reads at only 2.6:1. Bright mint is for marks, stamps and tints.
 - Maps: OpenStreetMap tiles under ONE ColorFiltered around the whole TileLayer (per-tile filtering broke mini maps).
 - Not yet restyled to the stamp look: sign-in, Import, vote and recap screens.
 

@@ -30,9 +30,13 @@ const _emojiChoices = [
 ];
 
 /// Ask for a title + emoji and create a list. Returns the new list or null.
-Future<Collection?> showNewListDialog(BuildContext context) async {
-  final ctl = TextEditingController();
-  var emoji = _emojiChoices.first;
+Future<Collection?> showNewListDialog(
+  BuildContext context, {
+  String title = '',
+  String? emoji,
+}) async {
+  final ctl = TextEditingController(text: title);
+  var picked = _emojiChoices.contains(emoji) ? emoji! : _emojiChoices.first;
   // Kept from before the dialog: the page behind it can rebuild while it's open (its lists arriving), and the
   // list should still be made.
   final app = context.read<AppState>();
@@ -65,11 +69,11 @@ Future<Collection?> showNewListDialog(BuildContext context) async {
                 for (final e in _emojiChoices)
                   ChoiceChip(
                     label: Text(e, style: const TextStyle(fontSize: 18)),
-                    selected: e == emoji,
+                    selected: e == picked,
                     showCheckmark: false,
                     onSelected: (_) {
                       Haptics.select();
-                      setS(() => emoji = e);
+                      setS(() => picked = e);
                     },
                   ),
               ],
@@ -92,7 +96,7 @@ Future<Collection?> showNewListDialog(BuildContext context) async {
   final name = ctl.text.trim();
   if (ok != true || name.isEmpty) return null;
   try {
-    final c = await app.createCollection(name, emoji);
+    final c = await app.createCollection(name, picked);
     Haptics.success();
     return c;
   } catch (e) {
@@ -1159,8 +1163,12 @@ Future<void> joinWithInvite(BuildContext context, String invite) async {
 class ListsScreen extends StatelessWidget {
   const ListsScreen({super.key});
 
-  Future<void> _newList(BuildContext context) async {
-    final c = await showNewListDialog(context);
+  Future<void> _newList(
+    BuildContext context, {
+    String title = '',
+    String? emoji,
+  }) async {
+    final c = await showNewListDialog(context, title: title, emoji: emoji);
     if (c != null && context.mounted) _open(context, c.id);
   }
 
@@ -1247,6 +1255,16 @@ class ListsScreen extends StatelessWidget {
               ],
             ),
           ),
+        // one or two lists: a few more people often keep, a tap away
+        if (lists.length <= 2 && s.places.isNotEmpty)
+          SliverToBoxAdapter(
+            child: _ListIdeas(
+              lists: lists,
+              places: s.places,
+              onPick: (title, emoji) =>
+                  _newList(context, title: title, emoji: emoji),
+            ),
+          ),
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
@@ -1301,6 +1319,108 @@ class ListsScreen extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Lists people often keep, as one-tap starts: the name and stamp are filled in, and can be changed.
+class _ListIdeas extends StatelessWidget {
+  final List<Collection> lists;
+  final List<Place> places;
+  final void Function(String title, String emoji) onPick;
+  const _ListIdeas({
+    required this.lists,
+    required this.places,
+    required this.onPick,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    // the city with the most saves gets a list of its own
+    final byCity = <String, int>{};
+    for (final p in places) {
+      if (p.city.isNotEmpty) byCity[p.city] = (byCity[p.city] ?? 0) + 1;
+    }
+    final city = byCity.isEmpty
+        ? null
+        : (byCity.entries.toList()..sort((a, b) => b.value - a.value))
+              .first
+              .key;
+    final taken = {for (final c in lists) c.title.trim().toLowerCase()};
+    final ideas = [
+      if (city != null) ('🗺️', 'Best of $city'),
+      ('☕', 'Coffee to try'),
+      ('🍜', 'Late-night food'),
+      ('❤️', 'Date night'),
+      ('✈️', 'Next trip'),
+      ('🌿', 'Weekend escapes'),
+    ].where((i) => !taken.contains(i.$2.toLowerCase())).take(4).toList();
+    if (ideas.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ListLabel(lists.isEmpty ? 'Or start from an idea' : 'Ideas for more'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (i, (emoji, title)) in ideas.indexed)
+                  FadeSlideIn(
+                    index: i,
+                    child: Semantics(
+                      button: true,
+                      label: 'Start a list: $title',
+                      excludeSemantics: true,
+                      child: Pressable(
+                        onTap: () => onPick(title, emoji),
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: dark ? midnightCard : paperCard,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: theme.colorScheme.outlineVariant,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(emoji, style: const TextStyle(fontSize: 17)),
+                              const SizedBox(width: 8),
+                              Text(
+                                title,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: TextSize.small,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Icon(
+                                Icons.add_rounded,
+                                size: 17,
+                                color: theme.hintColor,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

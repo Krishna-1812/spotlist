@@ -53,21 +53,23 @@ class _WelcomeSceneState extends State<WelcomeScene>
   }
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: MediaQuery.withNoTextScaling(
-      child: SizedBox.fromSize(
-        size: WelcomeScene.size,
-        child: AnimatedBuilder(
-          animation: Listenable.merge([_intro, _idle]),
-          builder: (context, _) {
-            final a = _intro.value;
-            final t = _idle.value * 2 * math.pi;
-            return switch (widget.index) {
-              0 => _SaveScene(a: a, t: t, phase: _idle.value),
-              1 => _MapScene(a: a, t: t, phase: _idle.value),
-              _ => _FriendsScene(a: a, t: t, phase: _idle.value),
-            };
-          },
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: ExcludeSemantics(
+      child: MediaQuery.withNoTextScaling(
+        child: SizedBox.fromSize(
+          size: WelcomeScene.size,
+          child: AnimatedBuilder(
+            animation: Listenable.merge([_intro, _idle]),
+            builder: (context, _) {
+              final a = _intro.value;
+              final t = _idle.value * 2 * math.pi;
+              return switch (widget.index) {
+                0 => _SaveScene(a: a, t: t, phase: _idle.value),
+                1 => _MapScene(a: a, t: t, phase: _idle.value),
+                _ => _FriendsScene(a: a, t: t, phase: _idle.value),
+              };
+            },
+          ),
         ),
       ),
     ),

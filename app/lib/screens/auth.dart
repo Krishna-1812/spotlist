@@ -1591,49 +1591,51 @@ class _SpotDeckState extends State<SpotDeck>
   }
 
   @override
-  Widget build(BuildContext context) => _ZeroIntrinsics(
-    child: ExcludeSemantics(
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final h = box.maxHeight;
-          if (h < 130) return const SizedBox.shrink();
-          final cardH = math.min(h * 0.8, 250.0);
-          final cardW = cardH * _SpotCard.aspect;
-          // paint the back card first; the one being flicked stays on top until it lands
-          final paint = [order[2], order[1], order[0]];
-          if (tossing != null) {
-            paint
-              ..remove(tossing)
-              ..add(tossing!);
-          }
-          return AnimatedBuilder(
-            animation: _float,
-            builder: (context, child) {
-              final t = Curves.easeInOut.transform(_float.value);
-              return Transform.translate(
-                offset: Offset(0, (t - 0.5) * 8),
-                child: child,
-              );
-            },
-            child: Stack(
-              alignment: Alignment.center,
-              clipBehavior: Clip.none,
-              children: [
-                for (final i in paint)
-                  _placed(
-                    i,
-                    !dealt
-                        ? _pile
-                        : i == tossing
-                        ? _tossed
-                        : _slots[order.indexOf(i)],
-                    cardW,
-                    cardH,
-                  ),
-              ],
-            ),
-          );
-        },
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: _ZeroIntrinsics(
+      child: ExcludeSemantics(
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final h = box.maxHeight;
+            if (h < 130) return const SizedBox.shrink();
+            final cardH = math.min(h * 0.8, 250.0);
+            final cardW = cardH * _SpotCard.aspect;
+            // paint the back card first; the one being flicked stays on top until it lands
+            final paint = [order[2], order[1], order[0]];
+            if (tossing != null) {
+              paint
+                ..remove(tossing)
+                ..add(tossing!);
+            }
+            return AnimatedBuilder(
+              animation: _float,
+              builder: (context, child) {
+                final t = Curves.easeInOut.transform(_float.value);
+                return Transform.translate(
+                  offset: Offset(0, (t - 0.5) * 8),
+                  child: child,
+                );
+              },
+              child: Stack(
+                alignment: Alignment.center,
+                clipBehavior: Clip.none,
+                children: [
+                  for (final i in paint)
+                    _placed(
+                      i,
+                      !dealt
+                          ? _pile
+                          : i == tossing
+                          ? _tossed
+                          : _slots[order.indexOf(i)],
+                      cardW,
+                      cardH,
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     ),
   );

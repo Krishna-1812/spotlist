@@ -708,38 +708,40 @@ class _LiveDotState extends State<_LiveDot>
   }
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      AnimatedBuilder(
-        animation: c,
-        builder: (_, _) => Container(
-          width: 9,
-          height: 9,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.white.withValues(alpha: 0.7 * (1 - c.value)),
-                blurRadius: 0,
-                spreadRadius: 7 * c.value,
-              ),
-            ],
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AnimatedBuilder(
+          animation: c,
+          builder: (_, _) => Container(
+            width: 9,
+            height: 9,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.white.withValues(alpha: 0.7 * (1 - c.value)),
+                  blurRadius: 0,
+                  spreadRadius: 7 * c.value,
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-      const SizedBox(width: 7),
-      const Text(
-        'LIVE',
-        style: TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.w900,
-          fontSize: TextSize.tiny,
-          letterSpacing: 1,
+        const SizedBox(width: 7),
+        const Text(
+          'LIVE',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w900,
+            fontSize: TextSize.tiny,
+            letterSpacing: 1,
+          ),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 }
 

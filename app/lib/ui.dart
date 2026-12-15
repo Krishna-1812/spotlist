@@ -1523,32 +1523,36 @@ class _MeDotState extends State<MeDot> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _c,
-    builder: (_, _) => Stack(
-      alignment: Alignment.center,
-      children: [
-        Container(
-          width: 18 + 30 * _c.value,
-          height: 18 + 30 * _c.value,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: const Color(
-              0xFF2F80ED,
-            ).withValues(alpha: 0.28 * (1 - _c.value)),
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: AnimatedBuilder(
+      animation: _c,
+      builder: (_, _) => Stack(
+        alignment: Alignment.center,
+        children: [
+          Container(
+            width: 18 + 30 * _c.value,
+            height: 18 + 30 * _c.value,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(
+                0xFF2F80ED,
+              ).withValues(alpha: 0.28 * (1 - _c.value)),
+            ),
           ),
-        ),
-        Container(
-          width: 18,
-          height: 18,
-          decoration: BoxDecoration(
-            color: const Color(0xFF2F80ED),
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 3),
-            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 6)],
+          Container(
+            width: 18,
+            height: 18,
+            decoration: BoxDecoration(
+              color: const Color(0xFF2F80ED),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 3),
+              boxShadow: const [
+                BoxShadow(color: Colors.black26, blurRadius: 6),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }
@@ -1681,16 +1685,18 @@ class _FloatyState extends State<Floaty> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _c,
-    builder: (_, child) {
-      final e = Curves.easeInOutSine.transform(_c.value);
-      return Transform.translate(
-        offset: Offset(0, -widget.lift * e),
-        child: Transform.rotate(angle: (e - 0.5) * 0.08, child: child),
-      );
-    },
-    child: widget.child,
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: AnimatedBuilder(
+      animation: _c,
+      builder: (_, child) {
+        final e = Curves.easeInOutSine.transform(_c.value);
+        return Transform.translate(
+          offset: Offset(0, -widget.lift * e),
+          child: Transform.rotate(angle: (e - 0.5) * 0.08, child: child),
+        );
+      },
+      child: widget.child,
+    ),
   );
 }
 

@@ -188,7 +188,8 @@ class _TabItem extends StatelessWidget {
         height: 25,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: selected ? on : theme.colorScheme.surface,
+          // the white letter needs the deep green under it, day and night
+          color: selected ? brandDeep : theme.colorScheme.surface,
           border: Border.all(color: c, width: 1.6),
         ),
         alignment: Alignment.center,
@@ -316,8 +317,7 @@ class _SaveStamp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final c = dark ? brand : brandDeep;
+    const c = brandDeep; // carries a white plus, day and night
     return Expanded(
       child: Semantics(
         button: true,

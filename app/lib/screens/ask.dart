@@ -2290,21 +2290,23 @@ class _LiveDotState extends State<_LiveDot>
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _c,
-    builder: (_, _) => Container(
-      width: 10,
-      height: 10,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: rose,
-        boxShadow: [
-          BoxShadow(
-            color: rose.withValues(alpha: 0.5 * (1 - _c.value)),
-            blurRadius: 0,
-            spreadRadius: 6 * _c.value,
-          ),
-        ],
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: AnimatedBuilder(
+      animation: _c,
+      builder: (_, _) => Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: rose,
+          boxShadow: [
+            BoxShadow(
+              color: rose.withValues(alpha: 0.5 * (1 - _c.value)),
+              blurRadius: 0,
+              spreadRadius: 6 * _c.value,
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -2377,11 +2379,13 @@ class _WaveformState extends State<_Waveform>
   }
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-    painter: _WavePainter(
-      bars: _bars,
-      phase: _c.value,
-      reduce: MediaQuery.of(context).disableAnimations,
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: CustomPaint(
+      painter: _WavePainter(
+        bars: _bars,
+        phase: _c.value,
+        reduce: MediaQuery.of(context).disableAnimations,
+      ),
     ),
   );
 }
@@ -3205,37 +3209,39 @@ class _AskSparkState extends State<AskSpark>
   @override
   Widget build(BuildContext context) {
     final s = widget.size;
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (_, _) {
-        final t = _c.value * 2 * math.pi;
-        return Container(
-          width: s,
-          height: s,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: brand,
-            boxShadow: widget.glow
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.12),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : null,
-          ),
-          // the compass needle turns while an answer is on its way
-          child: Transform.rotate(
-            angle: widget.spinning ? t : 0,
-            child: Icon(
-              Icons.explore_rounded,
-              color: Colors.white,
-              size: s * 0.52,
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, _) {
+          final t = _c.value * 2 * math.pi;
+          return Container(
+            width: s,
+            height: s,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: brand,
+              boxShadow: widget.glow
+                  ? [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.12),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                  : null,
             ),
-          ),
-        );
-      },
+            // the compass needle turns while an answer is on its way
+            child: Transform.rotate(
+              angle: widget.spinning ? t : 0,
+              child: Icon(
+                Icons.explore_rounded,
+                color: Colors.white,
+                size: s * 0.52,
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -3260,30 +3266,36 @@ class _DotsState extends State<_Dots> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 22,
-    child: AnimatedBuilder(
-      animation: _c,
-      builder: (_, _) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < 3; i++)
-            Transform.translate(
-              offset: Offset(
-                0,
-                -5 * math.max(0, math.sin((_c.value - i * 0.15) * 2 * math.pi)),
-              ),
-              child: Container(
-                width: 8,
-                height: 8,
-                margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                decoration: BoxDecoration(
-                  color: Color.lerp(brand, aqua, i / 2),
-                  shape: BoxShape.circle,
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: SizedBox(
+      height: 22,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, _) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < 3; i++)
+              Transform.translate(
+                offset: Offset(
+                  0,
+                  -5 *
+                      math.max(
+                        0,
+                        math.sin((_c.value - i * 0.15) * 2 * math.pi),
+                      ),
+                ),
+                child: Container(
+                  width: 8,
+                  height: 8,
+                  margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                  decoration: BoxDecoration(
+                    color: Color.lerp(brand, aqua, i / 2),
+                    shape: BoxShape.circle,
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     ),
   );
@@ -3309,15 +3321,17 @@ class _CursorState extends State<_Cursor> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => FadeTransition(
-    opacity: _c,
-    child: Container(
-      width: 8,
-      height: 16,
-      margin: const EdgeInsets.only(left: 2),
-      decoration: BoxDecoration(
-        color: brand,
-        borderRadius: BorderRadius.circular(3),
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: FadeTransition(
+      opacity: _c,
+      child: Container(
+        width: 8,
+        height: 16,
+        margin: const EdgeInsets.only(left: 2),
+        decoration: BoxDecoration(
+          color: brand,
+          borderRadius: BorderRadius.circular(3),
+        ),
       ),
     ),
   );

@@ -18,6 +18,8 @@ import 'add_link.dart';
 import 'ask.dart';
 import 'auth.dart';
 import 'cities.dart';
+import 'collections.dart';
+import 'friends.dart';
 import 'home_map.dart';
 import 'import.dart';
 import 'place_sheet.dart';
@@ -1003,6 +1005,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             ),
           ),
         ],
+      // a map with a handful of saves: what would make it more useful, so the sheet doesn't end on a gap
+      if (s.places.isNotEmpty &&
+          s.places.length < 5 &&
+          inView.isNotEmpty &&
+          !filtering)
+        const SliverToBoxAdapter(child: _NextSteps()),
     ];
   }
 
@@ -1065,14 +1073,51 @@ class _StartCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
     final apple = theme.platform == TargetPlatform.iOS;
-    final line = Divider(
-      height: 1,
-      indent: 78,
-      endIndent: 18,
-      color: theme.colorScheme.outlineVariant,
+    return _WaysCard(
+      children: [
+        _Way(
+          icon: Icons.link_rounded,
+          tilt: -4,
+          solid: true,
+          title: 'Paste a link',
+          body: 'A reel, a TikTok, a video or a Google Maps link',
+          trailing: const _PastePill(),
+          onTap: () => openAddLink(context),
+        ),
+        _Way(
+          icon: apple ? Icons.ios_share_rounded : Icons.share_rounded,
+          tilt: 3,
+          title: 'Share it to Spotlist',
+          body: apple
+              ? 'In Instagram, TikTok or YouTube, tap Share, then Spotlist. It may be under More. You stay where you are.'
+              : 'In Instagram, TikTok or YouTube, tap Share, then Spotlist. You stay where you are.',
+        ),
+        _Way(
+          icon: Icons.move_to_inbox_rounded,
+          tilt: -2,
+          title: 'Bring in old saves',
+          body: 'Instagram saved posts, Google Maps lists or screenshots',
+          trailing: Icon(Icons.chevron_right_rounded, color: theme.hintColor),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ImportScreen()),
+          ),
+        ),
+      ],
     );
+  }
+}
+
+/// Rows of ways set into the sheet, divided by hairlines.
+class _WaysCard extends StatelessWidget {
+  final List<Widget> children;
+  const _WaysCard({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 0),
       decoration: BoxDecoration(
@@ -1083,37 +1128,100 @@ class _StartCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          _Way(
-            icon: Icons.link_rounded,
-            tilt: -4,
-            solid: true,
-            title: 'Paste a link',
-            body: 'A reel, a TikTok, a video or a Google Maps link',
-            trailing: const _PastePill(),
-            onTap: () => openAddLink(context),
-          ),
-          line,
-          _Way(
-            icon: apple ? Icons.ios_share_rounded : Icons.share_rounded,
-            tilt: 3,
-            title: 'Share it to Spotlist',
-            body: apple
-                ? 'In Instagram, TikTok or YouTube, tap Share, then Spotlist. It may be under More. You stay where you are.'
-                : 'In Instagram, TikTok or YouTube, tap Share, then Spotlist. You stay where you are.',
-          ),
-          line,
-          _Way(
-            icon: Icons.move_to_inbox_rounded,
-            tilt: -2,
-            title: 'Bring in old saves',
-            body: 'Instagram saved posts, Google Maps lists or screenshots',
-            trailing: Icon(Icons.chevron_right_rounded, color: theme.hintColor),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const ImportScreen()),
-            ),
-          ),
+          for (final (i, c) in children.indexed) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                indent: 78,
+                endIndent: 18,
+                color: theme.colorScheme.outlineVariant,
+              ),
+            c,
+          ],
         ],
+      ),
+    );
+  }
+}
+
+/// Under a handful of saves: the two or three things that would make the map more useful next, chosen from
+/// what this person hasn't done yet. Gone by the fifth save.
+class _NextSteps extends StatelessWidget {
+  const _NextSteps();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final theme = Theme.of(context);
+    final apple = theme.platform == TargetPlatform.iOS;
+    final chevron = Icon(Icons.chevron_right_rounded, color: theme.hintColor);
+    final ways = <Widget>[
+      if (s.collections.isEmpty && s.places.length >= 2)
+        _Way(
+          icon: Icons.bookmarks_rounded,
+          tilt: -3,
+          title: 'Put them in a list',
+          body: 'A trip, a craving, a date night. Plan it with friends.',
+          trailing: chevron,
+          onTap: () async {
+            final c = await showNewListDialog(
+              context,
+              title: s.places.first.city.isEmpty
+                  ? ''
+                  : 'Best of ${s.places.first.city}',
+              emoji: '🗺️',
+            );
+            if (c == null || !context.mounted) return;
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => CollectionScreen(id: c.id)),
+            ).then((_) => s.refreshCollections().catchError((_) {}));
+          },
+        ),
+      if (!s.places.any((p) => p.fromVideo))
+        _Way(
+          icon: apple ? Icons.ios_share_rounded : Icons.share_rounded,
+          tilt: 3,
+          title: 'Save the next reel you love',
+          body: apple
+              ? 'Tap Share in Instagram, TikTok or YouTube, then Spotlist (it may be under More). You keep watching.'
+              : 'Tap Share in Instagram, TikTok or YouTube, then Spotlist. You keep watching.',
+        ),
+      if (s.imports.isEmpty)
+        _Way(
+          icon: Icons.move_to_inbox_rounded,
+          tilt: -2,
+          title: 'Bring in old saves',
+          body: 'Instagram saved posts, Google Maps lists or screenshots',
+          trailing: chevron,
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ImportScreen()),
+          ),
+        ),
+      if (s.friendsLoaded && s.friendsInfo.friends.isEmpty)
+        _Way(
+          icon: Icons.group_add_rounded,
+          tilt: 2,
+          title: 'Show a friend your map',
+          body: "See each other's saves, and plan lists together.",
+          trailing: chevron,
+          onTap: () => showAddFriends(context),
+        ),
+    ].take(3).toList();
+    if (ways.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: FadeSlideIn(
+        index: 2,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const ListLabel('What next'),
+            const SizedBox(height: 4),
+            _WaysCard(children: ways),
+          ],
+        ),
       ),
     );
   }
@@ -1150,7 +1258,7 @@ class _Way extends StatelessWidget {
             size: 46,
             tilt: tilt,
             color: solid
-                ? deep
+                ? brandDeep // carries a white icon, day and night
                 : Color.alphaBlend(
                     brand.withValues(alpha: dark ? 0.22 : 0.13),
                     theme.colorScheme.surface,
@@ -1202,11 +1310,10 @@ class _PastePill extends StatelessWidget {
   const _PastePill();
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: dark ? brand : brandDeep,
+        color: brandDeep,
         borderRadius: BorderRadius.circular(20),
       ),
       child: const Text(

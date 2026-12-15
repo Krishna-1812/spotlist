@@ -896,59 +896,61 @@ class _OrbState extends State<_Orb> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 170,
-    height: 170,
-    child: AnimatedBuilder(
-      animation: _c,
-      builder: (_, _) {
-        final t = _c.value;
-        final breathe = 0.5 - 0.5 * math.cos(t * 2 * math.pi);
-        return Stack(
-          alignment: Alignment.center,
-          children: [
-            for (var k = 0; k < 2; k++)
-              Builder(
-                builder: (_) {
-                  final p = (t + k * 0.5) % 1;
-                  return Container(
-                    width: 90 + 80 * p,
-                    height: 90 + 80 * p,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: brand.withValues(alpha: 0.35 * (1 - p)),
-                        width: 2,
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: SizedBox(
+      width: 170,
+      height: 170,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, _) {
+          final t = _c.value;
+          final breathe = 0.5 - 0.5 * math.cos(t * 2 * math.pi);
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              for (var k = 0; k < 2; k++)
+                Builder(
+                  builder: (_) {
+                    final p = (t + k * 0.5) % 1;
+                    return Container(
+                      width: 90 + 80 * p,
+                      height: 90 + 80 * p,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: brand.withValues(alpha: 0.35 * (1 - p)),
+                          width: 2,
+                        ),
                       ),
-                    ),
-                  );
-                },
-              ),
-            Transform.rotate(
-              angle: t * 2 * math.pi,
-              child: const SizedBox(
-                width: 122,
-                height: 122,
-                child: CircularProgressIndicator(
-                  value: 0.28,
-                  strokeWidth: 3,
-                  strokeCap: StrokeCap.round,
-                  color: brand,
+                    );
+                  },
+                ),
+              Transform.rotate(
+                angle: t * 2 * math.pi,
+                child: const SizedBox(
+                  width: 122,
+                  height: 122,
+                  child: CircularProgressIndicator(
+                    value: 0.28,
+                    strokeWidth: 3,
+                    strokeCap: StrokeCap.round,
+                    color: brand,
+                  ),
                 ),
               ),
-            ),
-            Container(
-              width: 104 + 6 * breathe,
-              height: 104 + 6 * breathe,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: brand),
-            ),
-            Transform.translate(
-              offset: Offset(0, -5 * math.sin(t * 2 * math.pi * 2)),
-              child: const Text('📍', style: TextStyle(fontSize: 44)),
-            ),
-          ],
-        );
-      },
+              Container(
+                width: 104 + 6 * breathe,
+                height: 104 + 6 * breathe,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: brand),
+              ),
+              Transform.translate(
+                offset: Offset(0, -5 * math.sin(t * 2 * math.pi * 2)),
+                child: const Text('📍', style: TextStyle(fontSize: 44)),
+              ),
+            ],
+          );
+        },
+      ),
     ),
   );
 }

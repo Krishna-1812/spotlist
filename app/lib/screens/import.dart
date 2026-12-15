@@ -1321,41 +1321,45 @@ class _RingState extends State<_Ring> with SingleTickerProviderStateMixin {
     final track = Theme.of(
       context,
     ).colorScheme.outlineVariant.withValues(alpha: 0.5);
-    return SizedBox(
-      width: 190,
-      height: 190,
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(end: j.running ? j.progress : (j.paused ? j.progress : 1)),
-        duration: const Duration(milliseconds: 700),
-        curve: Curves.easeOutCubic,
-        builder: (_, v, _) => AnimatedBuilder(
-          animation: _spin,
-          builder: (_, _) => CustomPaint(
-            painter: _RingPainter(
-              value: v,
-              track: track,
-              spin: j.running ? _spin.value : null,
-            ),
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (j.running || j.paused)
-                    CountUp(
-                      value: j.read,
-                      style: display(TextSize.hero, weight: FontWeight.w800),
-                      text: (n) => '$n',
-                    )
-                  else
-                    const Text('🎉', style: TextStyle(fontSize: 52)),
-                  Text(
-                    j.running || j.paused ? 'of ${j.inRun} read' : 'all done',
-                    style: TextStyle(
-                      color: Theme.of(context).hintColor,
-                      fontWeight: FontWeight.w700,
+    return RepaintBoundary(
+      child: SizedBox(
+        width: 190,
+        height: 190,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(
+            end: j.running ? j.progress : (j.paused ? j.progress : 1),
+          ),
+          duration: const Duration(milliseconds: 700),
+          curve: Curves.easeOutCubic,
+          builder: (_, v, _) => AnimatedBuilder(
+            animation: _spin,
+            builder: (_, _) => CustomPaint(
+              painter: _RingPainter(
+                value: v,
+                track: track,
+                spin: j.running ? _spin.value : null,
+              ),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (j.running || j.paused)
+                      CountUp(
+                        value: j.read,
+                        style: display(TextSize.hero, weight: FontWeight.w800),
+                        text: (n) => '$n',
+                      )
+                    else
+                      const Text('🎉', style: TextStyle(fontSize: 52)),
+                    Text(
+                      j.running || j.paused ? 'of ${j.inRun} read' : 'all done',
+                      style: TextStyle(
+                        color: Theme.of(context).hintColor,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

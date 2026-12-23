@@ -2,7 +2,6 @@
 // on screen. These run each one through its whole entrance, in light and dark, and with reduced motion.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:spotlist/screens/welcome_scenes.dart';
 import 'package:spotlist/theme.dart';
 
@@ -25,8 +24,6 @@ void main() {
         t,
       ) async {
         await t.pumpWidget(_host(WelcomeScene(index: i), b: b));
-        // the fonts load from the app's assets; let that finish so it can't land after the test
-        await t.runAsync(GoogleFonts.pendingFonts);
         for (var f = 0; f < 150; f++) {
           await t.pump(const Duration(milliseconds: 16));
           expect(t.takeException(), isNull, reason: 'frame $f');

@@ -1,0 +1,234 @@
+// Every screen, on a small and a normal phone, at normal, large and the largest text, by day and night: nothing may
+// spill out of its box. The data is a recording of a demo account, with a few awkwardly long names put in.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:spotlist/api.dart';
+import 'package:spotlist/haptics.dart';
+import 'package:spotlist/offline.dart';
+import 'package:spotlist/screens/account.dart';
+import 'package:spotlist/screens/add_link.dart';
+import 'package:spotlist/screens/ask.dart';
+import 'package:spotlist/screens/auth.dart';
+import 'package:spotlist/screens/collections.dart';
+import 'package:spotlist/screens/friends.dart';
+import 'package:spotlist/screens/home.dart';
+import 'package:spotlist/screens/import.dart';
+import 'package:spotlist/screens/onboarding.dart';
+import 'package:spotlist/screens/place_sheet.dart';
+import 'package:spotlist/screens/rate.dart';
+import 'package:spotlist/screens/search.dart';
+import 'package:spotlist/screens/settings.dart';
+import 'package:spotlist/screens/vote.dart';
+import 'package:spotlist/state.dart';
+import 'package:spotlist/theme.dart';
+import 'package:spotlist/toaster.dart';
+
+final _demo =
+    jsonDecode(File('test/fixtures/demo.json').readAsStringSync())
+        as Map<String, dynamic>;
+
+/// A screen that opens something over itself.
+class _Opens extends StatefulWidget {
+  final FutureOr<void> Function(BuildContext) open;
+  const _Opens(this.open);
+  @override
+  State<_Opens> createState() => _OpensState();
+}
+
+class _OpensState extends State<_Opens> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => widget.open(context));
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold();
+}
+
+void main() {
+  setUp(() => Haptics.enabled = false);
+
+  final places = (_demo['/api/places'] as List).cast<Map<String, dynamic>>();
+  int place(bool Function(Map<String, dynamic>) f) =>
+      places.firstWhere(f, orElse: () => places.first)['id'] as int;
+
+  final screens = <String, Widget Function()>{
+    'home': () => const HomeScreen(),
+    'a list': () => const CollectionScreen(id: 2),
+    'an auto list': () => const CollectionScreen(id: 12),
+    'a vote': () => const VoteScreen(pollId: 1),
+    'a finished vote': () => const VoteScreen(pollId: 2),
+    'a friend': () => const FriendScreen(friendId: 3),
+    'settings': () => const SettingsScreen(),
+    'search': () => const SearchScreen(),
+    'search with words': () => const SearchScreen(initial: 'goa'),
+    'ask': () => const AskScreen(),
+    'add a link': () => const AddLinkScreen(),
+    'import': () => const ImportScreen(),
+    'an import running': () => const ImportProgressScreen(id: 1),
+    'an import done': () => const ImportProgressScreen(id: 2),
+    'ranking': () => const RankingScreen(),
+    'welcome': () => const OnboardingScreen(),
+    'a place': () =>
+        _Opens((c) => showPlaceSheet(c, place((p) => p['liked'] == true))),
+    'a place been to': () =>
+        _Opens((c) => showPlaceSheet(c, place((p) => p['visited'] == true))),
+    'an unsure place': () =>
+        _Opens((c) => showPlaceSheet(c, place((p) => p['unsure'] == true))),
+    'rating': () => _Opens((c) {
+      final s = c.read<AppState>();
+      showRateSheet(c, s.places.firstWhere((p) => p.visited));
+    }),
+    'add friends': () => _Opens((c) => showAddFriends(c)),
+    'what friends see': () => _Opens((c) => showShareSettings(c)),
+    'add to a list': () => _Opens((c) => showAddToListSheet(c, [1])),
+    'new list': () => _Opens((c) => showNewListDialog(c)),
+    'join a list': () => _Opens((c) => showJoinDialog(c)),
+    'password': () => _Opens((c) => showPasswordSheet(c)),
+    'keep it safe': () => _Opens((c) => showSecureSheet(c)),
+  };
+
+  const phones = {'small phone': Size(320, 568), 'phone': Size(393, 852)};
+
+  for (final entry in screens.entries) {
+    for (final phone in phones.entries) {
+      for (final size in [1.0, 1.35, 2.0]) {
+        testWidgets('${entry.key}, ${phone.key}, text x$size', (t) async {
+          t.view.physicalSize = phone.value * 3;
+          t.view.devicePixelRatio = 3;
+          t.view.padding = const FakeViewPadding(top: 132, bottom: 72);
+          addTearDown(t.view.reset);
+          SharedPreferences.setMockInitialValues({'album': true});
+          final s = AppState();
+          final client = MockClient((r) async {
+            final answer = _demo[r.url.path];
+            return answer == null
+                ? http.Response('[]', 200)
+                : http.Response.bytes(utf8.encode(jsonEncode(answer)), 200);
+          });
+          await s.startWith(
+            Api(
+              'http://test',
+              token: 't',
+              offline: OfflineCopy.inMemory(),
+              client: client,
+            ),
+            await SharedPreferences.getInstance(),
+          );
+          await t.runAsync(s.refreshAll);
+          expect(s.places, hasLength(36));
+
+          final spills = <String>[];
+          final words = <String>{};
+          // a word too wide for its box gets chopped in the middle ("Directi-ons")
+          void readWords() {
+            for (final e in find.byType(RichText).evaluate()) {
+              final r = e.renderObject;
+              if (r is! RenderParagraph || !r.hasSize || !r.attached) continue;
+              final text = r.text.toPlainText();
+              words.add(text);
+              if (r.maxLines == 1 || !r.softWrap || text.length < 3) continue;
+              if (r.getMinIntrinsicWidth(double.infinity) >
+                  r.constraints.maxWidth + 0.5) {
+                final px = r.text.style?.fontSize ?? 0;
+                spills.add(
+                  'a word is cut in two in "$text" ($px, room ${r.constraints.maxWidth.round()})',
+                );
+              }
+            }
+          }
+
+          final before = FlutterError.onError;
+          FlutterError.onError = (d) {
+            final line = d.exceptionAsString().split('\n').first;
+            if (line.contains('overflowed')) {
+              final where = RegExp(
+                r'[a-z_]+\.dart:\d+',
+              ).firstMatch(d.toString())?.group(0);
+              spills.add('$line at $where');
+            } else {
+              before?.call(d);
+            }
+          };
+
+          final night = size == 1.35;
+          await t.pumpWidget(
+            ChangeNotifierProvider.value(
+              value: s,
+              child: MaterialApp(
+                theme: buildTheme(night ? Brightness.dark : Brightness.light),
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    textScaler: ReaderScaler.of(TextScaler.linear(size)),
+                    disableAnimations: true,
+                  ),
+                  child: ToastHost(key: Toasts.host, child: child!),
+                ),
+                home: entry.value(),
+              ),
+            ),
+          );
+          for (var i = 0; i < 8; i++) {
+            await t.pump(const Duration(milliseconds: 250));
+          }
+          readWords();
+          // everything further down too
+          final lists = find.byWidgetPredicate(
+            (w) => w is Scrollable && w.axis == Axis.vertical,
+          );
+          for (var i = 0; i < 6 && lists.evaluate().isNotEmpty; i++) {
+            await t.drag(
+              lists.last,
+              const Offset(0, -380),
+              warnIfMissed: false,
+            );
+            await t.pump(const Duration(milliseconds: 300));
+            await t.pump(const Duration(milliseconds: 300));
+            readWords();
+          }
+          if (entry.key == 'home') {
+            for (final tab in ['Places', 'Lists', 'Friends', 'Saves']) {
+              await t.tap(find.text(tab).last, warnIfMissed: false);
+              await t.pump(const Duration(milliseconds: 400));
+              await t.pump(const Duration(milliseconds: 400));
+              // the one before was left scrolled down; this one still starts with its heading
+              expect(
+                t.state<ScrollableState>(lists.first).position.pixels,
+                0,
+                reason: '$tab opened part-way down',
+              );
+              for (var i = 0; i < 4; i++) {
+                await t.drag(
+                  lists.first,
+                  const Offset(0, -300),
+                  warnIfMissed: false,
+                );
+                await t.pump(const Duration(milliseconds: 400));
+                readWords();
+              }
+            }
+          }
+          await t.pumpWidget(const SizedBox());
+          await t.pump(const Duration(seconds: 20));
+          FlutterError.onError = before;
+          if (Platform.environment['SHOW_WORDS'] == '1') {
+            // ignore: avoid_print
+            print('WORDS ${entry.key}/${phone.key}/$size ${words.length}');
+          }
+          expect(words.length, greaterThan(3), reason: 'nothing was drawn');
+          expect(spills.toSet(), isEmpty);
+        });
+      }
+    }
+  }
+}

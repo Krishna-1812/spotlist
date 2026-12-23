@@ -1,7 +1,7 @@
 name: spotlist
 description: Save places from reels, videos and links onto one map.
 publish_to: 'none'
-version: 1.0.0+4
+version: 1.1.0+5
 
 environment:
   sdk: ^3.8.0
@@ -21,12 +21,14 @@ dependencies:
   share_plus: ^11.0.0
   receive_sharing_intent: ^1.8.1
   app_links: ^7.2.2
-  google_fonts: ^9.0.0
   file_picker: ^11.0.3
   image_picker: ^1.2.4
   google_sign_in: ^7.2.0
   speech_to_text: ^7.5.0
   flutter_tts: ^4.2.5
+  path_provider: ^2.1.5
+  maplibre: 0.4.1 # draws the map on the phone; pinned, see lib/map_style.dart
+  flutter_map_maplibre: 0.1.0
 
 dev_dependencies:
   flutter_test:
@@ -37,8 +39,33 @@ dev_dependencies:
     sdk: flutter
   geolocator_platform_interface: any # the device test swaps in "location off" on desktop
   flutter_lints: ^6.0.0
+  fake_async: ^1.3.0
 
 flutter:
   uses-material-design: true
   assets:
-    - assets/google_fonts/
+    - assets/google_fonts/OFL.txt
+  fonts:
+    - family: Jakarta # Plus Jakarta Sans, for everything you read
+      fonts:
+        - asset: assets/google_fonts/PlusJakartaSans-Regular.ttf
+          weight: 400
+        - asset: assets/google_fonts/PlusJakartaSans-Italic.ttf
+          weight: 400
+          style: italic
+        - asset: assets/google_fonts/PlusJakartaSans-Medium.ttf
+          weight: 500
+        - asset: assets/google_fonts/PlusJakartaSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/google_fonts/PlusJakartaSans-Bold.ttf
+          weight: 700
+        - asset: assets/google_fonts/PlusJakartaSans-ExtraBold.ttf
+          weight: 800
+    - family: Bricolage # Bricolage Grotesque, for headlines
+      fonts:
+        - asset: assets/google_fonts/BricolageGrotesque-SemiBold.ttf
+          weight: 600
+        - asset: assets/google_fonts/BricolageGrotesque-Bold.ttf
+          weight: 700
+        - asset: assets/google_fonts/BricolageGrotesque-ExtraBold.ttf
+          weight: 800

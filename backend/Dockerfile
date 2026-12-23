@@ -8,4 +8,5 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY app ./app
 ENV PATH="/srv/.venv/bin:$PATH" SPOTLIST_DB=/data/spotlist.db
 # One process: link reading runs as in-process background tasks next to the SQLite file.
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8787} --proxy-headers --forwarded-allow-ips='*'"]
+# --no-access-log: uvicorn's own log writes down internet addresses and coordinates; main.py logs each request without.
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8787} --proxy-headers --forwarded-allow-ips='*' --no-access-log"]

@@ -15,10 +15,22 @@ from typing import Literal
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import MutableHeaders
 
-from . import account, autolist, backup, chat, db, extract, friends, identity, importer, invite, legal, locate, netguard, places, polls, ratings
+from . import (account, autolist, backup, chat, db, extract, friends, identity, importer, invite, legal, locate,
+               netguard, places, polls, ratings, reader)
 
-app = FastAPI(title="Spotlist API", version="0.1.0")
+# No public description of the API: the app is its only user.
+app = FastAPI(title="Spotlist API", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
+
+log = logging.getLogger("spotlist")
+if not log.handlers:  # uvicorn only sets up its own loggers
+    _h = logging.StreamHandler()
+    _h.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
+    log.addHandler(_h)
+    log.setLevel(logging.INFO)
+web_log = logging.getLogger("spotlist.web")
 
 _SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
@@ -27,34 +39,60 @@ _SECURITY_HEADERS = {
 }
 
 
-@app.middleware("http")
-async def security_headers(request, call_next):
-    response = await call_next(request)
-    for k, v in _SECURITY_HEADERS.items():
-        response.headers.setdefault(k, v)
-    return response
+def _loggable_path(scope) -> str:
+    """The path with secret codes (invite, vote, friend and picture links) and usernames left out."""
+    path = scope.get("path", "")
+    if "endpoint" not in scope:  # no such page: anything could be in there
+        return "/" + path.strip("/").split("/")[0][:20] + "/..."
+    for v in (scope.get("path_params") or {}).values():
+        if not str(v).isdigit():
+            path = path.replace(str(v), "*")
+    return path[:120]
 
-log = logging.getLogger("spotlist")
+
+class Edge:
+    """Wraps every request: security headers, the server's own address for picture links, and one log line without
+    anything personal. Uvicorn's own request log is off (see the Dockerfile): it writes down internet addresses and
+    whole addresses, which hold people's coordinates and search words."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        began, status = time.monotonic(), 500
+        db.media_base.set(str(Request(scope).base_url).rstrip("/"))
+
+        async def send_on(message):
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = message["status"]
+                headers = MutableHeaders(scope=message)
+                for k, v in _SECURITY_HEADERS.items():
+                    headers.setdefault(k, v)
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_on)
+        finally:
+            if scope["path"] != "/api/health" or status != 200:
+                web_log.info("%s %s %s %dms", scope["method"], _loggable_path(scope), status,
+                             (time.monotonic() - began) * 1000)
+
+
+app.add_middleware(Edge)
 db.init()
 
 # Spend guards. A "deep search" is a paid lookup (Instagram comments via Apify, then a Claude web search), run
 # only for posts that hide the place: about $0.10 each.
 DIG_DAILY = int(os.environ.get("SPOTLIST_DIG_DAILY", "15"))           # per person, rolling 24 hours
 DIG_DAILY_ALL = int(os.environ.get("SPOTLIST_DIG_DAILY_ALL", "300"))  # everyone together
-LINKS_DAILY = int(os.environ.get("SPOTLIST_LINKS_DAILY", "100"))      # new links per person (each one calls Claude)
+LINKS_DAILY = int(os.environ.get("SPOTLIST_LINKS_DAILY", "100"))      # links read per person (each one calls Claude)
+LINKS_DAILY_ALL = int(os.environ.get("SPOTLIST_LINKS_DAILY_ALL", "1500"))  # everyone together (Maps links don't count)
 DAY = 86400.0
 CONTACT_EMAIL = os.environ.get("SPOTLIST_CONTACT_EMAIL", "")  # shown on the privacy and delete pages when set
 OPERATOR = os.environ.get("SPOTLIST_OPERATOR", "")            # who runs Spotlist, e.g. a company name
-
-TYPE_FROM_PROVIDER = {
-    "restaurant": "restaurant", "cafe": "cafe", "coffee_shop": "cafe", "bar": "bar", "pub": "bar",
-    "night_club": "bar", "bakery": "food", "fast_food": "food", "ice_cream": "food",
-    "hotel": "accommodation", "lodging": "accommodation", "hostel": "accommodation", "guest_house": "accommodation",
-    "museum": "attraction", "tourist_attraction": "attraction", "attraction": "attraction", "viewpoint": "attraction",
-    "park": "nature", "beach": "nature", "national_park": "nature", "peak": "nature",
-    "shopping_mall": "shopping", "store": "shopping", "market": "shopping",
-}
-
 
 # ------------------------------------------------------------------ auth
 def _bearer(authorization: str) -> str:
@@ -409,13 +447,32 @@ def me(u=Depends(current_user)):
 @app.delete("/api/me", status_code=204)
 def delete_me(u=Depends(current_user)):
     """Deletes the account and everything in it: saves, lists, screenshots, votes, friendships.
-    Places this person added to someone else's shared list stay there, credited to that list's owner."""
+    Places this person added to someone else's shared list stay there, as that list's owner's own."""
     with db.session() as c:
         _delete_user(c, u["id"])
     return Response(status_code=204)
 
 
+PLACE_FACTS = ("name", "type", "lat", "lng", "address", "city", "country", "country_code", "provider",
+               "provider_id", "rating", "rating_count", "price_level", "website", "phone", "maps_url",
+               "opening_hours", "summary", "details", "unsure")
+
+
+def _copy_place_to(c, p: sqlite3.Row, uid: int) -> int:
+    """A new save of the same place for someone else: what is known about it, nothing its owner thinks of it."""
+    return c.execute(f"INSERT INTO places (user_id, {', '.join(PLACE_FACTS)}, created_at) "
+                     f"VALUES (?, {', '.join('?' * len(PLACE_FACTS))}, ?)",
+                     (uid, *[p[k] for k in PLACE_FACTS], db.now())).lastrowid
+
+
 def _delete_user(c, uid: int) -> None:
+    # Their places in other people's lists would go with them: hand each to the list's owner first.
+    for r in c.execute("SELECT ci.collection_id, ci.created_at AS added_at, k.owner_id, p.* FROM collection_items ci "
+                       "JOIN collections k ON k.id = ci.collection_id JOIN places p ON p.id = ci.place_id "
+                       "WHERE p.user_id = ? AND k.owner_id != ?", (uid, uid)).fetchall():
+        copy = friends.mine_matching(c, r["owner_id"], r) or _copy_place_to(c, r, r["owner_id"])
+        c.execute("INSERT OR IGNORE INTO collection_items VALUES (?,?,?,?)",
+                  (r["collection_id"], copy, r["owner_id"], r["added_at"]))
     c.execute("UPDATE collection_items SET added_by = (SELECT owner_id FROM collections k "
               "WHERE k.id = collection_items.collection_id) WHERE added_by = ?", (uid,))
     c.execute("DELETE FROM users WHERE id = ?", (uid,))
@@ -458,54 +515,87 @@ class LinkIn(BaseModel):
     text: str = Field(default="", max_length=10000)   # optional pasted caption
 
 
+# Bookkeeping the app has no use for.
+_SOURCE_PRIVATE = ("user_id", "pasted", "started_at", "resumed", "retry_at", "retry_since", "alias")
+
+
 def _source_out(c, s: sqlite3.Row) -> dict:
     d = dict(s)
-    d.pop("user_id", None)
+    d["retrying"] = s["status"] == "failed" and s["retry_at"] is not None
+    d["missed"] = json.loads(s["missed"]) if s["missed"] else []
+    d["thumbnail_url"] = db.media_url(s["thumbnail_url"])
+    for k in _SOURCE_PRIVATE:
+        d.pop(k, None)
+    # Only the person's own: a friend who copied one of these places has a row here too, with their own note.
     rows = c.execute(
         "SELECT p.*, ps.evidence AS _evidence FROM places p JOIN place_sources ps ON ps.place_id = p.id "
-        "WHERE ps.source_id = ? ORDER BY p.id", (s["id"],)).fetchall()
+        "WHERE ps.source_id = ? AND p.user_id = ? ORDER BY p.id", (s["id"], s["user_id"])).fetchall()
     d["checked"] = json.loads(d["checked"]) if d.get("checked") else []
     d["list"] = None
     if d.get("list_id"):
-        col = c.execute("SELECT c.id, c.title, c.emoji, c.auto FROM collections c JOIN collection_members cm "
+        col = c.execute("SELECT c.id, c.title, c.emoji, c.auto, c.tone FROM collections c JOIN collection_members cm "
                         "ON cm.collection_id = c.id AND cm.user_id = ? WHERE c.id = ?",
                         (s["user_id"], d["list_id"])).fetchone()
         d["list"] = {**dict(col), "auto": bool(col["auto"])} if col else None
-    d["places"] = []
-    for r in rows:
-        pr = dict(r)
-        ev = pr.pop("_evidence", None)
-        out = db.place_row(pr)
+    d["places"] = db.own_places(c, rows)
+    for out in d["places"]:
+        ev = out.pop("_evidence", None)
         out["evidence"] = json.loads(ev) if ev else {}
-        d["places"].append(out)
     return d
 
 
+def _still_reading(s: sqlite3.Row) -> bool:
+    """False for a link whose reading was cut off (a crash, a restart): it would say "reading" for ever."""
+    return s["status"] == "processing" and (
+        reader.busy(s["id"]) or (s["started_at"] or s["created_at"]) > db.now() - reader.DEAD_AFTER)
+
+
+def _has_places(c, s: sqlite3.Row) -> bool:
+    return c.execute("SELECT 1 FROM place_sources ps JOIN places p ON p.id = ps.place_id AND p.user_id = ? "
+                     "WHERE ps.source_id = ? LIMIT 1", (s["user_id"], s["id"])).fetchone() is not None
+
+
 @app.post("/api/links", status_code=202)
-def add_link(body: LinkIn, bg: BackgroundTasks, u=Depends(current_user)):
+def add_link(body: LinkIn, u=Depends(current_user)):
     raw = extract.first_url(body.url) or extract.first_url(body.text)
     if not raw:
         raise HTTPException(422, "That doesn't look like a link")
-    pasted = body.text if body.text and body.text.strip() != raw else ""
+    pasted = body.text.strip() if body.text and body.text.strip() != raw else ""
     url = extract.normalize_url(raw)
+    kind = extract.classify(url)
+    key = account.subject("link", str(u["id"]))
     with db.session() as c:
+        c.execute("BEGIN IMMEDIATE")  # the same link sent twice at once is read once
+        had = c.execute("SELECT * FROM sources WHERE user_id = ? AND (url = ? OR alias = ?) ORDER BY id DESC",
+                        (u["id"], url, url)).fetchall()
         # The same post shared again (a new ?igsh=... each time) returns the save already made, or the one still
         # being read, instead of paying to read it twice. Typed text means "try again with this", so it runs.
-        dup = c.execute("SELECT * FROM sources WHERE user_id = ? AND url = ? AND status IN ('done', 'processing') "
-                        "ORDER BY id DESC", (u["id"], url)).fetchone()
-        if dup and not pasted:
-            return {**_source_out(c, dup), "already_saved": dup["status"] == "done"}
-        recent = c.execute("SELECT COUNT(*) FROM sources WHERE user_id = ? AND created_at > ?",
-                           (u["id"], db.now() - DAY)).fetchone()[0]
-        if recent >= LINKS_DAILY:
+        if not pasted:
+            for dup in had:
+                saved = dup["status"] == "done" and _has_places(c, dup)
+                if saved or _still_reading(dup) or reader.busy(dup["id"]):
+                    return {**_source_out(c, dup), "already_saved": saved}
+        over = account.spend(c, "link", key, LINKS_DAILY, None if kind == "google_maps" else LINKS_DAILY_ALL)
+        if over == "mine":
             raise HTTPException(429, f"You've saved {LINKS_DAILY} links in the last day. Try again tomorrow.")
-        cur = c.execute(
-            "INSERT INTO sources (user_id, url, kind, status, created_at) VALUES (?,?,?,?,?)",
-            (u["id"], url, extract.classify(url), "processing", db.now()))
-        s = c.execute("SELECT * FROM sources WHERE id = ?", (cur.lastrowid,)).fetchone()
-    bg.add_task(process_source, s["id"], pasted)
-    with db.session() as c:
-        return {**_source_out(c, s), "already_saved": False}
+        if over:
+            raise HTTPException(429, "Spotlist has read as many links as it can today. Google Maps links still work, "
+                                     "and the rest will again tomorrow.")
+        now = db.now()
+        # A link that failed, was cut off or had its places deleted is read again in its own row: one post, one row.
+        again = next((r for r in had if r["import_id"] is None and not _still_reading(r)
+                      and not reader.busy(r["id"])), None)
+        if again:
+            sid = again["id"]
+            c.execute("UPDATE sources SET status = 'processing', stage = NULL, error = NULL, checked = NULL, missed = NULL, "
+                      "summary = NULL, pasted = ?, created_at = ?, started_at = ?, completed_at = NULL, resumed = 0, "
+                      "retry_at = NULL, retry_since = NULL, dug_at = NULL WHERE id = ?", (pasted or None, now, now, sid))
+        else:
+            sid = c.execute("INSERT INTO sources (user_id, url, kind, status, pasted, created_at, started_at) "
+                            "VALUES (?,?,?,?,?,?,?)", (u["id"], url, kind, "processing", pasted or None, now, now)).lastrowid
+        out = _source_out(c, c.execute("SELECT * FROM sources WHERE id = ?", (sid,)).fetchone())
+    reader.submit(u["id"], sid, lambda: process_source(sid))
+    return {**out, "already_saved": False}
 
 
 @app.get("/api/links")
@@ -529,7 +619,7 @@ def get_link(sid: int, u=Depends(current_user)):
 @app.delete("/api/links/{sid}", status_code=204)
 def delete_link(sid: int, u=Depends(current_user)):
     with db.session() as c:
-        c.execute("DELETE FROM sources WHERE id = ? AND user_id = ?", (sid, u["id"]))
+        db.drop_sources(c, "id = ? AND user_id = ?", (sid, u["id"]))
 
 
 def _haversine_m(a_lat, a_lng, b_lat, b_lng) -> float:
@@ -540,32 +630,32 @@ def _haversine_m(a_lat, a_lng, b_lat, b_lng) -> float:
     return 2 * r * math.asin(math.sqrt(h))
 
 
-def _name_key(name: str) -> str:
-    return re.sub(r"[^0-9a-z]+", "", (name or "").casefold())
-
-
 def _upsert_place(c, user_id: int, m: places.Match, ptype: str, why: str, details: dict,
                   created_at: float | None = None) -> int:
     """Insert a place, or return the user's existing copy of the same place."""
+    if ptype == "other":
+        ptype = places.kind_of(m.primary_type, m.name)
     if m.provider_id:
         row = c.execute("SELECT id FROM places WHERE user_id = ? AND provider = ? AND provider_id = ?",
                         (user_id, m.provider, m.provider_id)).fetchone()
         if row:
+            if not m.unsure:  # found again, this time beyond doubt
+                c.execute("UPDATE places SET unsure = 0 WHERE id = ?", (row["id"],))
             return row["id"]
-    # Same name ignoring spaces, case and punctuation ("Bala ji Chole Kulche" = "Balaji Chole Kulche"), close by.
-    key = _name_key(m.name)
-    if m.lat is not None:
+    # Same name ignoring spaces, case, accents and punctuation ("Bala ji Chole Kulche" = "Balaji Chole Kulche"), close by.
+    key = places.name_key(m.name)
+    if m.lat is not None and key:
         for row in c.execute("SELECT id, name, lat, lng FROM places WHERE user_id = ? AND lat BETWEEN ? AND ?",
                              (user_id, m.lat - 0.002, m.lat + 0.002)):
-            if _name_key(row["name"]) == key and _haversine_m(row["lat"], row["lng"], m.lat, m.lng) < 150:
+            if places.name_key(row["name"]) == key and _haversine_m(row["lat"], row["lng"], m.lat, m.lng) < 150:
                 return row["id"]
     cur = c.execute(
         """INSERT INTO places (user_id, name, type, lat, lng, address, city, country, country_code, provider,
            provider_id, rating, rating_count, price_level, website, phone, maps_url, opening_hours, summary,
-           details, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+           details, unsure, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (user_id, m.name, ptype, m.lat, m.lng, m.address, m.city, m.country, m.country_code, m.provider,
          m.provider_id, m.rating, m.rating_count, m.price_level, m.website, m.phone, m.maps_url,
-         extract.dumps(m.opening_hours), why or m.summary, extract.dumps(details), created_at or db.now()))
+         extract.dumps(m.opening_hours), why or m.summary, extract.dumps(details), int(m.unsure), created_at or db.now()))
     return cur.lastrowid
 
 
@@ -586,15 +676,16 @@ def _progress(source_id: int, *, stage: str | None = None, checked: list | None 
 
 def _locate(p: extract.ExtractedPlace, anchor, *, use_address: bool = False) -> tuple[places.Match | None, str]:
     """Find a named place on the map. With use_address, fall back to pinning the address given for it
-    (street stalls are often not on the map). The second value is what an approximate pin sits at, else ""."""
-    m = places.find(p.name, p.city, p.country, p.address_hint, near=anchor)
+    (street stalls are often not on the map). The second value is what an approximate pin sits at, else "".
+    Raises httpx.HTTPError when the map search itself didn't work."""
+    m = places.find(p.name, p.city, p.country, p.address_hint, near=anchor, kind=p.type)
     pinned_at = ""
     if m is None and use_address and p.address_hint.strip():
         hit = places.pin_address(p.address_hint, p.city, p.country, anchor)
         if hit:
             a, pinned_at = hit  # the spot's own listing data (phone, rating...) isn't the place's: keep only location
             m = places.Match(name=p.name, lat=a.lat, lng=a.lng, address=p.address_hint, city=a.city or p.city,
-                             country=a.country or p.country, country_code=a.country_code, provider="address")
+                             country=a.country or p.country, country_code=a.country_code, provider="address", unsure=a.unsure)
     if m is None:
         return None, ""
     if not pinned_at:
@@ -604,21 +695,44 @@ def _locate(p: extract.ExtractedPlace, anchor, *, use_address: bool = False) -> 
     return m, pinned_at
 
 
+MAP_DOWN = "The map search isn't answering right now. We've kept this link and will pin it as soon as it does."
+
+
+def _locate_all(named: list, anchor, *, use_address: bool = False) -> tuple[list, list[str], int, tuple | None]:
+    """Look up every place a post names, one by one: a slow or failed lookup loses that one place, not the save.
+    named is (place, evidence maker) pairs. Returns what was found, the names that weren't, how many lookups failed
+    outright, and the anchor for the next search."""
+    hits, missed, down = [], [], 0
+    for p, evidence in named:
+        if not p.name.strip():
+            continue
+        try:
+            # An area alone isn't worth a pin in the middle of it, but a street, a number or a landmark is.
+            m, approx = _locate(p, anchor, use_address=use_address or places.names_a_spot(p.address_hint))
+        except httpx.HTTPError as e:
+            log.warning("a map search failed: %s", type(e).__name__)
+            m, approx, down = None, "", down + 1
+        if m is None:
+            missed.append(p.name.strip())
+            continue
+        anchor = anchor or (m.lat, m.lng)
+        hits.append((m, p.type, p.why, _details(p), evidence(approx)))
+    return hits, list(dict.fromkeys(missed)), down, anchor
+
+
 def _details(p: extract.ExtractedPlace) -> dict:
     return {"recommended": p.recommended, "price_hint": p.price_hint}
 
 
 def _claim_deep_search(source_id: int, user_id: int) -> bool:
-    """Count this post against the daily deep-search limits, if there's room. One statement, so two posts read at
-    the same moment can't both take the last slot."""
-    now = db.now()
+    """Count one deep search against the daily limits, if there's room."""
+    key = account.subject("dig", str(user_id))
     with db.session() as c:
-        cur = c.execute(
-            "UPDATE sources SET dug_at = ? WHERE id = ? "
-            "AND (SELECT COUNT(*) FROM sources WHERE user_id = ? AND dug_at > ?) < ? "
-            "AND (SELECT COUNT(*) FROM sources WHERE dug_at > ?) < ?",
-            (now, source_id, user_id, now - DAY, DIG_DAILY, now - DAY, DIG_DAILY_ALL))
-        return cur.rowcount == 1
+        c.execute("BEGIN IMMEDIATE")  # two posts read at the same moment can't both take the last slot
+        if account.spend(c, "dig", key, DIG_DAILY, DIG_DAILY_ALL):
+            return False
+        c.execute("UPDATE sources SET dug_at = ? WHERE id = ?", (db.now(), source_id))
+        return True
 
 
 def _not_found_message(result, checked: list[dict], hidden: bool) -> str:
@@ -647,93 +761,146 @@ def _not_found_message(result, checked: list[dict], hidden: bool) -> str:
     return "No places found in this post. If you know the place, type its name below and try again."
 
 
-def _map_search(fn, *args, **kw) -> places.Match | None:
-    """A map search that counts "the search is slow or down" as "nothing found", so the caller falls back to
-    what it already knows (a Maps link's own name and pin) instead of losing the save."""
-    try:
-        return fn(*args, **kw)
-    except httpx.HTTPError as e:
-        log.warning("map search failed, using the link's own pin: %s", type(e).__name__)
-        return None
+def _keep_cover(http: httpx.Client, url: str) -> bytes | None:
+    """The post's cover, small, for keeping: the address a post gives for it stops working after a few days."""
+    got = extract.fetch_image(http, url or "")
+    return importer.shrink_cover(got[1]) if got else None
+
+
+SAME_SPOT_M = 300  # a listing further than this from an exact pin is another place, whatever its name
 
 
 def _maps_place(url: str, hint: dict, http: httpx.Client) -> places.Match:
-    """The place a Google Maps link (or a Takeout entry: name, coordinates, address) points at."""
+    """The place a Google Maps link (or a Takeout entry: name, coordinates, address) points at.
+
+    An exact pin is the truth: it is never moved, and a listing is only used for its details when it is right there.
+    Without one (only the middle of the map, a rough area or nothing), the place is looked up by name near it."""
     pin = None
     try:
         pin = extract.parse_google_maps(url, http)
-    except extract.ExtractError:
+    except (extract.ExtractError, httpx.HTTPError, httpx.InvalidURL):
         if not hint.get("name"):
             raise
     name = hint.get("name") or (pin.name if pin else "")
-    lat = hint.get("lat") if hint.get("lat") is not None else (pin.lat if pin else None)
-    lng = hint.get("lng") if hint.get("lng") is not None else (pin.lng if pin else None)
-    near = (lat, lng) if lat is not None and lng is not None else None
-    m = _map_search(places.find, name, address_hint=hint.get("address", ""), near=near) if name else None
-    if m is None and name and hint.get("address"):
-        m = _map_search(places.find, name, near=near)
-    if m is not None and near and m.lat is not None:
-        d = _haversine_m(m.lat, m.lng, *near)
-        if hint and d > 300:
-            m = None  # a same-named place elsewhere: the export's own pin is the truth
-        elif d > 5000:
-            m.lat, m.lng = near  # trust the pin over a far-away name match
-    if m is None and near:
-        m = _map_search(places.reverse, *near)
-        if m:
-            m.provider_id = ""  # the building at the pin, not the place itself: keep only where it is
-            m.rating = m.rating_count = None
-            m.website = m.phone = m.summary = ""
+    address = hint.get("address") or (pin.address if pin else "")
+    exact = near = None
+    if hint.get("lat") is not None and hint.get("lng") is not None:
+        exact = (hint["lat"], hint["lng"])
+    elif pin and pin.lat is not None:
+        if pin.exact:
+            exact = (pin.lat, pin.lng)
+        else:
+            near = (pin.lat, pin.lng)
+    down = False
+
+    def ask(fn, *args, **kw):
+        """A map search that counts "slow or down" as "nothing found": the link's own pin may be enough."""
+        nonlocal down
+        try:
+            return fn(*args, **kw)
+        except httpx.HTTPError as e:
+            down = True
+            log.warning("map search failed, using the link's own pin: %s", type(e).__name__)
+            return None
+
+    def only_where(m: places.Match) -> places.Match:
+        """Keep a listing's position and address, not the details: they belong to the building, not to our place."""
+        m.provider_id = m.website = m.phone = m.summary = m.price_level = m.maps_url = ""
+        m.rating = m.rating_count = None
+        m.opening_hours = []
+        return m
+
+    if exact:
+        m = ask(places.find, name, address_hint=address, near=exact, within_km=0.4) if name else None
+        if m is not None and (m.lat is None or _haversine_m(m.lat, m.lng, *exact) > SAME_SPOT_M):
+            m = None
+        if m is None:
+            m = ask(places.reverse, *exact)
+            m = only_where(m) if m else places.Match(name, *exact, address=address, provider="import")
+            m.name = name or m.name or "Dropped pin"
+            m.primary_type = "" if name else m.primary_type
+        m.name = name or m.name  # what the link calls it, not the nearest likeness ("Nandi Hills", not its playground)
+        m.lat, m.lng = exact
+        m.unsure = False
+    else:
+        m = ask(places.find, name, near=near, within_km=pin.rough_km) if near else None
+        if m is None:
+            m = ask(places.find, name, address_hint=address, near=near)
+            if m and near and m.lat is not None and _haversine_m(m.lat, m.lng, *near) > 25_000:
+                m = None  # a namesake in another town
+            elif m and not address:
+                m.unsure = True  # the first place of that name in the world: probably, but not surely, theirs
+        if m is None and address:
+            hit = ask(places.pin_address, address, "", "", near)
+            if hit:
+                m = only_where(hit[0])
+                m.name, m.address, m.provider, m.primary_type, m.unsure = name, address, "address", "", True
+        if m is None and near and not (down and pin.rough_km > 3):  # too rough to settle for while the map may be back
+            m = ask(places.reverse, *near)
+            m = only_where(m) if m else places.Match(name, *near, provider="import")
+            m.name = name or m.name or "Dropped pin"
+            m.primary_type = "" if name else m.primary_type
             m.lat, m.lng = near
-            if name:
-                m.name = name
-        elif name:
-            m = places.Match(name=name, lat=near[0], lng=near[1], address=hint.get("address", ""), provider="import")
+            m.unsure = True
     if m is None:
+        if down:
+            raise extract.TryLater(MAP_DOWN)
         raise extract.ExtractError("We couldn't find this place on the map." if hint
                                    else "We couldn't find that place on the map.")
     if name and len(name) <= len(m.name) + 10 and hint:
         m.name = name
-    if hint.get("address") and not m.address:
-        m.address = hint["address"]
+    if address and not m.address:
+        m.address = address
     return m
 
 
-def process_source(source_id: int, pasted: str = "", *, dig: bool = True) -> None:
+def process_source(source_id: int, pasted: str | None = None, *, dig: bool = True) -> str:
     """Background job: read the link, find places, save them. Never raises.
 
     Order of looking, cheapest first: the caption (and any text the user typed); then, only for posts that
     clearly feature one place they don't name, the comments (Instagram, via Apify) and finally the web.
-    dig=False skips those paid steps (imports read hundreds of posts at once)."""
+    dig=False skips those paid steps (imports read hundreds of posts at once).
+
+    Returns how it went: done | failed | later (kept, to be tried again) | outage (the same, and any other link
+    would fail too) | gone (deleted meanwhile)."""
     with db.session() as c:
         s = c.execute("SELECT * FROM sources WHERE id = ?", (source_id,)).fetchone()
     if not s:
-        return
+        return "gone"
+    if pasted is None:
+        pasted = s["pasted"] or ""
     hint = json.loads(s["hint"]) if s["hint"] else {}
+    retry = s["retry_since"] is not None
     found: list[tuple[places.Match, str, str, dict, locate.Evidence]] = []
+    missed: list[str] = []
+    down = 0  # map searches that didn't work, as opposed to finding nothing
     meta: dict = {}
     checked: list[dict] = []
+    cover = None
+    post_url = s["url"]
+
+    def seen(via: str, **kw):
+        return lambda approx: locate.Evidence(via=via, approximate=bool(approx), pinned_at=approx, **kw)
+
     try:
         # Every request, redirects included, must stay on the public internet (see netguard).
-        with httpx.Client(timeout=20, headers={"User-Agent": extract.BROWSER_UA},
+        with httpx.Client(timeout=httpx.Timeout(15, connect=8), max_redirects=8, headers={"User-Agent": extract.BROWSER_UA},
                           event_hooks={"request": [netguard.guard]}) as http:
             if s["kind"] == "google_maps":
                 m = _maps_place(s["url"], hint, http)
-                found.append((m, TYPE_FROM_PROVIDER.get(m.primary_type, "other"), "", {}, locate.Evidence(via="maps")))
+                found.append((m, "other", "", {}, locate.Evidence(via="maps")))
                 meta = {"title": hint.get("name") or m.name}
             elif s["kind"] == "screenshot":
                 meta = {"title": "Screenshot", "thumbnail_url": s["thumbnail_url"]}
                 _progress(source_id, stage="caption")
                 result = importer.read_screenshot(s["url"].split(":", 1)[1])
                 meta["summary"] = result.summary
-                anchor = None
-                for p in result.places:
-                    m, approx = _locate(p, anchor, use_address=True)
-                    if m:
-                        anchor = anchor or (m.lat, m.lng)
-                        found.append((m, p.type, p.why, _details(p), locate.Evidence(via="screenshot", approximate=bool(approx), pinned_at=approx)))
+                found, missed, down, _ = _locate_all([(p, seen("screenshot")) for p in result.places], None,
+                                                     use_address=True)
                 checked.append({"step": "caption", "found": len(found)})
                 if not found:
+                    if down:
+                        raise extract.TryLater(MAP_DOWN)
                     raise extract.ExtractError("We couldn't find places in this screenshot." if not result.places
                                                else "We read places in this screenshot but couldn't find them on the map.")
             else:
@@ -746,66 +913,78 @@ def process_source(source_id: int, pasted: str = "", *, dig: bool = True) -> Non
                     if not (pasted or digging_possible):  # nothing to go on
                         raise
                     content = extract.Content()  # the typed text, or the comments, may be enough
+                post_url = content.url or s["url"]
                 meta = {"title": content.title, "caption": content.caption, "author": content.author,
                         "thumbnail_url": content.thumbnail_url}
                 _progress(source_id, stage="caption", meta=meta)
 
                 # 1. caption and typed text
-                result = extract.extract_places(extract.content_to_prompt(s["kind"], s["url"], content, pasted))
+                unread = not (content.caption or content.title or content.body or content.extra or pasted)
+                result = extract.Extraction(summary="", places=[]) if unread else extract.extract_places(
+                    extract.content_to_prompt(s["kind"], post_url, content, pasted))
                 meta["summary"] = result.summary
                 via = "pasted" if pasted else "caption"
-                anchor = None
-                for p in result.places:
-                    m, approx = _locate(p, anchor, use_address=bool(pasted))
-                    if m:
-                        anchor = anchor or (m.lat, m.lng)
-                        found.append((m, p.type, p.why, _details(p), locate.Evidence(via=via, approximate=bool(approx), pinned_at=approx)))
+                found, missed, down, anchor = _locate_all([(p, seen(via)) for p in result.places], None,
+                                                          use_address=bool(pasted))
                 checked.append({"step": "caption", "found": len(found)})
+                if not found and down:  # it names its places: no use digging, only the map is missing
+                    raise extract.TryLater(MAP_DOWN)
 
                 hidden = extract.hides_location(" ".join([content.caption, content.title, pasted]))
-                unread = not (content.caption or content.title or content.body or pasted)
                 worth_digging = dig and not found and (result.unnamed_place or hidden or bool(result.places) or unread)
+                if retry and s["dug_at"]:
+                    worth_digging = False  # already paid for on an earlier try
                 if worth_digging and (digging_possible or extract.ai_available()):
                     if not _claim_deep_search(source_id, s["user_id"]):
                         worth_digging = False
                         checked.append({"step": "limit"})
+                waiting: extract.TryLater | None = None
 
                 # 2. comments
                 if worth_digging and digging_possible:
                     _progress(source_id, stage="comments", checked=checked)
                     try:
-                        comments = locate.fetch_instagram_comments(s["url"], content.author, http)
-                        for p, cm in locate.places_from_comments(s["kind"], s["url"], content, comments):
-                            m, approx = _locate(p, anchor, use_address=True)
-                            if m:
-                                anchor = anchor or (m.lat, m.lng)
-                                ev = locate.Evidence(via="comment", author=cm.author, quote=cm.text[:600],
-                                                     is_creator=cm.is_creator, approximate=bool(approx), pinned_at=approx)
-                                found.append((m, p.type, p.why, _details(p), ev))
+                        comments = locate.fetch_instagram_comments(post_url, content.author, http)
+                        named = [(p, seen("comment", author=cm.author, quote=cm.text[:600], is_creator=cm.is_creator))
+                                 for p, cm in locate.places_from_comments(s["kind"], post_url, content, comments)]
+                        found, more, down, anchor = _locate_all(named, anchor, use_address=True)
+                        missed = more if found else list(dict.fromkeys(missed + more))
                         checked.append({"step": "comments", "count": len(comments), "found": len(found)})
+                    except extract.TryLater as e:
+                        waiting = e
+                        checked.append({"step": "comments", "error": str(e)})
                     except (locate.LocateError, extract.ExtractError) as e:
                         checked.append({"step": "comments", "error": str(e)})
 
                 # 3. the web (cover image + search)
-                if worth_digging and not found and extract.ai_available():
+                if worth_digging and not found and not waiting and extract.ai_available():
                     _progress(source_id, stage="web", checked=checked)
                     try:
-                        w = locate.find_on_web(s["kind"], s["url"], content, http)
+                        w = locate.find_on_web(s["kind"], post_url, content, http)
                         if w:
                             p = extract.ExtractedPlace(name=w.name, type=w.type, city=w.city, country=w.country,
                                                        address_hint=w.address, why="", recommended=[], price_hint="")
-                            m, approx = _locate(p, anchor, use_address=True)
-                            if m:
-                                found.append((m, w.type, "", {}, locate.Evidence(
-                                    via="web", url=w.evidence_url, note=w.evidence, approximate=bool(approx), pinned_at=approx)))
+                            found, more, broke, _ = _locate_all(
+                                [(p, seen("web", url=w.evidence_url, note=w.evidence))], anchor, use_address=True)
+                            missed = more if found else list(dict.fromkeys(missed + more))
+                            down += broke
                         checked.append({"step": "web", "found": len(found)})
+                    except extract.TryLater as e:
+                        waiting = e
+                        checked.append({"step": "web", "error": str(e)})
                     except extract.ExtractError as e:
                         checked.append({"step": "web", "error": str(e)})
 
                 if not found:
+                    if waiting or down:
+                        if waiting:  # the deep search was cut short, so the next try may do it again
+                            with db.session() as c:
+                                c.execute("UPDATE sources SET dug_at = NULL WHERE id = ?", (source_id,))
+                        raise waiting or extract.TryLater(MAP_DOWN)
                     if not dig and s["import_id"] and (result.unnamed_place or hidden or unread):
                         checked.append({"step": "skipped_dig"})  # the import can dig for these one at a time
                     raise extract.ExtractError(_not_found_message(result, checked, hidden))
+                cover = _keep_cover(http, content.thumbnail_url)
         # File the save into a list (outside the write transaction: it may ask Claude). Saves imported from a
         # collection or Maps list go in a list of the same name.
         pick = None
@@ -819,6 +998,10 @@ def process_source(source_id: int, pasted: str = "", *, dig: bool = True) -> Non
             _progress(source_id, stage="sorting", checked=checked)
             pick = autolist.choose(s["user_id"], meta, summary)
         with db.session() as c:
+            c.execute("BEGIN IMMEDIATE")
+            old = c.execute("SELECT thumbnail_url FROM sources WHERE id = ?", (source_id,)).fetchone()
+            if not old:  # they deleted the link while it was being read: it isn't wanted any more
+                return "gone"
             pids = []
             for m, ptype, why, details, ev in found:
                 pid = _upsert_place(c, s["user_id"], m, ptype, why, details, created_at=s["created_at"])
@@ -828,25 +1011,73 @@ def process_source(source_id: int, pasted: str = "", *, dig: bool = True) -> Non
                 if hint.get("note"):
                     c.execute("UPDATE places SET note = ? WHERE id = ? AND (note IS NULL OR note = '')", (hint["note"], pid))
             list_id = autolist.file_into(c, s["user_id"], pick, pids) if pick else None
+            thumb = meta.get("thumbnail_url")
+            if cover:
+                before = db.media_token(s["thumbnail_url"])  # our copy from an earlier reading of the same link
+                if before and s["kind"] != "screenshot":
+                    c.execute("DELETE FROM media WHERE token = ? AND user_id = ?", (before, s["user_id"]))
+                thumb = importer.keep_picture(c, s["user_id"], cover)
             c.execute(
-                "UPDATE sources SET status='done', stage=NULL, checked=?, title=?, caption=?, author=?, "
-                "thumbnail_url=?, summary=?, completed_at=?, list_id=? WHERE id=?",
-                (extract.dumps(checked), meta.get("title"), meta.get("caption"), meta.get("author"),
-                 meta.get("thumbnail_url"), meta.get("summary"), db.now(), list_id, source_id))
+                "UPDATE sources SET status='done', stage=NULL, error=NULL, checked=?, missed=?, title=?, caption=?, author=?, "
+                "thumbnail_url=?, summary=?, completed_at=?, list_id=?, retry_at=NULL, retry_since=NULL, url=?, "
+                "alias=CASE WHEN url != ? THEN url ELSE alias END WHERE id=?",
+                (extract.dumps(checked), extract.dumps(missed), meta.get("title"), meta.get("caption"), meta.get("author"),
+                 thumb, meta.get("summary"), db.now(), list_id, post_url, post_url, source_id))
+        return "done"
+    except extract.TryLater as e:
+        return _keep_for_later(source_id, e, meta, checked, missed)
     except extract.ExtractError as e:
-        _fail(source_id, str(e), meta, checked)
+        return _fail(source_id, str(e), meta, checked, missed)
+    except httpx.InvalidURL:
+        return _fail(source_id, "We couldn't read anything from that link.", meta, checked, missed)
+    except httpx.HTTPError as e:  # a short link that wouldn't open, a site that hung up
+        log.warning("reading source %s failed: %s", source_id, type(e).__name__)
+        if isinstance(e, netguard.BlockedURL):
+            return _fail(source_id, "We couldn't read anything from that link.", meta, checked, missed)
+        return _keep_for_later(source_id, extract.SiteDown("That link isn't opening right now. We've kept it and will "
+                                                           "try again soon."), meta, checked, missed)
     except Exception:  # noqa: BLE001 - background job must record every failure
         logging.getLogger("spotlist.links").exception("reading source %s failed", source_id)
-        _fail(source_id, "We couldn't read this link. Try again in a moment.", meta, checked)
+        return _fail(source_id, "We couldn't read this link. Try again in a moment.", meta, checked, missed)
 
 
-def _fail(source_id: int, message: str, meta: dict, checked: list | None = None) -> None:
-    # keep whatever was read, so the app can show the caption back and a retry has context
+def _keep_for_later(source_id: int, e: extract.TryLater, meta: dict, checked: list, missed: list) -> str:
+    """The post is fine but we couldn't read or place it just now: keep it, and try again by ourselves."""
+    now = db.now()
     with db.session() as c:
-        c.execute("UPDATE sources SET status='failed', stage=NULL, error=?, checked=?, title=?, caption=?, author=?, "
-                  "thumbnail_url=?, summary=?, completed_at=? WHERE id=?",
-                  (message, extract.dumps(checked or []), meta.get("title"), meta.get("caption"), meta.get("author"),
-                   meta.get("thumbnail_url"), meta.get("summary"), db.now(), source_id))
+        r = c.execute("SELECT retry_since FROM sources WHERE id = ?", (source_id,)).fetchone()
+        if not r:
+            return "gone"
+    since = r["retry_since"] or now
+    at = reader.next_try(since, now)
+    if at is None:
+        return _fail(source_id, reader.GAVE_UP, meta, checked, missed)
+    if e.outage:
+        at = now + reader.RETRY_FIRST  # it ends for all links at once, so look often
+    if _fail(source_id, str(e), meta, checked, missed, retry=(at, since)) == "done":
+        return "done"
+    return "outage" if e.outage else "later"
+
+
+def _fail(source_id: int, message: str, meta: dict, checked: list | None = None, missed: list | None = None,
+          retry: tuple[float, float] | None = None) -> str:
+    """Record a failure, keeping whatever was read, so the app can show the caption back and a retry has context.
+    A link read again (with typed text, say) that already has places keeps them, and stays done."""
+    with db.session() as c:
+        s = c.execute("SELECT * FROM sources WHERE id = ?", (source_id,)).fetchone()
+        if not s:
+            return "gone"
+        if _has_places(c, s):
+            c.execute("UPDATE sources SET status='done', stage=NULL, error=NULL, retry_at=NULL, retry_since=NULL, "
+                      "completed_at=? WHERE id=?", (db.now(), source_id))
+            return "done"
+        kept = {k: meta.get(k) or s[k] for k in ("title", "caption", "author", "thumbnail_url")}
+        c.execute("UPDATE sources SET status='failed', stage=NULL, error=?, checked=?, missed=?, title=?, caption=?, author=?, "
+                  "thumbnail_url=?, summary=?, completed_at=?, retry_at=?, retry_since=? WHERE id=?",
+                  (message, extract.dumps(checked or []), extract.dumps(missed or []), kept["title"], kept["caption"],
+                   kept["author"], kept["thumbnail_url"], meta.get("summary"), db.now(),
+                   *(retry or (None, None)), source_id))
+    return "failed"
 
 
 # ------------------------------------------------------------------ places
@@ -877,7 +1108,7 @@ def list_places(q: str = "", city: str = "", country: str = "", type: str = "", 
         sql += " AND visited = ?"
         args.append(int(visited))
     with db.session() as c:
-        return [db.place_row(r) for r in c.execute(sql + " ORDER BY created_at DESC", args)]
+        return db.own_places(c, c.execute(sql + " ORDER BY created_at DESC", args).fetchall())
 
 
 @app.get("/api/places/cities")
@@ -899,11 +1130,10 @@ def cities(u=Depends(current_user)):
 def nearby(lat: float, lng: float, radius_m: float = 1500, u=Depends(current_user)):
     with db.session() as c:
         rows = c.execute("SELECT * FROM places WHERE user_id = ? AND lat IS NOT NULL", (u["id"],)).fetchall()
-    hits = []
-    for r in rows:
-        d = _haversine_m(lat, lng, r["lat"], r["lng"])
-        if d <= radius_m:
-            hits.append({**db.place_row(r), "distance_m": round(d)})
+        far = {r["id"]: _haversine_m(lat, lng, r["lat"], r["lng"]) for r in rows}
+        hits = db.own_places(c, [r for r in rows if far[r["id"]] <= radius_m])
+    for h in hits:
+        h["distance_m"] = round(far[h["id"]])
     return sorted(hits, key=lambda h: h["distance_m"])
 
 
@@ -915,13 +1145,19 @@ def search_places(q: str, lat: float | None = None, lng: float | None = None, u=
         hits = places.search(q, near, 8)
     except httpx.HTTPError:
         raise HTTPException(502, "Place search is unavailable right now")
-    return [h.__dict__ for h in hits]
+    seen, out = set(), []
+    for h in hits:  # the map often has a place twice (the building and the point in it): two rows nobody can tell apart
+        key = (places.name_key(h.name) or h.name, h.address or (h.lat, h.lng))
+        if key not in seen:
+            seen.add(key)
+            out.append(places.public(h))
+    return out
 
 
 class ManualPlaceIn(BaseModel):
-    name: str
-    lat: float
-    lng: float
+    name: str = Field(max_length=200)
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
     address: str = ""
     city: str = ""
     country: str = ""
@@ -933,10 +1169,40 @@ class ManualPlaceIn(BaseModel):
 
 @app.post("/api/places", status_code=201)
 def save_place(body: ManualPlaceIn, u=Depends(current_user)):
+    if not body.name.strip():
+        raise HTTPException(422, "Give the place a name")
     m = places.Match(**body.model_dump())
     with db.session() as c:
-        pid = _upsert_place(c, u["id"], m, TYPE_FROM_PROVIDER.get(m.primary_type, "other"), "", {})
-        return db.place_row(c.execute("SELECT * FROM places WHERE id = ?", (pid,)).fetchone())
+        pid = _upsert_place(c, u["id"], m, "other", "", {})
+        return db.own_place(c, c.execute("SELECT * FROM places WHERE id = ?", (pid,)).fetchone())
+
+
+def _pin_is_right(c, pid: int) -> None:
+    """The person has said where it is, so its posts no longer call the pin approximate."""
+    for r in c.execute("SELECT source_id, evidence FROM place_sources WHERE place_id = ?", (pid,)).fetchall():
+        ev = json.loads(r["evidence"]) if r["evidence"] else {}
+        if ev.pop("approximate", None) or "pinned_at" in ev:
+            ev.pop("pinned_at", None)
+            c.execute("UPDATE place_sources SET evidence = ? WHERE place_id = ? AND source_id = ?",
+                      (extract.dumps(ev), pid, r["source_id"]))
+
+
+@app.post("/api/places/{pid}/relocate")
+def relocate_place(pid: int, body: ManualPlaceIn, u=Depends(current_user)):
+    """Move a save to the spot the person picked, for when we pinned the wrong branch or only guessed. It stays the
+    same save: name, note, lists, rating and the posts it came from are kept. What the old spot's listing said goes."""
+    with db.session() as c:
+        p = c.execute("SELECT * FROM places WHERE id = ? AND user_id = ?", (pid, u["id"])).fetchone()
+        if not p:
+            raise HTTPException(404, "Not found")
+        kind = p["type"] if p["type"] != "other" else places.kind_of(body.primary_type, p["name"])
+        c.execute("UPDATE places SET name = ?, type = ?, lat = ?, lng = ?, address = ?, city = ?, country = ?, "
+                  "country_code = ?, provider = ?, provider_id = ?, rating = NULL, rating_count = NULL, price_level = '', "
+                  "website = '', phone = '', maps_url = '', opening_hours = '[]', unsure = 0 WHERE id = ?",
+                  (p["name"].strip() or body.name.strip() or "Saved place", kind, body.lat, body.lng, body.address,
+                   body.city, body.country, body.country_code, body.provider, body.provider_id, pid))
+        _pin_is_right(c, pid)
+        return db.own_place(c, c.execute("SELECT * FROM places WHERE id = ?", (pid,)).fetchone())
 
 
 @app.get("/api/places/{pid}")
@@ -946,7 +1212,7 @@ def get_place(pid: int, u=Depends(current_user)):
         if not p:
             raise HTTPException(404, "Not found")
         mine = p["user_id"] == u["id"]
-        out = db.place_row(p) if mine else friends.public_place(p)
+        out = db.own_place(c, p) if mine else friends.public_places(c, [p])[0]
         out["mine"] = mine
         # another person's imported screenshots can show their chats or photos: only the owner sees those
         out["sources"] = [dict(r) for r in c.execute(
@@ -955,8 +1221,9 @@ def get_place(pid: int, u=Depends(current_user)):
             " AND s.kind != 'screenshot'"), (pid,))]
         for src in out["sources"]:
             src["evidence"] = json.loads(src["evidence"]) if src["evidence"] else {}
+            src["thumbnail_url"] = db.media_url(src["thumbnail_url"])
         out["collections"] = [dict(r) for r in c.execute(
-            "SELECT c.id, c.title, c.emoji FROM collections c JOIN collection_items ci ON ci.collection_id = c.id "
+            "SELECT c.id, c.title, c.emoji, c.tone FROM collections c JOIN collection_items ci ON ci.collection_id = c.id "
             "JOIN collection_members cm ON cm.collection_id = c.id AND cm.user_id = ? WHERE ci.place_id = ?",
             (u["id"], pid))]
         out["friends"] = friends.friends_with(c, u["id"], p)
@@ -972,6 +1239,7 @@ class PlacePatch(BaseModel):
     visited: bool | None = None
     note: str | None = Field(default=None, max_length=5000)
     type: extract.PlaceType | None = None
+    unsure: Literal[False] | None = None  # "yes, that's the right spot"
 
 
 @app.patch("/api/places/{pid}")
@@ -982,12 +1250,14 @@ def patch_place(pid: int, body: PlacePatch, u=Depends(current_user)):
             raise HTTPException(404, "Not found")
         for k, v in fields.items():
             c.execute(f"UPDATE places SET {k} = ? WHERE id = ?", (int(v) if isinstance(v, bool) else v, pid))
+        if "unsure" in fields:
+            _pin_is_right(c, pid)
         if "visited" in fields:
             c.execute("UPDATE places SET visited_at = CASE WHEN visited = 1 THEN COALESCE(visited_at, ?) END "
                       "WHERE id = ?", (db.now(), pid))
             if not fields["visited"]:
                 ratings.clear(c, pid)  # not been after all: no verdict either
-        return db.place_row(c.execute("SELECT * FROM places WHERE id = ?", (pid,)).fetchone())
+        return db.own_place(c, c.execute("SELECT * FROM places WHERE id = ?", (pid,)).fetchone())
 
 
 class RateIn(BaseModel):
@@ -1001,7 +1271,7 @@ def rate_place(pid: int, body: RateIn, u=Depends(current_user)):
         if not c.execute("SELECT 1 FROM places WHERE id = ? AND user_id = ?", (pid, u["id"])).fetchone():
             raise HTTPException(404, "Not found")
         ratings.rate(c, u["id"], pid, body.verdict, body.position)
-        return db.place_row(c.execute("SELECT * FROM places WHERE id = ?", (pid,)).fetchone())
+        return db.own_place(c, c.execute("SELECT * FROM places WHERE id = ?", (pid,)).fetchone())
 
 
 def _recap_args(year: int | None, tz: int) -> tuple[int, int]:
@@ -1056,11 +1326,16 @@ def _collection_out(c, col: sqlite3.Row, uid: int, with_items: bool = False) -> 
     d["cities"] = [r[0] for r in c.execute(
         "SELECT p.city FROM collection_items ci JOIN places p ON p.id = ci.place_id WHERE ci.collection_id = ? "
         "AND p.city != '' GROUP BY p.city ORDER BY COUNT(*) DESC LIMIT 3", (col["id"],))]
+    d["city_count"] = c.execute(
+        "SELECT COUNT(DISTINCT p.city) FROM collection_items ci JOIN places p ON p.id = ci.place_id "
+        "WHERE ci.collection_id = ? AND p.city != ''", (col["id"],)).fetchone()[0]
     if with_items:
-        d["items"] = [{**(db.place_row(r) if r["user_id"] == uid else friends.public_place(r)),
-                       "added_by": r["added_by"]} for r in c.execute(
+        rows = c.execute(
             "SELECT p.*, ci.added_by FROM collection_items ci JOIN places p ON p.id = ci.place_id "
-            "WHERE ci.collection_id = ? ORDER BY ci.created_at DESC", (col["id"],))]
+            "WHERE ci.collection_id = ? ORDER BY ci.created_at DESC", (col["id"],)).fetchall()
+        mine = {p["id"]: p for p in db.own_places(c, [r for r in rows if r["user_id"] == uid])}
+        theirs = {p["id"]: p for p in friends.public_places(c, [r for r in rows if r["user_id"] != uid])}
+        d["items"] = [{**(mine.get(r["id"]) or theirs[r["id"]]), "added_by": r["added_by"]} for r in rows]
     return d
 
 
@@ -1082,9 +1357,10 @@ def list_collections(u=Depends(current_user)):
 @app.post("/api/collections", status_code=201)
 def create_collection(body: CollectionIn, u=Depends(current_user)):
     with db.session() as c:
-        cur = c.execute("INSERT INTO collections (owner_id, title, emoji, is_public, invite_code, created_at) "
-                        "VALUES (?,?,?,?,?,?)",
-                        (u["id"], body.title.strip(), body.emoji, int(body.is_public), secrets.token_urlsafe(8), db.now()))
+        cur = c.execute("INSERT INTO collections (owner_id, title, emoji, is_public, invite_code, created_at, tone) "
+                        "VALUES (?,?,?,?,?,?,?)",
+                        (u["id"], body.title.strip(), body.emoji, int(body.is_public), secrets.token_urlsafe(8), db.now(),
+                         db.next_tone(c, u["id"])))
         c.execute("INSERT INTO collection_members VALUES (?,?,?,?)", (cur.lastrowid, u["id"], "owner", db.now()))
         return _collection_out(c, c.execute("SELECT * FROM collections WHERE id = ?", (cur.lastrowid,)).fetchone(), u["id"])
 
@@ -1171,10 +1447,31 @@ def leave_collection(cid: int, u=Depends(current_user)):
         c.execute("DELETE FROM collection_members WHERE collection_id = ? AND user_id = ?", (cid, u["id"]))
 
 
+@app.delete("/api/collections/{cid}/members/{uid}", status_code=204)
+def remove_member(cid: int, uid: int, u=Depends(current_user)):
+    """The owner takes someone off a shared list. What they added stays, as it does when they leave by themselves."""
+    with db.session() as c:
+        col = _get_collection(c, cid, u["id"], "owner")
+        if uid == col["owner_id"]:
+            raise HTTPException(400, "The owner can't be removed; delete the list instead")
+        if not c.execute("DELETE FROM collection_members WHERE collection_id = ? AND user_id = ?", (cid, uid)).rowcount:
+            raise HTTPException(404, "They aren't in this list")
+
+
+@app.post("/api/collections/{cid}/invite/reset")
+def reset_invite(cid: int, u=Depends(current_user)):
+    """A new invite link. The old one stops working; everyone already in the list stays."""
+    with db.session() as c:
+        _get_collection(c, cid, u["id"], "owner")
+        c.execute("UPDATE collections SET invite_code = ? WHERE id = ?", (secrets.token_urlsafe(8), cid))
+        return _collection_out(c, _get_collection(c, cid, u["id"]), u["id"])
+
+
 # ------------------------------------------------------------------ imports (old saves from elsewhere)
 @app.on_event("startup")
-def _start_import_workers():
+def _start_background_work():
     importer.start_workers(process_source)
+    reader.start(process_source)
     backup.start()
 
 
@@ -1206,10 +1503,18 @@ async def _read_body(request: Request, limit: int, too_big: str) -> str:
     return path
 
 
+def _take(path: str) -> bytes:
+    """The contents of an uploaded file, which is then deleted."""
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    finally:
+        os.unlink(path)
+
+
 @app.post("/api/imports/file", status_code=201)
 async def import_file(request: Request, name: str = "", u=Depends(current_user)):
     """An export file, as the raw request body: Instagram's or Google Takeout's .zip, or a file from inside one."""
-    from starlette.concurrency import run_in_threadpool
     path = await _read_body(request, importer.MAX_UPLOAD,
                             "That file is over 300 MB. In Instagram's download, pick only Saved, in JSON, at low quality.")
     try:
@@ -1225,9 +1530,13 @@ async def import_file(request: Request, name: str = "", u=Depends(current_user))
         os.unlink(path)
     if not items:
         raise HTTPException(422, "We couldn't find any saves in that file.")
+    return await run_in_threadpool(_new_import, u["id"], kind, items)
+
+
+def _new_import(uid: int, kind: str, items: list) -> dict:
     with db.session() as c:
-        iid = importer.create(c, u["id"], kind, items)
-        return importer.out(c, _import_or_404(c, iid, u["id"]))
+        iid = importer.create(c, uid, kind, items)
+        return importer.out(c, _import_or_404(c, iid, uid))
 
 
 class ImportLinksIn(BaseModel):
@@ -1239,9 +1548,7 @@ def import_links(body: ImportLinksIn, u=Depends(current_user)):
     items = importer.link_items(body.text)
     if not items:
         raise HTTPException(422, "We couldn't find any links in that text.")
-    with db.session() as c:
-        iid = importer.create(c, u["id"], "links", items)
-        return importer.out(c, _import_or_404(c, iid, u["id"]))
+    return _new_import(u["id"], "links", items)
 
 
 @app.post("/api/imports/screenshots", status_code=201)
@@ -1250,17 +1557,15 @@ async def import_screenshot(request: Request, u=Depends(current_user)):
     if not extract.ai_available():
         raise HTTPException(503, "Reading screenshots is switched off right now. Pasted links still work.")
     path = await _read_body(request, 25 * 1024 * 1024, "That picture is over 25 MB.")
-    try:
-        with open(path, "rb") as f:
-            raw = f.read()
-    finally:
-        os.unlink(path)
-    with db.session() as c:
-        try:
-            iid = importer.add_screenshot(c, u["id"], raw, _base_url(request))
-        except importer.ImportError_ as e:
-            raise HTTPException(422, str(e))
-        return importer.out(c, _import_or_404(c, iid, u["id"]))
+
+    def keep() -> dict:  # shrinking a picture takes a moment: not on the thread that answers everyone
+        with db.session() as c:
+            try:
+                iid = importer.add_screenshot(c, u["id"], _take(path))
+            except importer.ImportError_ as e:
+                raise HTTPException(422, str(e))
+            return importer.out(c, _import_or_404(c, iid, u["id"]))
+    return await run_in_threadpool(keep)
 
 
 @app.get("/api/imports")
@@ -1284,10 +1589,17 @@ def start_import(iid: int, u=Depends(current_user)):
         if imp["status"] == "cancelled":
             raise HTTPException(409, "This import was cancelled. Start a new one.")
         n = importer.start(c, u["id"], iid)
-        if n == 0 and c.execute("SELECT 1 FROM sources WHERE import_id = ? AND status = 'staged'", (iid,)).fetchone():
+        waiting = n == 0 and c.execute("SELECT 1 FROM sources WHERE import_id = ? AND status = 'staged'",
+                                       (iid,)).fetchone() is not None
+        if waiting and imp["status"] == "preview":
+            # Nothing left of today's allowance: keep it as a waiting import (the next one would wipe a preview),
+            # so the app can offer Continue tomorrow.
+            c.execute("UPDATE imports SET status = 'paused', started_at = COALESCE(started_at, ?) WHERE id = ?",
+                      (db.now(), iid))
+        elif waiting:
             raise HTTPException(429, f"You've brought in {importer.IMPORT_DAILY} saves in the last day. "
                                      "The rest wait here: come back tomorrow and tap Continue.")
-        if n == 0 and imp["status"] == "preview":
+        elif n == 0 and imp["status"] == "preview":
             c.execute("UPDATE imports SET status = 'done', finished_at = ? WHERE id = ?", (db.now(), iid))
         return importer.out(c, _import_or_404(c, iid, u["id"]), detail=True)
 
@@ -1297,7 +1609,8 @@ def cancel_import(iid: int, u=Depends(current_user)):
     """Stop: whatever hasn't been read yet is dropped. Saves already made stay."""
     with db.session() as c:
         _import_or_404(c, iid, u["id"])
-        c.execute("DELETE FROM sources WHERE import_id = ? AND status IN ('staged', 'queued')", (iid,))
+        db.drop_sources(c, "import_id = ? AND status IN ('staged', 'queued')", (iid,))
+        c.execute("UPDATE sources SET retry_at = NULL, retry_since = NULL WHERE import_id = ? AND retry_at IS NOT NULL", (iid,))
         busy = c.execute("SELECT COUNT(*) FROM sources WHERE import_id = ? AND status = 'processing'", (iid,)).fetchone()[0]
         done = c.execute("SELECT COUNT(*) FROM sources WHERE import_id = ?", (iid,)).fetchone()[0]
         c.execute("UPDATE imports SET status = ?, finished_at = ? WHERE id = ?",
@@ -1317,7 +1630,7 @@ def dig_import_item(sid: int, u=Depends(current_user)):
         hint = json.loads(s["hint"]) if s["hint"] else {}
         hint["dig"] = True
         c.execute("UPDATE sources SET status = 'queued', error = NULL, stage = NULL, queued_at = COALESCE(queued_at, ?), "
-                  "hint = ? WHERE id = ?", (db.now(), extract.dumps(hint), sid))
+                  "retry_at = NULL, retry_since = NULL, dug_at = NULL, hint = ? WHERE id = ?", (db.now(), extract.dumps(hint), sid))
         c.execute("UPDATE imports SET status = 'running', finished_at = NULL WHERE id = ?", (s["import_id"],))
     importer.wake()
     return {"ok": True}
@@ -1413,12 +1726,10 @@ def friend_places(uid: int, u=Depends(current_user)):
             raise HTTPException(404, "Not found")
         rows = friends.visible_places(c, u["id"], uid)
         mine = c.execute("SELECT * FROM places WHERE user_id = ?", (u["id"],)).fetchall()
-        out = []
-        for r in rows:
-            d = friends.public_place(r)
+        out = friends.public_places(c, rows)
+        for r, d in zip(rows, out):
             d["mine"] = False
             d["also_mine"] = any(friends.same_place(r, m) for m in mine)
-            out.append(d)
         lists = [{"id": r["id"], "title": r["title"], "emoji": r["emoji"], "count": r["n"]} for r in c.execute(
             "SELECT col.id, col.title, col.emoji, COUNT(ci.place_id) n FROM collections col "
             "JOIN collection_items ci ON ci.collection_id = col.id JOIN places p ON p.id = ci.place_id "
@@ -1450,21 +1761,17 @@ def copy_place(pid: int, u=Depends(current_user)):
         if not p:
             raise HTTPException(404, "Not found")
         if p["user_id"] == u["id"]:
-            return db.place_row(p)
+            return db.own_place(c, p)
         have = friends.mine_matching(c, u["id"], p)
         if have:
-            return db.place_row(c.execute("SELECT * FROM places WHERE id = ?", (have,)).fetchone())
-        cols = ("name", "type", "lat", "lng", "address", "city", "country", "country_code", "provider",
-                "provider_id", "rating", "rating_count", "price_level", "website", "phone", "maps_url",
-                "opening_hours", "summary", "details")
-        cur = c.execute(f"INSERT INTO places (user_id, {', '.join(cols)}, created_at) "
-                        f"VALUES (?, {', '.join('?' * len(cols))}, ?)", (u["id"], *[p[k] for k in cols], db.now()))
+            return db.own_place(c, c.execute("SELECT * FROM places WHERE id = ?", (have,)).fetchone())
+        copy = _copy_place_to(c, p, u["id"])
         # the reels it came from come along, so the copy can say where it was found
         for r in c.execute("SELECT ps.source_id, ps.evidence FROM place_sources ps JOIN sources s ON s.id = ps.source_id "
                            "WHERE ps.place_id = ? AND s.kind != 'screenshot'", (pid,)).fetchall():
             c.execute("INSERT OR IGNORE INTO place_sources (place_id, source_id, evidence) VALUES (?,?,?)",
-                      (cur.lastrowid, r["source_id"], r["evidence"]))
-        return db.place_row(c.execute("SELECT * FROM places WHERE id = ?", (cur.lastrowid,)).fetchone())
+                      (copy, r["source_id"], r["evidence"]))
+        return db.own_place(c, c.execute("SELECT * FROM places WHERE id = ?", (copy,)).fetchone())
 
 
 @app.get("/privacy", response_class=HTMLResponse)
@@ -1490,10 +1797,13 @@ async def delete_account_web(request: Request):
         raise HTTPException(413, "Too long")
     form = {k: v[0] for k, v in parse_qs(raw.decode("utf-8", "replace")).items()}
     username, password = form.get("username", "")[:254], form.get("password", "")[:account.MAX_PASSWORD]
-    try:
+
+    def check_and_delete() -> None:  # checking a password is slow on purpose: not on the thread that answers everyone
         with db.session() as c:
             u = _check_login(c, username, password, request)
             _delete_user(c, u["id"])
+    try:
+        await run_in_threadpool(check_and_delete)
     except HTTPException as e:
         return HTMLResponse(legal.delete_form(e.detail, username, CONTACT_EMAIL), status_code=e.status_code,
                             headers=_NO_STORE)
@@ -1779,16 +2089,14 @@ def _ask_in_chat(body: AskIn, u):
 async def chat_file(request: Request, name: str = "", u=Depends(current_user)):
     """A photo or PDF to attach to the next question, as the raw request body."""
     path = await _read_body(request, 25 * 1024 * 1024, "That file is over 25 MB.")
-    try:
-        with open(path, "rb") as f:
-            raw = f.read()
-    finally:
-        os.unlink(path)
-    with db.session() as c:
-        try:
-            return chat.store_file(c, u["id"], raw, name)
-        except chat.FileError as e:
-            raise HTTPException(422, str(e))
+
+    def keep() -> dict:  # see import_screenshot
+        with db.session() as c:
+            try:
+                return chat.store_file(c, u["id"], _take(path), name)
+            except chat.FileError as e:
+                raise HTTPException(422, str(e))
+    return await run_in_threadpool(keep)
 
 
 def _like(q: str) -> str:
@@ -1873,5 +2181,6 @@ def chats_delete_all(u=Depends(current_user)):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "ai": extract.ai_available(), "places_provider": places.provider_name(),
-            "backup_age_h": backup.last_age_hours()}
+    problem = extract.ai_problem()
+    return {"ok": True, "ai": extract.ai_available() and problem is None, "ai_problem": problem,
+            "places_provider": places.provider_name(), "backup_age_h": backup.last_age_hours()}

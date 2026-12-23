@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 import anthropic
 from PIL import Image, ImageOps
 
-from . import db, extract
+from . import db, extract, friends
 
 CHAT_DAILY = int(os.environ.get("SPOTLIST_CHAT_DAILY", "60"))           # questions per person, rolling 24 hours
 CHAT_DAILY_ALL = int(os.environ.get("SPOTLIST_CHAT_DAILY_ALL", "1500"))  # everyone together
@@ -74,7 +74,8 @@ def library(user_id: int) -> tuple[str, int]:
             posts.setdefault(r["place_id"], []).append(r)
         unplaced = c.execute(
             """SELECT kind, url, author, caption, title, summary, error, created_at FROM sources s WHERE user_id = ?
-               AND NOT EXISTS (SELECT 1 FROM place_sources ps WHERE ps.source_id = s.id)
+               AND NOT EXISTS (SELECT 1 FROM place_sources ps JOIN places p ON p.id = ps.place_id
+                               WHERE ps.source_id = s.id AND p.user_id = s.user_id)
                AND status != 'processing' ORDER BY created_at DESC LIMIT ?""", (user_id, MAX_UNPLACED)).fetchall()
 
     out = [f"<library places_saved=\"{total}\" shown=\"{len(own)}\">"]
@@ -88,9 +89,10 @@ def library(user_id: int) -> tuple[str, int]:
         lines = [f'[{p["id"]}] {p["name"]} | {p["type"]} | {where}'
                  + (f' | at {p["lat"]:.4f},{p["lng"]:.4f}' if p["lat"] is not None else "")]
         flags = [f'saved {_when(p["created_at"])}']
-        if p["liked"]:
+        mine = p["user_id"] == user_id  # what a friend liked, visited or noted is theirs, not this person's to read
+        if mine and p["liked"]:
             flags.append("liked")
-        if p["visited"]:
+        if mine and p["visited"]:
             flags.append("has been there")
         if p["rating"]:
             flags.append(f'rated {p["rating"]}' + (f' ({p["rating_count"]} reviews)' if p["rating_count"] else ""))
@@ -105,7 +107,7 @@ def library(user_id: int) -> tuple[str, int]:
             lines.append(f'  price: {details["price_hint"]}')
         if lists.get(p["id"]):
             lines.append(f'  lists: {"; ".join(lists[p["id"]])}')
-        if p["note"]:
+        if mine and p["note"]:
             lines.append(f'  their note: {p["note"]}')
         for s in posts.get(p["id"], [])[:3]:
             src = f'  from {s["kind"]}' + (f' @{s["author"]}' if s["author"] else "") + f' ({_when(s["created_at"])})'
@@ -147,6 +149,12 @@ def claim(user_id: int) -> str | None:
     return None
 
 
+def give_back(user_id: int) -> None:
+    """A question we couldn't answer because Ask was down doesn't count."""
+    with db.session() as c:
+        c.execute("DELETE FROM chat_log WHERE id = (SELECT MAX(id) FROM chat_log WHERE user_id = ?)", (user_id,))
+
+
 def _event(kind: str, **data) -> str:
     return f"data: {json.dumps({'t': kind, **data}, ensure_ascii=False)}\n\n"
 
@@ -171,16 +179,24 @@ def referenced_places(user_id: int, text: str) -> list[dict]:
 
 def places_by_id(user_id: int, ids: list[int]) -> list[dict]:
     """The saved places with these ids that this person can see (their own, or in a list shared with them)."""
-    out = []
     with db.session() as c:
-        for i in ids[:12]:
-            r = c.execute(
-                """SELECT p.* FROM places p WHERE p.id = ? AND (p.user_id = ? OR EXISTS (
-                     SELECT 1 FROM collection_items ci JOIN collection_members cm ON cm.collection_id = ci.collection_id
-                     WHERE ci.place_id = p.id AND cm.user_id = ?))""", (i, user_id, user_id)).fetchone()
-            if r:
-                out.append(db.place_row(r))
-    return out
+        got = _visible(c, user_id, ids[:12])
+    return [got[i] for i in ids[:12] if i in got]
+
+
+def _visible(c, user_id: int, ids: list[int]) -> dict[int, dict]:
+    """Places by id: this person's own whole, other people's as friends see them (no note, no verdict)."""
+    rows = []
+    for i in ids:
+        r = c.execute(
+            """SELECT p.* FROM places p WHERE p.id = ? AND (p.user_id = ? OR EXISTS (
+                 SELECT 1 FROM collection_items ci JOIN collection_members cm ON cm.collection_id = ci.collection_id
+                 WHERE ci.place_id = p.id AND cm.user_id = ?))""", (i, user_id, user_id)).fetchone()
+        if r:
+            rows.append(r)
+    out = db.own_places(c, [r for r in rows if r["user_id"] == user_id])
+    out += friends.public_places(c, [r for r in rows if r["user_id"] != user_id])
+    return {p["id"]: p for p in out}
 
 
 # ------------------------------------------------------------------ follow-up questions
@@ -281,8 +297,9 @@ def file_out(r) -> dict:
     return d
 
 
-def _blocks(c, files) -> list[dict]:
-    out = []
+def _blocks(c, files) -> tuple[list[dict], list[int]]:
+    """The attachments as API content, and which file each one is."""
+    out, ids = [], []
     for f in files:
         m = c.execute("SELECT mime, data FROM media WHERE token = ?", (f["token"],)).fetchone()
         if not m:
@@ -293,7 +310,32 @@ def _blocks(c, files) -> list[dict]:
                         "source": {"type": "base64", "media_type": "application/pdf", "data": data}})
         else:
             out.append({"type": "image", "source": {"type": "base64", "media_type": m["mime"], "data": data}})
-    return out
+        ids.append(f["id"])
+    return out, ids
+
+
+_BLOCK_AT = re.compile(r"messages\.(\d+)\.content\.(\d+)")
+
+
+def set_aside(history: list[dict], error: str) -> str:
+    """An attachment couldn't be read: never send it again, or every later question in this chat would fail on it.
+    Which one it was is in the error ("messages.2.content.0...: the PDF is not valid"); when it isn't said, it is
+    the newest ones. Returns the message for the person."""
+    sent = [(ti, bi, fid) for ti, m in enumerate(history) for bi, fid in enumerate(m.get("files") or [])]
+    m = _BLOCK_AT.search(error)
+    bad = [fid for ti, bi, fid in sent if m and (ti, bi) == (int(m.group(1)), int(m.group(2)))]
+    if not bad and sent:
+        newest = max(ti for ti, _bi, _fid in sent)
+        bad = [fid for ti, _bi, fid in sent if ti == newest]
+    if not bad:
+        return "Spotlist couldn't read that attachment. Try another photo or PDF."
+    q = ",".join("?" * len(bad))
+    with db.session() as c:
+        c.execute(f"UPDATE chat_files SET bad = 1 WHERE id IN ({q})", bad)
+        names = [r["name"] for r in c.execute(f"SELECT name FROM chat_files WHERE id IN ({q}) ORDER BY id", bad)]
+    if len(names) == 1:
+        return f"Spotlist couldn't read \u201c{names[0]}\u201d. Attach another copy, or ask again to go on without it."
+    return "Spotlist couldn't read those attachments. Attach other copies, or ask again to go on without them."
 
 
 # ------------------------------------------------------------------ saved chats
@@ -327,9 +369,11 @@ def history(c, chat_id: int) -> list[dict]:
     turns: list[dict] = []
     for r in reversed(rows):  # newest first, so the budget goes to the latest attachments
         fs = files.get(r["id"], [])
-        send, note = [], []
+        send, note, unread = [], [], []
         for f in fs:
-            if budget > 0:
+            if f["bad"]:
+                unread.append(f["name"])
+            elif budget > 0:
                 send.append(f)
                 budget -= 1
             else:
@@ -339,13 +383,17 @@ def history(c, chat_id: int) -> list[dict]:
             text += "\n\n(They stopped this answer here.)"
         if note:
             text = f"(Earlier they attached: {', '.join(note)}.)\n\n" + text
-        turns.append({"role": r["role"], "text": text, "blocks": _blocks(c, send), "voice": bool(r["voice"])})
+        if unread:
+            text = f"(They attached {', '.join(unread)}, which couldn't be opened, so you can't see it.)\n\n" + text
+        blocks, ids = _blocks(c, send)
+        turns.append({"role": r["role"], "text": text, "blocks": blocks, "files": ids, "voice": bool(r["voice"])})
     turns.reverse()
     merged: list[dict] = []
     for t in turns:  # the API wants turns to alternate
         if merged and merged[-1]["role"] == t["role"]:
             merged[-1]["text"] += "\n\n" + t["text"]
             merged[-1]["blocks"] += t["blocks"]
+            merged[-1]["files"] += t["files"]
             merged[-1]["voice"] = t["voice"]
         else:
             merged.append(dict(t))
@@ -372,14 +420,7 @@ def chat_out(c, user_id: int, chat: dict) -> dict:
         for i in json.loads(m["place_ids"] or "[]"):
             if i not in want:
                 want.append(i)
-    seen = {}
-    for i in want:
-        r = c.execute(
-            """SELECT p.* FROM places p WHERE p.id = ? AND (p.user_id = ? OR EXISTS (
-                 SELECT 1 FROM collection_items ci JOIN collection_members cm ON cm.collection_id = ci.collection_id
-                 WHERE ci.place_id = p.id AND cm.user_id = ?))""", (i, user_id, user_id)).fetchone()
-        if r:
-            seen[i] = db.place_row(r)
+    seen = _visible(c, user_id, want)
     return {
         "id": chat["id"], "title": chat["title"], "pinned": bool(chat["pinned"]),
         "created_at": chat["created_at"], "updated_at": chat["updated_at"],
@@ -444,6 +485,7 @@ def stream_answer(user_id: int, history: list[dict], lat: float | None = None, l
             if final.stop_reason != "pause_turn":
                 break
             msgs = msgs + [{"role": "assistant", "content": [b.model_dump(exclude_none=True) for b in final.content]}]
+        extract.note_success()
         body, followups = split_followups(text)
         ps = referenced_places(user_id, body)
         if chat_id is not None:
@@ -455,13 +497,17 @@ def stream_answer(user_id: int, history: list[dict], lat: float | None = None, l
         yield _event("error", message="Ask Spotlist is busy. Try again in a minute.")
     except anthropic.APIConnectionError:
         finished = True
+        give_back(user_id)
         yield _event("error", message="Spotlist couldn't answer just now. Try again in a moment.")
     except anthropic.APIStatusError as e:
         finished = True
         logging.getLogger("spotlist.chat").warning("answer failed with status %s", e.status_code)
         msg = "Spotlist couldn't answer just now. Try again in a moment."
-        if e.status_code == 400 and any(m.get("blocks") for m in history):
-            msg = "Spotlist couldn't read that attachment. Try another photo or PDF."
+        if extract.note_failure(e):
+            give_back(user_id)
+            msg = "Ask Spotlist is down right now. Your saves are all still here. Try again later."
+        elif e.status_code in (400, 413) and any(m.get("blocks") for m in history):
+            msg = set_aside(history, str(e))
         yield _event("error", message=msg)
     except Exception:  # noqa: BLE001 - the stream must end with an event the app understands
         finished = True

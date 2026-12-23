@@ -14,6 +14,7 @@ import secrets
 import sqlite3
 
 from . import db
+from .places import name_key
 
 SHARE_MODES = ("all", "lists", "none")
 MAX_OUTGOING = 40          # pending requests one person can have open at once
@@ -82,6 +83,15 @@ def public_place(r: sqlite3.Row) -> dict:
     for k in ("owner_name", "verdict", "rank"):  # how someone ranks their places is theirs
         d.pop(k, None)
     return d
+
+
+def public_places(c, rows) -> list[dict]:
+    """Friends' places as others see them, each with its picture (never one from their own screenshots)."""
+    out = [public_place(r) for r in rows]
+    pics = db.photos(c, [d["id"] for d in out], mine=False)
+    for d in out:
+        d["photo"] = pics.get(d["id"], "")
+    return out
 
 
 def person(c, u: sqlite3.Row, viewer: int | None = None) -> dict:
@@ -181,10 +191,6 @@ def _dist_m(a_lat, a_lng, b_lat, b_lng) -> float:
     return 2 * r * math.asin(math.sqrt(h))
 
 
-def name_key(name: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "", (name or "").lower())
-
-
 def same_place(p, q) -> bool:
     if p["provider_id"] and q["provider_id"] and p["provider"] == q["provider"]:
         return p["provider_id"] == q["provider_id"]
@@ -242,4 +248,9 @@ def feed(c, viewer: int, limit: int = 60) -> list[dict]:
         g["count"] += 1
         if len(g["places"]) < 6:
             g["places"].append(public_place(r))
-    return groups[:limit]
+    groups = groups[:limit]
+    pics = db.photos(c, [p["id"] for g in groups for p in g["places"]], mine=False)
+    for g in groups:
+        for p in g["places"]:
+            p["photo"] = pics.get(p["id"], "")
+    return groups

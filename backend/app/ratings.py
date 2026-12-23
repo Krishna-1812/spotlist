@@ -135,15 +135,8 @@ def render_card(d: dict, name: str) -> bytes:
     from .invite import TYPE_EMOJI, _ellipsize, _emoji, _font, _rgb, _text_only
 
     W, H = 1080, 1920
-    top, bottom = _rgb("#10B981"), _rgb("#2563EB")
-    grad = Image.new("RGB", (1, 2))
-    grad.putdata([top, bottom])
-    img = grad.resize((W, H), Image.BILINEAR).convert("RGBA")
-    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    g = ImageDraw.Draw(glow)
-    g.ellipse((-260, -320, 760, 560), fill=(255, 255, 255, 60))
-    g.ellipse((520, 1180, 1500, 2160), fill=(167, 139, 250, 90))
-    img = Image.alpha_composite(img, glow.filter(ImageFilter.GaussianBlur(120)))
+    ink = _rgb("#087A5F")  # one flat colour: nothing in Spotlist fades from one to another
+    img = Image.new("RGBA", (W, H), (*ink, 255))
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     dr = ImageDraw.Draw(layer)
     white = (255, 255, 255, 255)
@@ -152,7 +145,7 @@ def render_card(d: dict, name: str) -> bytes:
 
     # header: logo + whose year
     dr.ellipse((X, 96, X + 44, 140), fill="white")
-    dr.ellipse((X + 14, 110, X + 30, 126), fill=bottom)
+    dr.ellipse((X + 14, 110, X + 30, 126), fill=ink)
     dr.text((X + 60, 118), "Spotlist", font=_font("BricolageGrotesque-ExtraBold.ttf", 44), fill=white, anchor="lm")
     first = (_text_only(name) or "My").split()[0]
     kicker = f"{first}'s {d['year']}" if first != "My" else f"My {d['year']}"
@@ -197,7 +190,7 @@ def render_card(d: dict, name: str) -> bytes:
         dr.rounded_rectangle((X + 36, y + 70, X + 196, y + 230), radius=44, fill=tile_c)
         em = _emoji(TYPE_EMOJI.get(best["type"], "📍"), 100)
         layer.alpha_composite(em, (X + 116 - em.width // 2, y + 150 - em.height // 2))
-        dr.text((X + 230, y + 64), "MY #1 SPOT", font=_font("PlusJakartaSans-Bold.ttf", 34), fill=top)
+        dr.text((X + 230, y + 64), "MY #1 SPOT", font=_font("PlusJakartaSans-Bold.ttf", 34), fill=ink)
         has_score = best["score"] is not None
         name_w = (W - X - 36) - (X + 230) - (190 if has_score else 0)
         for size in (64, 54, 46):  # a long name gets a smaller font before it gets cut
@@ -210,7 +203,7 @@ def render_card(d: dict, name: str) -> bytes:
             dr.text((X + 230, y + 196), _ellipsize(dr, best["city"], fc, name_w), font=fc, fill=(100, 116, 139))
         if has_score:
             cx, cy = W - X - 120, y + card_h // 2
-            dr.ellipse((cx - 86, cy - 86, cx + 86, cy + 86), fill=top)
+            dr.ellipse((cx - 86, cy - 86, cx + 86, cy + 86), fill=ink)
             dr.text((cx, cy - 8), f"{best['score']:.1f}", font=_font("BricolageGrotesque-ExtraBold.ttf", 64),
                     fill=white, anchor="mm")
             dr.text((cx, cy + 44), "/ 10", font=_font("PlusJakartaSans-Bold.ttf", 26), fill=soft, anchor="mm")

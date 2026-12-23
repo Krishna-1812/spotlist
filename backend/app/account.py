@@ -133,8 +133,28 @@ def over_limit(c: sqlite3.Connection, kind: str, key: str) -> bool:
 
 def record(c: sqlite3.Connection, kind: str, key: str) -> None:
     c.execute("INSERT INTO rate_events (kind, key, at) VALUES (?,?,?)", (kind, key, db.now()))
-    if secrets.randbelow(50) == 0:  # now and then, forget anything older than a day
-        c.execute("DELETE FROM rate_events WHERE at < ?", (db.now() - 86400.0,))
+    c.execute("DELETE FROM rate_events WHERE at < ?", (db.now() - 86400.0,))  # nothing is kept longer than a day
+
+
+def used_today(c: sqlite3.Connection, kind: str, key: str) -> int:
+    return c.execute("SELECT COUNT(*) FROM rate_events WHERE kind = ? AND key = ? AND at > ?",
+                     (kind, key, db.now() - 86400.0)).fetchone()[0]
+
+
+def spend(c: sqlite3.Connection, kind: str, key: str, mine: int, everyone: int | None) -> str | None:
+    """Count one costly thing (a link read, a deep search) against the daily limits: this person's, and everyone's
+    together (None: this one costs nothing, so only the person's own limit applies). Returns the limit that is used
+    up, "mine" or "everyone", or None when there was room. Counted here rather than by the rows they leave, so
+    deleting a link doesn't give the count back. Call inside BEGIN IMMEDIATE so two at once can't share the last one.
+    key is subject(kind, user id), worked out before the transaction starts."""
+    if used_today(c, kind, key) >= mine:
+        return "mine"
+    if everyone is not None and used_today(c, kind, "everyone") >= everyone:
+        return "everyone"
+    record(c, kind, key)
+    if everyone is not None:
+        record(c, kind, "everyone")
+    return None
 
 
 def clear(c: sqlite3.Connection, kind: str, key: str) -> None:

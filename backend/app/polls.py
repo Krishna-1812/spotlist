@@ -19,7 +19,7 @@ import secrets
 from PIL import Image, ImageDraw, ImageFilter
 
 from . import db
-from .invite import (TYPE_EMOJI, W, H, _ellipsize, _emoji, _font, _flat, _rgb, _shell, _text_only, _wrap,
+from .invite import (DESIGN, TYPE_EMOJI, W, H, _ellipsize, _emoji, _font, _flat, _rgb, _shell, _text_only, _wrap,
                      name_tone)
 
 MIN_OPTIONS, MAX_OPTIONS = 2, 8
@@ -150,9 +150,6 @@ def render_card(seed: str, title: str, owner: str, options: tuple[tuple[str, str
                 win_emoji: str = "", win_line: str = "") -> bytes:
     a = b = name_tone(seed)
     img = _flat(a).convert("RGBA")
-    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(glow).ellipse((-300, -500, 700, 300), fill=(255, 255, 255, 50))
-    img = Image.alpha_composite(img, glow.filter(ImageFilter.GaussianBlur(90)))
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
 
@@ -244,7 +241,7 @@ def card_args(d: dict) -> tuple:
 
 def card_version(d: dict) -> str:
     h = 0
-    for ch in json.dumps(card_args(d), ensure_ascii=False):
+    for ch in DESIGN + json.dumps(card_args(d), ensure_ascii=False):
         h = (h * 131 + ord(ch)) & 0xFFFFFFFF
     return format(h, "x")
 

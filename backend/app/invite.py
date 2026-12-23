@@ -8,10 +8,11 @@ The invite code is the secret: anyone holding the link may see what the list hol
 import functools
 import html
 import io
+import math
 import os
 import re
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 from . import db
 
@@ -19,7 +20,8 @@ ASSETS = os.path.join(os.path.dirname(__file__), "assets")
 W, H = 1200, 630
 
 # The same muted colours, in the same order, as nameColor() in the app's theme.dart. Flat, never a gradient.
-TONES = ["#D7735A", "#C9964F", "#7D7BB8", "#3E9C86", "#B9748C", "#5A8DB8", "#6E9E5E", "#8C7A6B"]
+TONES = ["#B8563D", "#94691F", "#6765A8", "#2B7F6B", "#A35874", "#3F7199", "#4F7A3F", "#77665A"]
+DESIGN = "3"  # raise it when a preview picture is drawn differently, so chat apps fetch it again
 TYPE_EMOJI = {
     # same as the app's placeEmoji, so a place looks the same on a card, a vote page and in the app
     "restaurant": "🍽️", "cafe": "☕", "bar": "🍸", "food": "🥐", "attraction": "🏛️", "nature": "🌿",
@@ -51,6 +53,7 @@ def load(code: str) -> dict | None:
     return {
         "id": col["id"], "title": col["title"], "emoji": col["emoji"] or "🗺️", "code": code,
         "owner": owner["display_name"] if owner else "A friend", "count": len(items), "cities": cities,
+        "tone": col["tone"] or 0,  # the same colour as its card in the app
         "places": [dict(r) for r in items],
     }
 
@@ -120,26 +123,52 @@ def _ellipsize(draw, text: str, font, width: int) -> str:
     return text.rstrip() + "…"
 
 
+def stamp(emoji: str, size: int, ink: str, tilt: float = -6) -> Image.Image:
+    """A paper postage stamp with the emoji on it, tilted as if stuck on by hand. The same one as in the app."""
+    k, n = 3, 9  # drawn three times larger, then shrunk, for smooth edges
+    px = size * k
+    mask = Image.new("L", (px, px), 255)
+    m = ImageDraw.Draw(mask)
+    step = px / n
+    r = step * 0.28
+    for i in range(n):
+        c = step * (i + 0.5)
+        for x, y in ((c, 0), (c, px), (0, c), (px, c)):
+            m.ellipse((x - r, y - r, x + r, y + r), fill=0)
+    paper = Image.new("RGBA", (px, px), (251, 248, 242, 255))
+    pad = px * 0.12
+    ImageDraw.Draw(paper).rectangle((pad, pad, px - pad, px - pad), outline=(*_rgb(ink), 150), width=2 * k)
+    paper.putalpha(mask)
+    paper = paper.resize((size, size), Image.LANCZOS)
+    e = _emoji(emoji, int(size * 0.5))
+    paper.alpha_composite(e, ((size - e.width) // 2, (size - e.height) // 2))
+    return paper.rotate(tilt, expand=True, resample=Image.BICUBIC)
+
+
+def frank(img: Image.Image, box: tuple[int, int, int, int]) -> None:
+    """The wavy lines a post office leaves across an envelope."""
+    x0, y0, x1, y1 = box
+    lines = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(lines)
+    for i in range(5):
+        y = y0 + i * (y1 - y0) / 4
+        d.line([(x, y + 7 * math.sin(x / 62 * 2 * math.pi)) for x in range(x0, x1, 4)],
+               fill=(255, 255, 255, 70), width=5, joint="curve")
+    img.alpha_composite(lines)
+
+
 @functools.lru_cache(maxsize=128)
-def render_card(seed: str, title: str, emoji: str, line: str, names: tuple[str, ...], more: int) -> bytes:
-    a = b = name_tone(seed)
+def render_card(tone: int, title: str, emoji: str, line: str, names: tuple[str, ...], more: int) -> bytes:
+    a = b = TONES[tone % len(TONES)]
     img = _flat(a).convert("RGBA")
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
 
-    # soft light in the top right, and the list's emoji as a big faded texture
-    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(glow).ellipse((700, -380, 1500, 380), fill=(255, 255, 255, 52))
-    img = Image.alpha_composite(img, glow.filter(ImageFilter.GaussianBlur(70)))
-    big = _emoji(emoji, 430)
-    faded = big.filter(ImageFilter.GaussianBlur(1.5))
-    faded.putalpha(faded.getchannel("A").point(lambda v: v * 0.22))
-    img.alpha_composite(faded, (W - big.width + 40, 40))
-
-    # emoji tile
-    d.rounded_rectangle((72, 64, 72 + 140, 64 + 140), radius=40, fill=(255, 255, 255, 72))
-    tile = _emoji(emoji, 88)
-    layer.alpha_composite(tile, (72 + (140 - tile.width) // 2, 64 + (140 - tile.height) // 2))
+    # a postcard: the list's stamp in the corner, franked, and what this is
+    frank(img, (560, 78, W - 190, 208))
+    st = stamp(emoji, 176, a)
+    img.alpha_composite(st, (W - 58 - st.width, 34))
+    d.text((74, 92), "YOU'RE INVITED", font=_font("PlusJakartaSans-Bold.ttf", 28), fill=(255, 255, 255, 235))
 
     # title: as large as fits in two lines
     text = _text_only(title) or "A Spotlist list"
@@ -147,7 +176,7 @@ def render_card(seed: str, title: str, emoji: str, line: str, names: tuple[str, 
     for size in (96, 86, 76, 66, 58, 50):
         f = _font("BricolageGrotesque-ExtraBold.ttf", size)
         lines = _wrap(d, text, f, 1010, 2)
-        if lines:
+        if lines and len(lines) * int(size * 1.08) <= 180:  # room for the count and the place names below
             break
     else:
         f = _font("BricolageGrotesque-ExtraBold.ttf", 50)
@@ -193,13 +222,13 @@ def render_card(seed: str, title: str, emoji: str, line: str, names: tuple[str, 
 
 def card_for(d: dict) -> bytes:
     names = tuple(p["name"] for p in d["places"][:3])
-    return render_card(f'{d["id"]}{d["title"]}', d["title"], d["emoji"], summary_line(d), names,
+    return render_card(d["tone"], d["title"], d["emoji"], summary_line(d), names,
                        max(0, d["count"] - len(names)))
 
 
 def card_version(d: dict) -> str:
     """Changes whenever the card would look different, so chat apps don't show an old cached picture."""
-    key = f'{d["title"]}|{d["emoji"]}|{d["count"]}|{"|".join(p["name"] for p in d["places"][:3])}|{",".join(d["cities"])}'
+    key = f'{DESIGN}|{d["title"]}|{d["emoji"]}|{d["count"]}|{"|".join(p["name"] for p in d["places"][:3])}|{",".join(d["cities"])}'
     h = 0
     for ch in key:
         h = (h * 131 + ord(ch)) & 0xFFFFFFFF
@@ -213,7 +242,7 @@ def page(d: dict | None, base: str) -> str:
         return _shell("Invite not found · Spotlist", "", "#34C3A0", "#1F8FD8", """
 <main><div class="tile">🔗</div><h1>This invite isn't valid anymore</h1>
 <p class="sub">The list may have been deleted, or the link was copied wrong. Ask your friend to send it again.</p></main>""")
-    a = b = name_tone(f'{d["id"]}{d["title"]}')
+    a = b = TONES[d["tone"] % len(TONES)]
     url = f'{base}/i/{d["code"]}'
     img = f'{base}/i/{d["code"]}/card.jpg?v={card_version(d)}'
     title = f'{d["title"]} {d["emoji"]}'
@@ -343,22 +372,8 @@ def _first(name: str) -> str:
 def render_person_card(seed: str, name: str, line: str, chips: tuple[str, ...]) -> bytes:
     a = b = name_tone(seed)
     img = _flat(a).convert("RGBA")
-    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(glow).ellipse((620, -420, 1520, 420), fill=(255, 255, 255, 56))
-    img = Image.alpha_composite(img, glow.filter(ImageFilter.GaussianBlur(80)))
-    # a faint map of dotted pins in the background
-    pins = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    pd = ImageDraw.Draw(pins)
-    h = 7
-    for ch in seed:
-        h = (h * 131 + ord(ch)) & 0xFFFFFFFF
-    for i in range(14):
-        h = (h * 1103515245 + 12345) & 0x7FFFFFFF
-        x, y = 620 + h % 560, 40 + (h >> 9) % 420
-        r = 10 + (h >> 4) % 10
-        pd.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 46))
-        pd.ellipse((x - r // 3, y - r // 3, x + r // 3, y + r // 3), fill=(255, 255, 255, 90))
-    img = Image.alpha_composite(img, pins)
+    st = stamp("🗺️", 190, a)
+    img.alpha_composite(st, (W - 58 - st.width, 318))
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
 
@@ -386,7 +401,7 @@ def render_person_card(seed: str, name: str, line: str, chips: tuple[str, ...]) 
         d.text((298, y), ln, font=f, fill="white")
         y += int(f.size * 1.06)
     f2 = _font("PlusJakartaSans-SemiBold.ttf", 34)
-    d.text((74, max(y + 40, 300)), _ellipsize(d, line, f2, 1050), font=f2, fill=(255, 255, 255, 235))
+    d.text((74, max(y + 40, 300)), _ellipsize(d, line, f2, 820), font=f2, fill=(255, 255, 255, 235))
 
     f3 = _font("PlusJakartaSans-Bold.ttf", 28)
     x, cy2 = 72, 470

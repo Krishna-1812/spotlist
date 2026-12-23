@@ -77,8 +77,21 @@ read in `backend/app/*.py`): spend limits `SPOTLIST_DIG_DAILY` (15/person), `SPO
 person); model
 `SPOTLIST_MODEL` (default `claude-opus-5-5`), `SPOTLIST_EFFORT` / `SPOTLIST_CHAT_EFFORT` (default low); Google
 sign-in `SPOTLIST_GOOGLE_WEB_CLIENT_ID`, `..._IOS_...`, `..._ANDROID_...`; email codes `RESEND_API_KEY` or
-`SPOTLIST_SMTP_*` + `SPOTLIST_MAIL_FROM`; `SPOTLIST_SECRET`, `SPOTLIST_OPERATOR`. `GOOGLE_PLACES_API_KEY` is only in
-the local `.env`, so production uses OpenStreetMap.
+`SPOTLIST_SMTP_*` + `SPOTLIST_MAIL_FROM`; `SPOTLIST_SECRET`, `SPOTLIST_OPERATOR`.
+
+Google Maps Platform (two keys, one Cloud project, both set as Railway variables; neither is set today, so the live
+server looks places up on OpenStreetMap and the app draws its own map):
+- `GOOGLE_PLACES_API_KEY`: allowed only "Places API (New)". Stays on the server. Rating, hours, phone and website are
+  fetched when a place is opened (`/api/places/{id}/live`, 300 a person a day) and never stored, as Google's terms ask.
+  Google pins are renewed every 25 days (coordinates may be kept 30). See `backend/app/places.py`.
+- `GOOGLE_MAPS_TILES_KEY`: allowed only "Map Tiles API". It travels in every tile address, so every signed-in phone can
+  see it: give it nothing else, and cap its daily tiles in the Cloud console (100,000 tiles a month are free).
+  `SPOTLIST_MAP_REGION` (default `IN`) sets whose borders and names the map shows. See `backend/app/maptiles.py`.
+- Google's terms ask that Places data shown on a map is shown on a Google map, so set both together.
+- Known gap: strictly, Google's terms let only place IDs be kept for good, but each place's name and address are stored
+  too. The owner accepted that on 2026-12-15 while the app is only for them and friends. Revisit before going public.
+- On Google's map the app shows Google's official logo (`app/assets/google/`, unaltered) and the data credit Google
+  returns for the view (`app/lib/map_tiles.dart`). Phones pick up a change of map at launch, with no app update.
 
 ## 4. Secrets: where they are (never print, paste or commit them)
 
@@ -105,9 +118,9 @@ export JAVA_HOME=$HOME/spotlist/.toolchain/jdk/Contents/Home ANDROID_HOME=$HOME/
 
 | Task | Command |
 |---|---|
-| Server tests (294) | `cd ~/spotlist/backend && uv run pytest -q` |
+| Server tests (312) | `cd ~/spotlist/backend && uv run pytest -q` |
 | Server locally | `cd ~/spotlist/backend && uv run uvicorn app.main:app --host 0.0.0.0 --port 8787 --env-file .env --reload` |
-| App checks | `cd ~/spotlist/app && flutter analyze` (baseline: 65 infos, 0 warnings/errors) and `flutter test` (211 pass) |
+| App checks | `cd ~/spotlist/app && flutter analyze` (baseline: 65 infos, 0 warnings/errors) and `flutter test` (241 pass) |
 | iPhone simulator build (~2 min) | `flutter build ios --simulator --debug --dart-define=SPOTLIST_SERVER=https://server-production-124c3b40.up.railway.app` then launch `app/build/ios/iphonesimulator/Runner.app` |
 | Android release APK (~4 min) | `flutter build apk --release --dart-define=SPOTLIST_SERVER=https://server-production-124c3b40.up.railway.app` |
 | Install on emulator | `$ANDROID_HOME/platform-tools/adb install -r build/app/outputs/flutter-apk/app-release.apk`, launch with `adb shell monkey -p app.spotlist.spotlist -c android.intent.category.LAUNCHER 1`, screenshot with `adb exec-out screencap -p > shot.png` |
@@ -128,7 +141,7 @@ Every push that touches `app/` runs two workflows (or start them by hand from th
 
 | Workflow | Runs on | What it does |
 |---|---|---|
-| `.github/workflows/android.yml` | Linux | `flutter analyze --no-fatal-infos`, `flutter test`, release APK, then opens it on an API 35 emulator (`app/tool/ci/android_smoke.sh`): screenshot, and fails on a crash or `E/flutter` in the log. Then the full device test (below). |
+| `.github/workflows/android.yml` | Linux | `flutter analyze --no-fatal-infos`, `flutter test`, release APK, then opens it on an API 35 emulator (`app/tool/ci/android_smoke.sh`): screenshot, and fails on a crash or `E/flutter` in the log. Then the full device test (below), then the share test (`app/tool/ci/android_share.sh`): a link shared while Settings is in front must reach the test server with Spotlist staying in the background, and signed out the same share must open Spotlist. |
 | `.github/workflows/ios.yml` | macOS (`macos-26`) | Simulator debug build opened on the newest iPhone simulator (`app/tool/ci/ios_smoke.sh`) with a screenshot and a check that the share extension's version matches the app's, then the full device test, then an unsigned release build (`--no-codesign`) to prove the release target and share extension compile. |
 
 The full device test is `app/integration_test/app_flow_test.dart`: welcome pages, a new account ("Skip for now"),
@@ -149,7 +162,8 @@ flow; the test fakes the share plugin and location there.
   each run; the README there names the commit and run). Read them with `git fetch origin ci-screens-android`.
 - The CI APK is signed with a throwaway debug key (the release key is never in GitHub), so it won't install over a
   friend's copy. It's a 7-day run artifact for checking only; ship APKs built on the Mac.
-- CI opens the app signed out and never shares a link, so it doesn't write to the live server or spend money.
+- CI only ever talks to the throwaway server on the runner (the share test included), so it doesn't write to the live
+  server or spend money.
 - macOS minutes count 10x against GitHub's free allowance for private repos; that's why iPhone runs only on `app/` changes.
 - Cloud Claude sessions (claude.ai/code) can clone this repo, run `uv run pytest`, `flutter analyze`, `flutter test`
   and build the APK, but have no KVM (no emulator) and no Mac, so they rely on CI for both devices. The Actions
@@ -157,8 +171,27 @@ flow; the test fakes the share plugin and location there.
 
 ## 6. What is built (all live unless marked)
 
-**Built on 2026-12-22. The server part went live on 2026-12-23; the phones need the new app to show the rest. Not
-committed yet: the live code exists only on the owner's Mac until it is.**
+**The other version's features, joined on 2026-12-23 on the branch `combined`. NOT live and NOT on any phone yet:**
+- Sharing a link saves it without leaving the app you're in:
+  - iPhone: the share card posts to `/api/share` with its own random key, shows a tick and closes. A free Apple ID has no
+    App Groups, so the first share (and the first after signing out) can't be saved there: the card opens
+    `spotlist://share?text=...&key=...`, and the app registers the key (`PUT /api/me/share-key`,
+    `AppState.adoptShareKey`) and sends it again after each new sign-in. The card's server is `SpotlistServer` in
+    `ios/ShareExtension/Info.plist`.
+  - The app takes a key from such a link only when the share card also left its marker on the clipboard. Without that, any
+    web page could open `spotlist://share?...&key=` with a key of its own and later save things into this account.
+  - Android: `ShareActivity` (no screen) queues the link for `ShareWorker` (WorkManager, `POST /api/links` with the
+    sign-in from Flutter's preferences: `flutter.token`, `flutter.share_server`) and shows a "Saved to Spotlist" toast.
+    Signed out, or for a Spotlist link, it opens the app as before.
+- Friends' feed: a button on each stamp saves that place in one tap, and says what you already have (`yours_too`,
+  `also_mine`).
+- One YouTube video is one link, however it was shared (`extract.py`).
+- A connection the server had closed no longer shows "You're offline": such requests are tried again (`api.dart`).
+- Google rating, hours, phone and website on the place page, and Google's map: off until the keys in section 3 are set.
+- Left out on purpose, because the phone's look leads: its bottom bar, home map, cities page, stamp icons, text sizes and
+  welcome page, and the "@creator" line under each save.
+
+**Built on 2026-12-22. Live, and on the owner's phone, since 2026-12-23:**
 - Saves: links are read in a queue that survives restarts; a failure that passes (busy, out of credit) says so and
   retries itself; places a post names but the map can't find are listed (`missed`) so you can search for them; an
   unsure pin asks "Is this the right spot?" (`unsure`), and a pin can be moved (`POST /api/places/{id}/relocate`).
@@ -187,8 +220,6 @@ committed yet: the live code exists only on the owner's Mac until it is.**
 - Ask (chat about your saves): saved chats, pin/rename/search/delete, photo and PDF questions, follow-up chips,
   voice input (speech_to_text) and read-aloud (flutter_tts). Lives in the Home search pill ("Ask" chip).
 - Daily database backups on the volume; `/api/health` shows `backup_age_h`.
-- iPhone share extension (opens `spotlist://share?text=...` plus a clipboard fallback, since a free Apple ID has no
-  App Groups).
 
 ## 7. Look and feel (current design)
 
@@ -221,22 +252,26 @@ committed yet: the live code exists only on the owner's Mac until it is.**
 5. British spelling in the app (locale `en_GB`: "favourite", "licences").
 6. Errors shown to people go through `friendlyError()` / `ApiException` (`lib/api.dart`), never raw `e.toString()`.
 7. Never print or paste secrets; never put the owner's email on public pages without asking.
-8. Only the Google "G" may appear as a third-party logo (on the Google button). No Instagram or other logos.
+8. Only the Google "G" may appear as a third-party logo (on the Google button). No Instagram or other logos. The one
+   exception: Google's terms require its "Google Maps" logo on maps drawn from its tiles (section 3).
 9. Check changes on the iPhone simulator and the Android emulator before saying they're done, and say plainly what
    wasn't checked.
 10. Ask before anything destructive or outward-facing (deleting data, deploying something risky, messaging people).
 
 ## 9. Open items
 
-- **Two versions of Spotlist exist and need joining.** GitHub's `main` got 38 commits on 14 and 15 December from a cloud
-  session (a new bottom bar, stamp icons, saving from the share sheet without opening the app, Google place details and
-  map tiles). This Mac had last pulled at 01:13 IST on 15 December, so the 2026-12-22 redesign was built without them. It is on
-  the branch `mac-2026-12-22`, and it is what runs on the live server and the owner's iPhone. A trial merge clashes in about 200
-  places in 30 files, mostly `app/lib/screens`. Ask the owner which look leads before merging. Never force-push `main`,
-  and always `git fetch` and compare with `origin/main` before starting work or deploying.
+- **The two versions are joined on the branch `combined`** (2026-12-23), which exists only on this Mac until it is pushed.
+  GitHub's `main` had 38 commits from a cloud session that this Mac never pulled, and the 2026-12-22 redesign was built
+  without them (branch `mac-2026-12-22`, what the live server and the owner's iPhone run). The owner chose the phone's
+  look, so its screens lead and the other version's features came over (section 6). `combined` has both as parents, so
+  `main` can move to it without a force-push. Still to do, each on the owner's yes: push it and move `main`, deploy
+  the server, put the app on the phone. Server first: the new share card needs `/api/share`.
+- **Before deploying `combined`**: count the live places with `provider = 'google'`. Start-up clears the rating, hours,
+  phone and website stored on those (they are fetched live now). Live has always used OpenStreetMap, so expect none.
+- **Always** `git fetch` and compare with `origin/main` before starting work or deploying. Never force-push `main`.
 - **Pushing from this Mac**: its `gh` login (`ai-positon2`) only has read access, so a push needs a token from the owner,
-  used once and deleted. The first push of `mac-2026-12-22` skipped the automatic checks on purpose: each run replaces the
-  screenshots on `ci-screens-*`, which still show the other version. Run them by hand once a look is chosen.
+  used once and deleted (Contents and Workflows: read and write). The first push of `mac-2026-12-22` skipped the automatic
+  checks on purpose, because each run replaces the screenshots on `ci-screens-*`. Let them run when `combined` is pushed.
 - **Production readiness:** `PRODUCTION_READINESS.md` (audit of 2026-12-14) lists what was checked, fixed and is
   still left.
 - **Anthropic key**: the old one ran out of credit; the owner put a new one on Railway on 2026-12-22 and it works. The
@@ -245,9 +280,6 @@ committed yet: the live code exists only on the owner's Mac until it is.**
   pinned (7 of them marked unsure) and 4 listed as not found. A five-place video takes about 23 s alone, nearly all of
   it OpenStreetMap's one question a second, shared by everybody: a paid place search is what makes this fast. TikTok
   can't be tested from the owner's Mac, which can't connect to it: try it on the live server.
-- **Commit and push the 2026-12-22 work** when the owner says so, then put the new app on the phones. The server has
-  been live since 2026-12-23 01:50 IST (deployment 85af827e). Before that, the upgrade was rehearsed on a database made by
-  the old version: nothing lost, the old app still gets every field it reads, and the old server still runs on it.
 - **Nobody has saved a link on the live server since the deploy**: share one from a phone and watch the logs.
 - **Voice input on a real iPhone** is untested (the simulator's audio crashes on the second mic tap; simulator-only).
 - **iPhone install on the owner's phone**: version 1.1.0 (5) installed on 2026-12-23, expires 2026-12-30 07:22 IST.
@@ -278,6 +310,10 @@ committed yet: the live code exists only on the owner's Mac until it is.**
   image_picker (lint off for release). Don't remove them.
 - Pillow draws colour emoji only from the bundled CBDT `NotoColorEmoji.ttf` (`backend/app/assets`).
 - Railway rewrites `X-Real-IP`, so the server trusts it for rate limits.
+- `flutter build apk --no-pub` straight after an iPhone debug build fails on `integration_test`: the plugin list is left
+  over from the debug build. Leave `--no-pub` out.
+- `URLComponents` leaves "+" alone and Dart reads "+" as a space, so a shared Google Maps search lost all but its first
+  word. The share card now sends `%2B`.
 - An idle Flutter app draws no frames, so `addPostFrameCallback` alone waits until someone touches the screen (a link
   shared into the open app did nothing). Use `afterFrame()` in `ui.dart`, which asks for the frame too.
 - The four Home tabs share one scrolling panel: `_toTop()` whenever the tab changes.

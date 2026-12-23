@@ -5,24 +5,28 @@ import 'api.dart';
 import 'haptics.dart';
 import 'models.dart';
 import 'theme.dart';
+import 'toaster.dart';
 import 'ui.dart';
 
-void toast(BuildContext context, String msg) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(msg)));
-}
+export 'toaster.dart' show ToastKind, Toasts;
 
-/// Run an API call and show its error as a toast instead of crashing.
+/// A short message at the top of the screen, above whatever is open.
+void toast(
+  BuildContext context,
+  String msg, {
+  ToastKind kind = ToastKind.plain,
+}) => Toasts.show(msg, kind: kind);
+
+/// Run an API call and show its error as a message instead of crashing.
 Future<T?> guard<T>(BuildContext context, Future<T> Function() fn) async {
   try {
     return await fn();
   } on ApiException catch (e) {
     Haptics.error();
-    if (context.mounted) toast(context, e.message);
+    Toasts.show(e.message, kind: ToastKind.bad);
   } catch (e) {
     Haptics.error();
-    if (context.mounted) toast(context, friendlyError(e));
+    Toasts.show(friendlyError(e), kind: ToastKind.bad);
   }
   return null;
 }
@@ -34,10 +38,15 @@ Future<void> openUrl(
   String url, {
   bool inApp = false,
 }) async {
-  final ok = await launchUrl(
-    Uri.parse(url),
-    mode: inApp ? LaunchMode.inAppBrowserView : LaunchMode.externalApplication,
-  );
+  var ok = false;
+  try {
+    ok = await launchUrl(
+      Uri.parse(url),
+      mode: inApp
+          ? LaunchMode.inAppBrowserView
+          : LaunchMode.externalApplication,
+    );
+  } catch (_) {} // a broken address, or no app for it
   if (!ok) Haptics.error();
   if (!ok && context.mounted) toast(context, "Couldn't open that link");
 }
@@ -53,12 +62,14 @@ class PlaceTile extends StatelessWidget {
   final Place place;
   final VoidCallback? onTap;
   final Widget? trailing;
+  final Widget? badge; // sits on the stamp's corner, e.g. who added it
   final EdgeInsets margin;
   const PlaceTile({
     super.key,
     required this.place,
     this.onTap,
     this.trailing,
+    this.badge,
     this.margin = const EdgeInsets.fromLTRB(16, 5, 16, 5),
   });
 
@@ -66,10 +77,6 @@ class PlaceTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final sub = [
-      place.typeLabel,
-      if (place.where.isNotEmpty) place.where,
-    ].join(' · ');
     return Padding(
       padding: margin,
       child: Pressable(
@@ -90,21 +97,28 @@ class PlaceTile extends StatelessWidget {
                 : [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
+                      blurRadius: 5,
+                      offset: const Offset(0, 2),
                     ),
                   ],
           ),
           child: Row(
             children: [
               // a stamp, stuck on slightly crooked (the same way every time)
-              Stamp.type(
-                context,
-                type: place.type,
-                emoji: place.emoji,
-                size: 50,
-                tilt: stampTilt(place.id, max: 4),
-              ),
+              if (badge == null)
+                PlaceStamp(place, size: 52, tilt: stampTilt(place.id, max: 4))
+              else
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    PlaceStamp(
+                      place,
+                      size: 52,
+                      tilt: stampTilt(place.id, max: 4),
+                    ),
+                    Positioned(right: -5, bottom: -5, child: badge!),
+                  ],
+                ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -113,14 +127,18 @@ class PlaceTile extends StatelessWidget {
                     Row(
                       children: [
                         Flexible(
-                          child: Text(
-                            place.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15.5,
-                              letterSpacing: -0.2,
+                          child: WholeWords(
+                            child: Text(
+                              place.name,
+                              // long names get a second line rather than "Cafe Coffee D..."
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                height: 1.2,
+                                fontSize: 15.5,
+                                letterSpacing: -0.2,
+                              ),
                             ),
                           ),
                         ),
@@ -131,6 +149,7 @@ class PlaceTile extends StatelessWidget {
                               Icons.favorite_rounded,
                               size: 15,
                               color: rose,
+                              semanticLabel: 'liked',
                             ),
                           ),
                         if (place.visited)
@@ -140,13 +159,15 @@ class PlaceTile extends StatelessWidget {
                               Icons.check_circle_rounded,
                               size: 15,
                               color: leaf,
+                              semanticLabel: 'been',
                             ),
                           ),
                       ],
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      sub.toUpperCase(),
+                      place.shortLine.toUpperCase(),
+                      semanticsLabel: place.line,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: tagStyle(context, size: 10.5),
@@ -165,9 +186,10 @@ class PlaceTile extends StatelessWidget {
                   ),
                 ),
               ],
-              if (trailing != null)
-                trailing!
-              else if (onTap != null && place.distanceM == null)
+              if (trailing != null) ...[
+                const SizedBox(width: 8),
+                trailing!,
+              ] else if (onTap != null && place.distanceM == null)
                 Icon(
                   Icons.chevron_right_rounded,
                   color: theme.hintColor.withValues(alpha: 0.6),
@@ -331,7 +353,7 @@ class EvidenceCard extends StatelessWidget {
                         ),
                         alignment: Alignment.center,
                         child: Text(
-                          e.author.isEmpty ? '?' : e.author[0].toUpperCase(),
+                          initialOf(e.author),
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
@@ -433,4 +455,12 @@ class EvidenceCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Keeps a wide button as narrow as its words.
+class SoftHug extends StatelessWidget {
+  final Widget child;
+  const SoftHug({super.key, required this.child});
+  @override
+  Widget build(BuildContext context) => IntrinsicWidth(child: child);
 }

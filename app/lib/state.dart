@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -11,6 +11,9 @@ import 'api.dart';
 import 'config.dart';
 import 'haptics.dart';
 import 'models.dart';
+import 'offline.dart';
+import 'photos.dart';
+import 'toaster.dart';
 
 /// Android emulator reaches the Mac's localhost at 10.0.2.2.
 const defaultServer = String.fromEnvironment(
@@ -31,8 +34,19 @@ class AppState extends ChangeNotifier {
   Me? me;
   List<Place> places = [];
 
-  /// Places taken off the screen whose Undo window is still open. Reloads must not bring them back.
+  /// Places taken off the screen whose Undo window is still open, or whose delete hasn't reached the server yet.
+  /// Reloads must not bring them back. Kept on the phone too, so closing the app can't undo a removal.
   final Set<int> _pendingRemoval = {};
+
+  /// There is something real to show: a first load worked, or this phone remembers the last one.
+  bool loaded = false;
+
+  /// The server can't be reached: what's on screen is this phone's own copy.
+  bool offline = false;
+  Timer? _reconnect;
+
+  /// Goes up each time someone signs out, so screens that remember things (Ask) know to start afresh.
+  int session = 0;
 
   List<Place> _withoutPending(List<Place> list) => _pendingRemoval.isEmpty
       ? list
@@ -67,6 +81,7 @@ class AppState extends ChangeNotifier {
   /// Group votes I started, newest first.
   List<Poll> polls = [];
   bool friendsLoaded = false;
+  String? friendsError; // why they couldn't be loaded, when nothing has been
   int get friendRequests => friendsInfo.incoming.length;
   String get friendLink =>
       friendsInfo.code.isEmpty ? '' : '${api.baseUrl}/f/${friendsInfo.code}';
@@ -98,16 +113,93 @@ class AppState extends ChangeNotifier {
     var saved = _prefs.getString('server');
     // the server moved Railway accounts (2026-12-14)
     if (saved == _oldRailwayServer) saved = null;
-    api = Api(saved ?? defaultServer, token: _prefs.getString('token'));
+    final offlineCopy = OfflineCopy();
+    await offlineCopy.open();
+    api = Api(
+      saved ?? defaultServer,
+      token: _prefs.getString('token'),
+      offline: offlineCopy,
+    )..onReach = _reached;
+    KeptPhoto.base = api.baseUrl;
     themeMode = ThemeMode.values[_prefs.getInt('theme') ?? 0];
     await Haptics.load(_prefs);
+    if (signedIn) {
+      _pendingRemoval.addAll(
+        (_prefs.getStringList(_removalsKey) ?? []).map(int.parse),
+      );
+      await _loadRemembered();
+    }
     ready = true;
     notifyListeners();
-    if (signedIn) await refreshAll();
+    // The app is already on screen: catching up happens behind it.
+    if (signedIn) unawaited(refreshAll());
+  }
+
+  /// Tests: an app that is already signed in, talking to [api].
+  @visibleForTesting
+  Future<void> startWith(Api api, SharedPreferences prefs) async {
+    _prefs = prefs;
+    this.api = api..onReach = _reached;
+    ready = true;
+  }
+
+  /// Fills the app from what this phone kept last time, without touching the network.
+  Future<void> _loadRemembered() async {
+    try {
+      final r = await Future.wait([
+        api.remembered('/api/me'),
+        api.remembered('/api/places'),
+        api.remembered('/api/places/cities'),
+        api.remembered('/api/collections'),
+        api.remembered('/api/links'),
+        api.remembered('/api/polls'),
+        api.remembered('/api/friends'),
+        api.remembered('/api/feed'),
+      ]);
+      if (r[0] == null || r[1] == null) return;
+      List<T> list<T>(Object? j, T Function(Map<String, dynamic>) f) => [
+        for (final e in (j as List? ?? const [])) f(e as Map<String, dynamic>),
+      ];
+      me = Me.fromJson(r[0] as Map<String, dynamic>);
+      places = _withoutPending(list(r[1], Place.fromJson));
+      countries = list(r[2], CountryGroup.fromJson);
+      collections = list(r[3], Collection.fromJson);
+      links = list(r[4], LinkSource.fromJson);
+      polls = list(r[5], Poll.fromJson);
+      loaded = true;
+      if (r[6] != null && r[7] != null) {
+        friendsInfo = FriendsInfo.fromJson(r[6] as Map<String, dynamic>);
+        feed = list(r[7], FeedGroup.fromJson);
+        friendsLoaded = true;
+      }
+    } catch (_) {
+      // a copy from an older version that no longer reads: the network will fill in
+    }
+  }
+
+  /// Every request reports here. Losing the server starts a quiet retry; getting it back catches up.
+  void _reached(bool ok) {
+    if (ok) {
+      _reconnect?.cancel();
+      _reconnect = null;
+      if (!offline) return;
+      offline = false;
+      notifyListeners();
+      scheduleMicrotask(refreshAll);
+      return;
+    }
+    if (!offline) {
+      offline = true;
+      notifyListeners();
+    }
+    _reconnect ??= Timer.periodic(const Duration(seconds: 15), (_) {
+      if (signedIn) api.me().then((_) {}, onError: (_) {});
+    });
   }
 
   Future<void> setServer(String url) async {
     api.baseUrl = url.trim().replaceAll(RegExp(r'/+$'), '');
+    KeptPhoto.base = api.baseUrl;
     await _prefs.setString('server', api.baseUrl);
     notifyListeners();
   }
@@ -143,6 +235,21 @@ class AppState extends ChangeNotifier {
     if (m == null || m.canSignInElsewhere || m.saves < 3) return false;
     return DateTime.now().millisecondsSinceEpoch >=
         (_prefs.getInt('password_nudge_until') ?? 0);
+  }
+
+  /// Saves shown as a page of stamps (the default) or as a list.
+  bool get album => _prefs.getBool('album') ?? true;
+  void setAlbum(bool on) {
+    _prefs.setBool('album', on);
+    notifyListeners();
+  }
+
+  /// "3 of your saves are nearby" has been seen.
+  final Set<int> _nearbySeen = {};
+  void dismissNearby() {
+    _nearbySeen.addAll(nearbyNow.map((p) => p.id));
+    nearbyNow = [];
+    notifyListeners();
   }
 
   /// Hides the reminder for a week.
@@ -303,10 +410,30 @@ class AppState extends ChangeNotifier {
       }
     }
     api.token = null;
+    session++;
+    Toasts.hide();
     await _prefs.remove('token');
+    await _prefs.remove(_removalsKey);
+    await api.offline.clear();
+    unawaited(KeptPhoto.forgetAll());
+    _reconnect?.cancel();
+    _reconnect = null;
+    _poll?.cancel();
+    _poll = null;
+    _importPoll?.cancel();
+    _importPoll = null;
+    offline = false;
+    loaded = false;
+    loadError = null;
     me = null;
     places = [];
     _pendingRemoval.clear();
+    pending.clear();
+    watching = null;
+    nearbyNow = [];
+    _nearbySeen.clear();
+    focusRequest = null;
+    filter = SaveFilter.all;
     countries = [];
     collections = [];
     links = [];
@@ -315,6 +442,7 @@ class AppState extends ChangeNotifier {
     feed = [];
     polls = [];
     friendsLoaded = false;
+    friendsError = null;
     notifyListeners();
   }
 
@@ -322,15 +450,21 @@ class AppState extends ChangeNotifier {
 
   /// Coming back to the app: catch up quietly if it has been a while, so requests and friends' saves are current.
   Future<void> refreshIfStale() async {
-    if (me == null ||
-        DateTime.now().difference(_lastRefresh) < const Duration(minutes: 1))
-      return;
-    await refreshAll();
+    if (!signedIn) return;
+    // nothing loaded, or cut off last time: always worth another go
+    final stale =
+        DateTime.now().difference(_lastRefresh) >= const Duration(minutes: 1);
+    if (me == null || offline || loadError != null || stale) await refreshAll();
   }
+
+  /// The account every answer below belongs to: one that arrives after signing out is dropped.
+  bool _stillIn(int was) => signedIn && session == was;
 
   Future<void> refreshAll() async {
     _lastRefresh = DateTime.now();
+    final was = session;
     if (authOptions == null) unawaited(loadAuthOptions());
+    unawaited(_sendRemovals());
     try {
       final results = await Future.wait([
         api.me(),
@@ -339,6 +473,7 @@ class AppState extends ChangeNotifier {
         api.collections(),
         api.links(),
       ]);
+      if (!_stillIn(was)) return;
       me = results[0] as Me;
       places = _withoutPending(results[1] as List<Place>);
       countries = results[2] as List<CountryGroup>;
@@ -348,13 +483,16 @@ class AppState extends ChangeNotifier {
         pending[l.id] = l;
       }
       loadError = null;
+      loaded = true;
       _ensurePolling();
       refreshImports().catchError((_) {});
       refreshFriends().catchError((_) {});
       refreshPolls().catchError((_) {});
     } on ApiException catch (e) {
+      if (!_stillIn(was)) return;
       if (e.status == 401) {
         await signOut(remote: false); // the server already ended this session
+        Toasts.show('You were signed out. Sign in again to carry on.');
         return;
       }
       loadError = e.message;
@@ -363,7 +501,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> refreshPlaces() async {
+    final was = session;
     final r = await Future.wait([api.places(), api.cities(), api.me()]);
+    if (!_stillIn(was)) return;
+    loaded = true;
     places = _withoutPending(r[0] as List<Place>);
     countries = r[1] as List<CountryGroup>;
     me = r[2] as Me;
@@ -371,7 +512,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> refreshCollections() async {
-    collections = await api.collections();
+    final was = session;
+    final fresh = await api.collections();
+    if (!_stillIn(was)) return;
+    collections = fresh;
     notifyListeners();
   }
 
@@ -392,18 +536,48 @@ class AppState extends ChangeNotifier {
     return s;
   }
 
-  /// Wait for a link to finish processing (used by the add-link screen).
+  /// Links that gave nothing: ones Spotlist is still trying by itself, and ones that need the person.
+  List<LinkSource> get stuckLinks =>
+      links.where((l) => l.failed && l.places.isEmpty).toList();
+
+  /// Forget a link that never became a place. It goes from the screen at once and comes back if that didn't work.
+  Future<void> dropLink(LinkSource l) async {
+    final was = links;
+    links = links.where((x) => x.id != l.id).toList();
+    notifyListeners();
+    try {
+      await api.deleteLink(l.id);
+    } catch (e) {
+      if (links.every((x) => x.id != l.id)) links = was;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  /// Wait for a link to finish processing (used by the add-link screen). A dropped request along the way isn't a
+  /// failed link: the server is still reading, so this keeps asking for a couple of minutes before giving up.
   Future<LinkSource> waitFor(
     int id, {
     void Function(LinkSource)? onProgress,
   }) async {
+    DateTime? lostSince;
     while (true) {
-      final s = await api.link(id);
-      if (!s.processing) {
-        _settle(s);
-        return s;
+      try {
+        final s = await api.link(id);
+        lostSince = null;
+        if (!s.processing) {
+          _settle(s);
+          return s;
+        }
+        onProgress?.call(s);
+      } on ApiException catch (e) {
+        final passing = e.status == 0 || e.status >= 500 || e.status == 429;
+        lostSince ??= DateTime.now();
+        if (!passing ||
+            DateTime.now().difference(lostSince) > const Duration(minutes: 2)) {
+          rethrow;
+        }
       }
-      onProgress?.call(s);
       await Future.delayed(const Duration(milliseconds: 1200));
     }
   }
@@ -415,6 +589,11 @@ class AppState extends ChangeNotifier {
         try {
           final s = await api.link(id);
           if (!s.processing) _settle(s);
+        } on ApiException catch (e) {
+          if (e.status == 404 || e.status == 410) {
+            pending.remove(id); // deleted meanwhile
+            notifyListeners();
+          }
         } catch (_) {}
       }
       if (pending.isEmpty) {
@@ -427,9 +606,12 @@ class AppState extends ChangeNotifier {
   void _settle(LinkSource s) {
     final wasPending = pending.remove(s.id) != null;
     links = links.map((l) => l.id == s.id ? s : l).toList();
-    if (wasPending || s.status == 'done') refreshPlaces();
-    if (s.list != null)
+    if (wasPending || s.status == 'done') {
+      refreshPlaces().catchError((_) {});
+    }
+    if (s.list != null) {
       refreshCollections().catchError((_) {}); // it may have made a new list
+    }
     if (wasPending && s.id != watching) onBackgroundSettled?.call(s);
     notifyListeners();
   }
@@ -437,17 +619,29 @@ class AppState extends ChangeNotifier {
   /// Sort new saves into lists automatically (on by default).
   Future<void> setAutoLists(bool on) async {
     await api.updateMe(autoLists: on);
-    me = await api.me();
+    await _quietly(() async => me = await api.me());
     notifyListeners();
   }
 
   // ---------------------------------------------------------------- friends
   Future<void> refreshFriends() async {
-    final r = await Future.wait([api.friends(), api.feed()]);
-    friendsInfo = r[0] as FriendsInfo;
-    feed = r[1] as List<FeedGroup>;
-    friendsLoaded = true;
-    notifyListeners();
+    final was = session;
+    if (friendsError != null) {
+      friendsError = null;
+      notifyListeners();
+    }
+    try {
+      final r = await Future.wait([api.friends(), api.feed()]);
+      if (!_stillIn(was)) return;
+      friendsInfo = r[0] as FriendsInfo;
+      feed = r[1] as List<FeedGroup>;
+      friendsLoaded = true;
+    } catch (e) {
+      if (_stillIn(was) && !friendsLoaded) friendsError = friendlyError(e);
+      rethrow;
+    } finally {
+      notifyListeners();
+    }
   }
 
   Future<void> refreshPolls() async {
@@ -457,14 +651,19 @@ class AppState extends ChangeNotifier {
 
   Future<void> setShareMode(String mode) async {
     await api.updateMe(shareMode: mode);
-    me = await api.me();
-    await refreshFriends();
+    await _quietly(() async {
+      me = await api.me();
+      await refreshFriends();
+    });
   }
 
   // ---------------------------------------------------------------- imports
   Future<void> refreshImports() async {
     final before = {for (final i in imports) i.id: i};
-    imports = await api.imports();
+    final was = session;
+    final fresh = await api.imports();
+    if (!_stillIn(was)) return;
+    imports = fresh;
     for (final i in imports) {
       final was = before[i.id];
       if (was != null && was.running && !i.running) {
@@ -500,23 +699,40 @@ class AppState extends ChangeNotifier {
     });
   }
 
+  /// What was asked for has been done; only the catching-up afterwards may fail, and that is not an error to show.
+  Future<void> _quietly(Future<void> Function() refresh) async {
+    try {
+      await refresh();
+    } catch (_) {}
+  }
+
   // ---------------------------------------------------------------- places
   void _replacePlace(Place p) {
     places = places.map((x) => x.id == p.id ? p : x).toList();
     notifyListeners();
   }
 
-  Future<Place> toggleLiked(Place p) async {
-    final u = await api.updatePlace(p.id, liked: !p.liked);
-    _replacePlace(u);
-    return u;
+  /// Flips at once everywhere (map, lists, cards); the server catches up, and a failure puts it back.
+  Future<Place> _flip(Place p, {bool? liked, bool? visited}) async {
+    final before = places.where((x) => x.id == p.id).firstOrNull;
+    if (before != null) {
+      _replacePlace(before.copyWith(liked: liked, visited: visited));
+    }
+    try {
+      final u = await api.updatePlace(p.id, liked: liked, visited: visited);
+      _replacePlace(u);
+      return u;
+    } catch (_) {
+      if (before != null) _replacePlace(before);
+      rethrow;
+    }
   }
 
+  Future<Place> toggleLiked(Place p) => _flip(p, liked: !p.liked);
+
   Future<Place> toggleVisited(Place p) async {
-    final u = await api.updatePlace(p.id, visited: !p.visited);
-    _replacePlace(u);
-    me = await api.me();
-    notifyListeners();
+    final u = await _flip(p, visited: !p.visited);
+    unawaited(_quietly(() async => me = await api.me()));
     return u;
   }
 
@@ -535,9 +751,8 @@ class AppState extends ChangeNotifier {
   /// Rate a place I've been to; other places' order can move too, so the whole list is reloaded.
   Future<Place> ratePlace(Place p, String verdict, int position) async {
     final u = await api.ratePlace(p.id, verdict, position);
-    await refreshPlaces();
-    me = await api.me();
-    notifyListeners();
+    _replacePlace(u);
+    await _quietly(refreshPlaces);
     return u;
   }
 
@@ -547,58 +762,103 @@ class AppState extends ChangeNotifier {
     return u;
   }
 
-  /// Takes a place off the map at once and deletes it for real only if the person doesn't tap Undo.
-  void removePlaceWithUndo(Place p, ScaffoldMessengerState messenger) {
-    _pendingRemoval.add(p.id);
-    places = places.where((x) => x.id != p.id).toList();
-    notifyListeners();
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Removed ${p.name}'),
-          duration: const Duration(seconds: 5),
-          action: SnackBarAction(label: 'Undo', onPressed: () {}),
-        ),
-      ).closed.then((reason) async {
-        if (reason == SnackBarClosedReason.action) {
-          _pendingRemoval.remove(p.id);
-          Haptics.pop();
-          await refreshPlaces();
-          return;
-        }
-        try {
-          await api.deletePlace(p.id);
-          _pendingRemoval.remove(p.id);
-          await refreshPlaces();
-          await refreshCollections();
-        } catch (_) {
-          _pendingRemoval.remove(p.id);
-          await refreshPlaces();
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text("${p.name} couldn't be removed. Try again."),
-            ),
-          );
-        }
-      });
+  /// "Yes, that's the right spot": the best-guess note goes for good.
+  Future<Place> confirmPin(Place p) async {
+    final u = await api.updatePlace(p.id, sure: true);
+    _replacePlace(u);
+    return u;
   }
 
-  Future<void> deletePlace(Place p) async {
-    await api.deletePlace(p.id);
-    await refreshPlaces();
-    await refreshCollections();
+  /// Moves a save to the right spot, found by searching the map.
+  Future<Place> relocatePlace(Place p, SearchHit to) async {
+    final u = await api.relocatePlace(p.id, to);
+    _replacePlace(u);
+    unawaited(_quietly(refreshPlaces));
+    return u;
+  }
+
+  static const _removalsKey = 'pending_removals';
+  final Set<int> _undoable = {}; // the Undo message is still up
+
+  Future<void> _rememberRemovals() => _prefs.setStringList(_removalsKey, [
+    for (final id in _pendingRemoval) '$id',
+  ]);
+
+  /// Takes a place off the map at once, with a few seconds to change your mind. After that (or as soon as the app
+  /// is put away) the delete goes to the server; if it can't get through, it's kept and sent later.
+  void removePlaceWithUndo(Place p) {
+    final at = places.indexWhere((x) => x.id == p.id);
+    final gone = at < 0 ? null : places[at];
+    _pendingRemoval.add(p.id);
+    _undoable.add(p.id);
+    unawaited(_rememberRemovals());
+    places = places.where((x) => x.id != p.id).toList();
+    notifyListeners();
+    Toasts.show(
+      'Removed ${p.name}',
+      action: 'Undo',
+      onAction: () {
+        _pendingRemoval.remove(p.id);
+        _undoable.remove(p.id);
+        unawaited(_rememberRemovals());
+        Haptics.pop();
+        if (gone != null && !places.any((x) => x.id == p.id)) {
+          places = [...places]..insert(at.clamp(0, places.length), gone);
+          notifyListeners();
+        }
+      },
+      onGone: () {
+        _undoable.remove(p.id);
+        unawaited(_sendRemovals());
+      },
+    );
+  }
+
+  /// The app is being put away: whatever was removed is final now.
+  Future<void> settleRemovals() {
+    _undoable.clear();
+    return _sendRemovals();
+  }
+
+  Future<void> _sendRemovals() async {
+    final due = _pendingRemoval.difference(_undoable).toList();
+    if (due.isEmpty || !signedIn) return;
+    var sent = false;
+    for (final id in due) {
+      try {
+        await api.deletePlace(id);
+      } on ApiException catch (e) {
+        // already gone counts as done; no signal means later; anything else brings the place back
+        if (e.status == 0 || e.status >= 500 || e.status == 429) continue;
+        if (e.status != 404 && e.status != 410) {
+          Toasts.show(
+            "That place couldn't be removed. Try again.",
+            kind: ToastKind.bad,
+          );
+        }
+      }
+      _pendingRemoval.remove(id);
+      sent = true;
+    }
+    if (!sent) return;
+    await _rememberRemovals();
+    await _quietly(refreshPlaces);
+    await _quietly(refreshCollections);
   }
 
   Future<Place> saveSearchHit(SearchHit h) async {
     final p = await api.savePlace(h);
-    await refreshPlaces();
+    if (!places.any((x) => x.id == p.id)) places = [p, ...places];
+    notifyListeners();
+    unawaited(_quietly(refreshPlaces));
     return p;
   }
 
   Future<void> checkNearby(double lat, double lng) async {
     try {
-      nearbyNow = await api.nearby(lat, lng);
+      final near = await api.nearby(lat, lng);
+      // once waved away, the same places don't come knocking again
+      nearbyNow = near.any((p) => !_nearbySeen.contains(p.id)) ? near : [];
       notifyListeners();
     } catch (_) {}
   }
@@ -619,13 +879,14 @@ class AppState extends ChangeNotifier {
 
   Future<void> addToCollection(int cid, List<int> placeIds) async {
     await api.addToCollection(cid, placeIds);
-    await refreshCollections();
+    await _quietly(refreshCollections);
   }
 
   @override
   void dispose() {
     _poll?.cancel();
     _importPoll?.cancel();
+    _reconnect?.cancel();
     super.dispose();
   }
 }

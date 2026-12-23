@@ -1,89 +1,46 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
+import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kIsWeb, setEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_map_maplibre/flutter_map_maplibre.dart'
+    show MapLibreLayer;
 import 'package:latlong2/latlong.dart' hide Path;
+import 'package:maplibre/maplibre.dart' as ml show MapStyle;
 
 import 'haptics.dart';
+import 'map_pins.dart';
+import 'map_style.dart';
 import 'models.dart';
+import 'photos.dart';
 import 'theme.dart';
 
-/// Spotlist's building blocks: glass, flat buttons, type tiles, pins, the map style and entrance motion.
+export 'map_style.dart' show mapAttribution;
+
+/// Spotlist's building blocks: flat panels, flat buttons, type tiles, pins, the map style and entrance motion.
 
 // ------------------------------------------------------------------ map style
-// Colour matrices (4x5, row-major) to restyle the standard OpenStreetMap tiles: no key needed, and the busy default
-// palette becomes a calm backdrop that lets the pins carry the colour.
-List<double> _saturate(double s) {
-  const lr = 0.2126, lg = 0.7152, lb = 0.0722;
-  final i = 1 - s;
-  return [
-    lr * i + s, lg * i, lb * i, 0, 0, //
-    lr * i, lg * i + s, lb * i, 0, 0, //
-    lr * i, lg * i, lb * i + s, 0, 0, //
-    0, 0, 0, 1, 0,
-  ];
-}
-
-/// [second] applied after [first].
-List<double> _then(List<double> first, List<double> second) {
-  double a(List<double> m, int r, int c) => m[r * 5 + c];
-  final out = List<double>.filled(20, 0);
-  for (var r = 0; r < 4; r++) {
-    for (var c = 0; c < 5; c++) {
-      var v = 0.0;
-      for (var k = 0; k < 4; k++) {
-        v += a(second, r, k) * a(first, k, c);
-      }
-      if (c == 4) v += a(second, r, 4);
-      out[r * 5 + c] = v;
-    }
-  }
-  return out;
-}
-
-List<double> _scaleShift(double scale, double r, double g, double b) => [
-  scale, 0, 0, 0, r, //
-  0, scale, 0, 0, g, //
-  0, 0, scale, 0, b, //
-  0, 0, 0, 1, 0,
-];
-
-const _invert = <double>[
-  -1, 0, 0, 0, 255, //
-  0, -1, 0, 0, 255, //
-  0, 0, -1, 0, 255, //
-  0, 0, 0, 1, 0,
-];
-
-// Day: soft, with a faint mint tint. Night: inverted to deep ink with a cool teal tint, labels light.
-final _dayTiles = ColorFilter.matrix(
-  _then(_saturate(0.42), _scaleShift(0.9, 14, 30, 24)),
-);
-final _nightTiles = ColorFilter.matrix(
-  _then(_then(_saturate(0.25), _invert), _scaleShift(0.78, 4, 12, 13)),
-);
-
-/// The base map: standard OpenStreetMap tiles (no key; fine for light use, swap for a keyed provider before a
-/// public launch), restyled to Spotlist's palette with one colour filter over the whole layer.
-Widget spotTiles(BuildContext context) {
+/// The base map, drawn by the phone in Spotlist's own colours (see map_style.dart). Tests have no map engine,
+/// so there it is just the land colour.
+Widget spotTiles(BuildContext context, {bool labels = true}) {
   final dark = Theme.of(context).brightness == Brightness.dark;
-  return ColorFiltered(
-    colorFilter: dark ? _nightTiles : _dayTiles,
-    child: TileLayer(
-      key: ValueKey('tiles-$dark'), // reload every tile when the theme flips
-      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-      userAgentPackageName: 'app.spotlist.spotlist',
-      // Fading tiles in never finished on a cold start (a grey grid until the map was touched); show them at once.
-      tileDisplay: const TileDisplay.instantaneous(),
+  final land = dark ? nightInk.land : dayInk.land;
+  if (_inTests) return ColoredBox(color: land, child: const SizedBox.expand());
+  return ColoredBox(
+    color: land,
+    child: MapLibreLayer(
+      key: ValueKey('map-$dark-$labels'),
+      style: ml.MapStyle.json(mapStyle(dark: dark, labels: labels)),
     ),
   );
 }
 
-const mapAttribution = '© OpenStreetMap contributors';
+final _inTests = !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
 
 /// Keep in step with `version:` in pubspec.yaml.
-const appVersionLabel = '1.0.0 (4)';
+const appVersionLabel = '1.1.0 (5)';
 
 // ------------------------------------------------------------------ press feedback
 /// Shrinks a touch while pressed and springs back on release, with a haptic matched to what it does:
@@ -95,6 +52,10 @@ class Pressable extends StatefulWidget {
   final VoidCallback? onLongPress;
   final double scale;
   final void Function()? feel;
+
+  /// What a screen reader says. Leave it out when the words inside already say it.
+  final String? label;
+  final bool? selected;
   const Pressable({
     super.key,
     required this.child,
@@ -102,6 +63,8 @@ class Pressable extends StatefulWidget {
     this.onLongPress,
     this.scale = 0.96,
     this.feel = Haptics.select,
+    this.label,
+    this.selected,
   });
 
   @override
@@ -117,7 +80,18 @@ class _PressableState extends State<Pressable> {
   }
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    button: widget.onTap != null || widget.onLongPress != null ? true : null,
+    label: widget.label,
+    selected: widget.selected,
+    excludeSemantics: widget.label != null,
+    onTap: widget.label == null ? null : widget.onTap,
+    onLongPress: widget.label == null ? null : widget.onLongPress,
+    child: _detector(),
+  );
+
+  Widget _detector() => GestureDetector(
     behavior: HitTestBehavior.opaque,
     onTapDown: (_) => _set(true),
     onTapUp: (_) => _set(false),
@@ -136,7 +110,7 @@ class _PressableState extends State<Pressable> {
             widget.onTap!();
           },
     child: AnimatedScale(
-      scale: _down ? widget.scale : 1,
+      scale: _down && !calm(context) ? widget.scale : 1,
       // in fast; out with a little overshoot, like a spring letting go
       duration: Duration(milliseconds: _down ? 90 : 320),
       curve: _down ? Curves.easeOut : Curves.elasticOut,
@@ -146,7 +120,7 @@ class _PressableState extends State<Pressable> {
 }
 
 // ------------------------------------------------------------------ buttons
-/// The signature button: a flat mint pill with a soft shadow.
+/// The signature button: a flat mint pill with a soft shadow. Grows with the text size instead of cutting words.
 class MainButton extends StatelessWidget {
   final String label;
   final IconData? icon;
@@ -154,7 +128,7 @@ class MainButton extends StatelessWidget {
   final bool busy;
   final bool expand;
   final double height;
-  final Color color;
+  final Color? color;
   const MainButton({
     super.key,
     required this.label,
@@ -163,39 +137,43 @@ class MainButton extends StatelessWidget {
     this.busy = false,
     this.expand = true,
     this.height = 56,
-    this.color = brand,
+    this.color,
   });
 
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null && !busy;
+    final fill = color ?? actionColor(context);
+    final fg = inkOn(fill);
     final content = Row(
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         if (busy)
-          const SizedBox(
+          SizedBox(
             width: 20,
             height: 20,
-            child: CircularProgressIndicator(
-              strokeWidth: 2.4,
-              color: Colors.white,
-            ),
+            child: CircularProgressIndicator(strokeWidth: 2.4, color: fg),
           )
         else ...[
           if (icon != null) ...[
-            Icon(icon, color: Colors.white, size: 20),
+            Icon(icon, color: fg, size: 20),
             const SizedBox(width: 8),
           ],
           Flexible(
-            child: Text(
-              label,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-                fontSize: 16,
-                letterSpacing: -0.1,
+            child: WholeWords(
+              child: Text(
+                label,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: fg,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                  height: 1.2,
+                  letterSpacing: -0.1,
+                ),
               ),
             ),
           ),
@@ -205,15 +183,17 @@ class MainButton extends StatelessWidget {
     return Pressable(
       onTap: enabled ? onTap : null,
       feel: Haptics.tap,
+      label: busy ? '$label, working' : label,
       child: AnimatedOpacity(
         duration: const Duration(milliseconds: 150),
         opacity: enabled || busy ? 1 : 0.45,
-        child: Container(
-          height: height,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          constraints: BoxConstraints(minHeight: height),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
           decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(height),
+            color: fill,
+            borderRadius: BorderRadius.circular(height / 2),
             boxShadow: enabled
                 ? [
                     BoxShadow(
@@ -250,14 +230,15 @@ class SoftButton extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Pressable(
       onTap: onTap,
+      label: label,
       child: Opacity(
         opacity: onTap == null ? 0.45 : 1,
         child: Container(
-          height: height,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          constraints: BoxConstraints(minHeight: height),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: BoxDecoration(
             color: scheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(height),
+            borderRadius: BorderRadius.circular(height / 2),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -267,13 +248,18 @@ class SoftButton extends StatelessWidget {
                 const SizedBox(width: 8),
               ],
               Flexible(
-                child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15.5,
-                    color: scheme.onSurface,
+                child: WholeWords(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15.5,
+                      height: 1.2,
+                      color: scheme.onSurface,
+                    ),
                   ),
                 ),
               ),
@@ -312,6 +298,8 @@ class RoundAction extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       feel: feel,
+      label: label,
+      selected: active,
       child: SizedBox(
         width: 74,
         child: Column(
@@ -347,14 +335,21 @@ class RoundAction extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 7),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurface,
+            WholeWords(
+              child: Text(
+                label,
+                textScaler: MediaQuery.textScalerOf(
+                  context,
+                ).clamp(maxScaleFactor: 1.35),
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.2,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurface,
+                ),
               ),
             ),
           ],
@@ -385,7 +380,7 @@ class _BurstState extends State<_Burst> with SingleTickerProviderStateMixin {
   @override
   void didUpdateWidget(_Burst old) {
     super.didUpdateWidget(old);
-    if (widget.on && !old.on) _c.forward(from: 0);
+    if (widget.on && !old.on && !calm(context)) _c.forward(from: 0);
   }
 
   @override
@@ -457,61 +452,50 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(_RingPainter old) => old.t != t || old.color != color;
 }
 
-// ------------------------------------------------------------------ glass
-/// Frosted glass: blurs what's behind it (the map) and tints it with the surface colour.
-class Glass extends StatelessWidget {
+// ------------------------------------------------------------------ panel
+/// A flat, solid card that floats over the map or a page. Nothing shows through it.
+class Panel extends StatelessWidget {
   final Widget child;
   final BorderRadius radius;
   final EdgeInsetsGeometry? padding;
-  final double opacity;
-  final double blur;
   final bool shadow;
-  const Glass({
+  final Color? color;
+  const Panel({
     super.key,
     required this.child,
     this.radius = const BorderRadius.all(Radius.circular(24)),
     this.padding,
-    this.opacity = 0.96,
-    this.blur = 22,
     this.shadow = true,
+    this.color,
   });
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final tint = dark ? const Color(0xFF16171C) : Colors.white;
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
     return Container(
+      padding: padding,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
+        color: color ?? theme.colorScheme.surface,
         borderRadius: radius,
+        // a hairline keeps the edge crisp on a map of nearly the same colour
+        border: Border.all(
+          color: dark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.05),
+        ),
         boxShadow: shadow
             ? [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: dark ? 0.35 : 0.10),
-                  blurRadius: 24,
-                  offset: const Offset(0, 8),
+                  blurRadius: 20,
+                  offset: const Offset(0, 6),
                 ),
               ]
             : null,
       ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-          child: Container(
-            padding: padding,
-            decoration: BoxDecoration(
-              color: tint.withValues(alpha: opacity),
-              borderRadius: radius,
-              border: Border.all(
-                color: (dark ? Colors.white : Colors.white).withValues(
-                  alpha: dark ? 0.08 : 0.6,
-                ),
-              ),
-            ),
-            child: child,
-          ),
-        ),
-      ),
+      child: child,
     );
   }
 }
@@ -524,6 +508,16 @@ class Glass extends StatelessWidget {
 /// The outline of a postage stamp: a rectangle with round bites along every edge, one in each corner.
 Path stampPath(Size s, {double? bite}) {
   final r = bite ?? stampBite(s);
+  return _stampPaths.putIfAbsent((s, r), () {
+    // a list and a map reuse a handful of sizes; anything animating through many just starts the store afresh
+    if (_stampPaths.length > 60) _stampPaths.clear();
+    return _cutStamp(s, r);
+  });
+}
+
+final _stampPaths = <(Size, double), Path>{};
+
+Path _cutStamp(Size s, double r) {
   final body = Path()..addRect(Offset.zero & s);
   final holes = Path();
   void edge(Offset a, Offset b) {
@@ -595,26 +589,34 @@ class Stamp extends StatelessWidget {
     this.frame,
   });
 
-  /// A stamp for a kind of place: its colour, tinted onto the surface, with a darker frame.
+  /// A stamp for a kind of place: its emoji on the type's colour, framed in paper.
   factory Stamp.type(
     BuildContext context, {
     required String type,
     required String emoji,
     double size = 52,
     double tilt = 0,
-    double elevation = 0,
+    double elevation = 1.5,
   }) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final c = typeColor(type);
     return Stamp(
       size: size,
       tilt: tilt,
       elevation: elevation,
-      color: Color.alphaBlend(
-        c.withValues(alpha: dark ? 0.30 : 0.17),
-        Theme.of(context).colorScheme.surface,
+      color: stampPaper,
+      frame: Colors.transparent,
+      child: Padding(
+        padding: EdgeInsets.all(size * 0.13),
+        child: ColoredBox(
+          color: typeColor(type),
+          child: Center(
+            child: Text(
+              emoji,
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(fontSize: size * 0.4),
+            ),
+          ),
+        ),
       ),
-      child: Text(emoji, style: TextStyle(fontSize: size * 0.42)),
     );
   }
 
@@ -641,6 +643,141 @@ class Stamp extends StatelessWidget {
         : Transform.rotate(angle: tilt * math.pi / 180, child: w);
   }
 }
+
+/// What a place looks like on its stamp: the cover of the post it came from, or its emoji on its type's colour.
+/// Fills whatever holds it.
+class PlaceFace extends StatelessWidget {
+  final Place place;
+  final double emoji; // the emoji's size when there is no picture
+  final Color? background;
+  const PlaceFace(
+    this.place, {
+    super.key,
+    required this.emoji,
+    this.background,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final plain = ColoredBox(
+      color: background ?? typeColor(place.type),
+      child: Center(
+        child: Text(
+          place.emoji,
+          textScaler: TextScaler.noScaling,
+          style: TextStyle(fontSize: emoji),
+        ),
+      ),
+    );
+    if (place.photo.isEmpty || _inTests) return plain;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final px = box.maxWidth.isFinite
+            ? (box.maxWidth * MediaQuery.devicePixelRatioOf(context)).round()
+            : 400;
+        return Image(
+          image: ResizeImage(
+            KeptPhoto(place.photo),
+            // a few steps rather than every size, so a stamp that grows doesn't load again
+            width: ((px / 160).ceil() * 160).clamp(160, 960),
+            policy: ResizeImagePolicy.fit,
+          ),
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
+          gaplessPlayback: true,
+          excludeFromSemantics: true,
+          errorBuilder: (_, _, _) => plain,
+          frameBuilder: (_, child, frame, sync) => sync
+              ? child
+              : Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    plain,
+                    AnimatedOpacity(
+                      opacity: frame == null ? 0 : 1,
+                      duration: const Duration(milliseconds: 260),
+                      child: child,
+                    ),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+}
+
+/// The cover of a saved post. Pictures our server keeps are cached on the phone; anything else loads from the web,
+/// and a missing one is a plain mint tile.
+class Cover extends StatelessWidget {
+  final String url;
+  const Cover(this.url, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final plain = ColoredBox(
+      color: brand.withValues(alpha: 0.14),
+      child: Center(
+        child: Icon(
+          Icons.play_arrow_rounded,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+      ),
+    );
+    if (url.isEmpty || _inTests) return plain;
+    final own = url.startsWith('/') || url.startsWith(KeptPhoto.base);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        plain, // until it arrives, and if it never does
+        Image(
+          image: own
+              ? KeptPhoto(
+                  url.startsWith('/')
+                      ? url
+                      : url.substring(KeptPhoto.base.length),
+                )
+              : NetworkImage(url) as ImageProvider,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          excludeFromSemantics: true,
+          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+}
+
+/// A place as a square stamp, the same everywhere: its picture (or its emoji on the type's colour) framed in paper.
+class PlaceStamp extends StatelessWidget {
+  final Place place;
+  final double size, tilt, elevation;
+  const PlaceStamp(
+    this.place, {
+    super.key,
+    this.size = 52,
+    this.tilt = 0,
+    this.elevation = 1.5, // paper needs a little lift off a white card
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stamp(
+      size: size,
+      tilt: tilt,
+      elevation: elevation,
+      color: stampPaper,
+      frame: Colors.transparent,
+      child: Padding(
+        padding: EdgeInsets.all(size * 0.13),
+        child: PlaceFace(place, emoji: size * 0.4),
+      ),
+    );
+  }
+}
+
+/// The paper every stamp is printed on.
+const stampPaper = Color(0xFFFBF8F2);
 
 /// A small, steady tilt for a stamp, picked from an id so it never jiggles between rebuilds.
 double stampTilt(int seed, {double max = 5}) =>
@@ -690,6 +827,7 @@ class Ticket extends StatelessWidget {
         ? Colors.white.withValues(alpha: 0.16)
         : Colors.black.withValues(alpha: 0.14);
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ClipPath(
           clipper: _TicketHalf(top: true, radius: radius, notch: notch),
@@ -817,7 +955,7 @@ class RubberStamp extends StatelessWidget {
         ),
       ),
     );
-    if (!animate) return Opacity(opacity: 0.88, child: mark);
+    if (!animate || calm(context)) return Opacity(opacity: 0.88, child: mark);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 340),
@@ -894,13 +1032,16 @@ class SpotPin extends StatelessWidget {
   final Place place;
   final bool selected;
   final int index; // for a staggered drop-in
-  final bool fresh; // just saved: mint rings ripple out from it
+  final bool
+  fresh; // just saved: it is stamped onto the map, and mint rings ripple out from it
+  final bool drop; // drops in when it first appears
   const SpotPin({
     super.key,
     required this.place,
     this.selected = false,
     this.index = 0,
     this.fresh = false,
+    this.drop = true,
   });
 
   static const double width = 160,
@@ -909,17 +1050,30 @@ class SpotPin extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = typeColor(place.type);
-    final size = selected ? 50.0 : 40.0;
+    final photo = place.photo.isNotEmpty;
+    final size = selected
+        ? 56.0
+        : photo
+        ? 46.0
+        : 42.0;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final delay = (index.clamp(0, 12)) * 40;
+    final still = !drop || calm(context);
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
+      tween: Tween(begin: still ? 1 : 0, end: 1),
       duration: Duration(milliseconds: 520 + delay),
-      curve: Interval(delay / (520 + delay), 1, curve: Curves.elasticOut),
+      curve: Interval(
+        delay / (520 + delay),
+        1,
+        curve: fresh ? Curves.easeOutBack : Curves.elasticOut,
+      ),
+      // a new save comes down onto the map like a stamp onto paper; the rest pop up from their point
       builder: (_, t, child) => Transform.scale(
-        scale: t,
+        scale: fresh ? 2.4 - 1.4 * t : t,
         alignment: Alignment.bottomCenter,
-        child: child,
+        child: fresh
+            ? Opacity(opacity: (t * 2).clamp(0.0, 1.0), child: child)
+            : child,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -986,19 +1140,32 @@ class SpotPin extends StatelessWidget {
                   ),
                   child: Padding(
                     padding: EdgeInsets.all(size * 0.13),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: c,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        place.emoji,
-                        style: TextStyle(fontSize: size * 0.40),
-                      ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: PlaceFace(place, emoji: size * 0.40),
                     ),
                   ),
                 ),
+                if (photo) // what kind of place, tucked on the corner of its picture
+                  Positioned(
+                    left: -5,
+                    bottom: -3,
+                    child: Container(
+                      width: 20,
+                      height: 20,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: c,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 1.6),
+                      ),
+                      child: Text(
+                        place.emoji,
+                        textScaler: TextScaler.noScaling,
+                        style: const TextStyle(fontSize: 9.5, height: 1.2),
+                      ),
+                    ),
+                  ),
                 if (place.visited || place.liked)
                   Positioned(
                     right: -3,
@@ -1140,8 +1307,18 @@ class MeDot extends StatefulWidget {
 class _MeDotState extends State<MeDot> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 2),
-  )..repeat();
+    duration: const Duration(milliseconds: 2400),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (calm(context)) {
+      _c.value = 0.3;
+    } else if (!_c.isAnimating) {
+      _c.repeat();
+    }
+  }
 
   @override
   void dispose() {
@@ -1200,48 +1377,69 @@ class MiniMap extends StatefulWidget {
 }
 
 class _MiniMapState extends State<MiniMap> {
+  final _map = MapController();
+  bool _ready = false;
+
+  List<LatLng> get _coords => [
+    for (final p in widget.places)
+      if (p.hasLocation) LatLng(p.lat!, p.lng!),
+  ];
+
+  CameraFit? get _fit => _coords.length > 1
+      ? CameraFit.coordinates(
+          coordinates: _coords,
+          padding: const EdgeInsets.fromLTRB(36, 62, 36, 18),
+          maxZoom: widget.zoom,
+        )
+      : null;
+
+  @override
+  void didUpdateWidget(MiniMap old) {
+    super.didUpdateWidget(old);
+    Set<String> spots(MiniMap m) => {
+      for (final p in m.places) '${p.lat},${p.lng}',
+    };
+    if (setEquals(spots(old), spots(widget))) return;
+    // places came or went: frame them all again
+    afterFrame(() {
+      if (!mounted || !_ready || _coords.isEmpty) return;
+      final fit = _fit;
+      fit == null ? _map.move(_coords.first, widget.zoom) : _map.fitCamera(fit);
+    });
+  }
+
+  @override
+  void dispose() {
+    _map.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final pts = widget.places.where((p) => p.hasLocation).toList();
-    if (pts.isEmpty) return const SizedBox.shrink();
-    final coords = [for (final p in pts) LatLng(p.lat!, p.lng!)];
+    if (pts.isEmpty) {
+      _ready = false; // the map goes; the next one starts framed
+      return const SizedBox.shrink();
+    }
     return ClipRRect(
       borderRadius: widget.radius,
       child: SizedBox(
         height: widget.height,
         child: FlutterMap(
+          mapController: _map,
           options: MapOptions(
-            initialCenter: coords.first,
+            initialCenter: _coords.first,
             initialZoom: widget.zoom,
-            initialCameraFit: coords.length > 1
-                ? CameraFit.coordinates(
-                    coordinates: coords,
-                    padding: const EdgeInsets.fromLTRB(40, 70, 40, 30),
-                    maxZoom: widget.zoom,
-                  )
-                : null,
+            initialCameraFit: _fit,
+            onMapReady: () => _ready = true,
             interactionOptions: const InteractionOptions(
               flags: InteractiveFlag.none,
             ),
           ),
           children: [
             spotTiles(context),
-            MarkerLayer(
-              markers: [
-                for (final (i, p) in pts.indexed)
-                  Marker(
-                    point: LatLng(p.lat!, p.lng!),
-                    width: SpotPin.width,
-                    height: SpotPin.height,
-                    alignment: Alignment.topCenter,
-                    child: IgnorePointer(
-                      child: Align(
-                        alignment: Alignment.bottomCenter,
-                        child: SpotPin(place: p, index: i),
-                      ),
-                    ),
-                  ),
-              ],
+            IgnorePointer(
+              child: SpotMarkers(places: pts, onPlace: (_) {}, onPile: (_) {}),
             ),
           ],
         ),
@@ -1265,6 +1463,7 @@ class FadeSlideIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (calm(context)) return child;
     final delay = (index.clamp(0, 10)) * 45;
     final total = 380 + delay;
     return TweenAnimationBuilder<double>(
@@ -1283,7 +1482,7 @@ class FadeSlideIn extends StatelessWidget {
   }
 }
 
-/// Bobs its child gently up and down, forever: empty states feel alive rather than broken.
+/// Bobs its child gently up and down a few times: empty states feel alive rather than broken.
 class Floaty extends StatefulWidget {
   final Widget child;
   final double lift;
@@ -1296,7 +1495,25 @@ class _FloatyState extends State<Floaty> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 2600),
-  )..repeat(reverse: true);
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (calm(context)) {
+      _c.value = 0;
+    } else if (!_c.isAnimating) {
+      _bob();
+    }
+  }
+
+  /// A few bobs to say hello, then still: nothing keeps moving (or using the battery) for ever.
+  Future<void> _bob() async {
+    for (var i = 0; i < 3 && mounted; i++) {
+      await _c.forward();
+      if (mounted) await _c.reverse();
+    }
+  }
 
   @override
   void dispose() {
@@ -1348,9 +1565,210 @@ Widget paperStamp(
   double elevation = 2,
 }) => Stamp(
   size: size,
-  color: const Color(0xFFFBF8F2),
+  color: stampPaper,
   frame: ink.withValues(alpha: 0.55),
   tilt: tilt,
   elevation: elevation,
-  child: Text(emoji, style: TextStyle(fontSize: size * 0.46)),
+  child: Text(
+    emoji,
+    textScaler: TextScaler.noScaling,
+    style: TextStyle(fontSize: size * 0.46),
+  ),
 );
+
+/// Comes down from above and lands with a small squash, like a stamp pressed onto paper.
+class Thump extends StatelessWidget {
+  final int order;
+  final Widget child;
+  const Thump({super.key, this.order = 0, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    if (calm(context)) return child;
+    final wait = 120 + order * 190, total = wait + 420;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: total),
+      builder: (_, v, c) {
+        final t = ((v * total - wait) / 420).clamp(0.0, 1.0);
+        final down = Curves.easeInCubic.transform((t / 0.55).clamp(0.0, 1.0));
+        final settle = t < 0.55 ? 0.0 : (t - 0.55) / 0.45;
+        final squash = t < 0.55 ? 0.0 : 0.07 * math.sin(settle * math.pi);
+        return Opacity(
+          opacity: (t * 4).clamp(0.0, 1.0),
+          child: Transform.scale(scale: 2.1 - 1.1 * down - squash, child: c),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+/// The title of a bar that starts out as a big picture: there once the picture has scrolled away.
+class CollapsedTitle extends StatelessWidget {
+  final String text;
+  const CollapsedTitle(this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context
+        .dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>();
+    final left = s == null ? 0.0 : s.currentExtent - s.minExtent;
+    final t = (1 - left / 48).clamp(0.0, 1.0);
+    return ExcludeSemantics(
+      excluding: t < 0.5,
+      child: Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, 8 * (1 - t)),
+          child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ whole words
+/// Keeps words whole: when the longest word is wider than the room (a narrow phone, large text), the words are
+/// drawn a little smaller, so it reads "Directions" and never "Directi" over "ons". Otherwise changes nothing.
+class WholeWords extends SingleChildRenderObjectWidget {
+  const WholeWords({super.key, required Widget super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderWholeWords();
+}
+
+class _RenderWholeWords extends RenderProxyBox {
+  double _k = 1;
+  final _layer = LayerHandle<TransformLayer>();
+
+  double _shrink(double room) {
+    if (child == null || !room.isFinite || room <= 0) return 1;
+    final widest = child!.getMinIntrinsicWidth(double.infinity);
+    return widest <= room ? 1 : math.max(0.36, room / (widest + 1));
+  }
+
+  BoxConstraints _inside(BoxConstraints c, double k) => k == 1
+      ? c
+      : BoxConstraints(
+          minWidth: c.minWidth / k,
+          maxWidth: c.maxWidth / k,
+          minHeight: c.minHeight / k,
+          maxHeight: c.maxHeight / k,
+        );
+
+  @override
+  void performLayout() {
+    _k = _shrink(constraints.maxWidth);
+    child!.layout(_inside(constraints, _k), parentUsesSize: true);
+    size = constraints.constrain(child!.size * _k);
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final k = _shrink(constraints.maxWidth);
+    return constraints.constrain(
+      child!.getDryLayout(_inside(constraints, k)) * k,
+    );
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) {
+    final k = _shrink(width);
+    return child!.getMinIntrinsicHeight(width / k) * k;
+  }
+
+  @override
+  double computeMaxIntrinsicHeight(double width) {
+    final k = _shrink(width);
+    return child!.getMaxIntrinsicHeight(width / k) * k;
+  }
+
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) {
+    final d = child?.getDistanceToActualBaseline(baseline);
+    return d == null ? null : d * _k;
+  }
+
+  @override
+  double? computeDryBaseline(BoxConstraints constraints, TextBaseline b) {
+    final k = _shrink(constraints.maxWidth);
+    final d = child?.getDryBaseline(_inside(constraints, k), b);
+    return d == null ? null : d * k;
+  }
+
+  @override
+  void applyPaintTransform(RenderObject child, Matrix4 transform) =>
+      transform.scaleByDouble(_k, _k, 1, 1);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      result.addWithPaintTransform(
+        transform: Matrix4.diagonal3Values(_k, _k, 1),
+        position: position,
+        hitTest: (r, at) => super.hitTestChildren(r, position: at),
+      );
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (_k == 1) {
+      _layer.layer = null;
+      return super.paint(context, offset);
+    }
+    _layer.layer = context.pushTransform(
+      needsCompositing,
+      offset,
+      Matrix4.diagonal3Values(_k, _k, 1),
+      super.paint,
+      oldLayer: _layer.layer,
+    );
+  }
+
+  @override
+  void dispose() {
+    _layer.layer = null;
+    super.dispose();
+  }
+}
+
+/// Runs [then] once the screen has settled. It asks for that next frame itself: an app sitting idle draws none, and
+/// a link shared into it would wait until someone touched the screen.
+void afterFrame(VoidCallback then) {
+  final w = WidgetsBinding.instance;
+  w.addPostFrameCallback((_) => then());
+  w.ensureVisualUpdate();
+}
+
+/// A line in a "More" menu: an icon and what it does. The ones that take something away are red.
+PopupMenuItem<String> menuItem(
+  BuildContext context,
+  String value,
+  IconData icon,
+  String label, {
+  bool danger = false,
+}) {
+  final ink = danger
+      ? dangerInk(context)
+      : Theme.of(context).colorScheme.onSurface;
+  return PopupMenuItem(
+    value: value,
+    padding: const EdgeInsets.symmetric(horizontal: 18),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 21, color: ink),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: ink,
+              fontSize: 15.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}

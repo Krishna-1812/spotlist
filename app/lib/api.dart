@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import 'models.dart';
+import 'offline.dart';
 
 class ApiException implements Exception {
   final int status;
@@ -68,9 +69,15 @@ String friendlyError(Object error) => ApiException.from(error).message;
 class Api {
   String baseUrl;
   String? token;
-  final http.Client _http = http.Client();
+  final http.Client _http;
+  final OfflineCopy offline;
 
-  Api(this.baseUrl, {this.token});
+  /// Told after every request whether the server could be reached.
+  void Function(bool reached)? onReach;
+
+  Api(this.baseUrl, {this.token, http.Client? client, OfflineCopy? offline})
+    : _http = client ?? http.Client(),
+      offline = offline ?? OfflineCopy();
 
   Map<String, String> get _headers => {
     'Content-Type': 'application/json',
@@ -91,24 +98,52 @@ class Api {
     Object? body,
     Map<String, dynamic>? query,
   }) async {
-    final req = http.Request(method, _u(path, query))..headers.addAll(_headers);
+    final uri = _u(path, query);
+    final asked = token;
+    final keep = method == 'GET' && !uri.hasQuery && OfflineCopy.keeps(path);
+    final req = http.Request(method, uri)..headers.addAll(_headers);
     if (body != null) req.body = jsonEncode(body);
     late http.Response res;
     try {
-      res = await http.Response.fromStream(
-        await _http.send(req).timeout(const Duration(seconds: 30)),
+      res = await http.Response.fromStream(await _http.send(req)).timeout(
+        // a read we have a copy of doesn't make anyone wait long for a dead connection
+        Duration(seconds: keep ? 12 : 30),
       );
     } catch (e) {
-      throw ApiException.from(e);
+      final problem = ApiException.from(e);
+      if (problem.status == 0) onReach?.call(false);
+      final copy = keep && problem.status == 0
+          ? await offline.read(path)
+          : null;
+      if (copy != null && token == asked) return jsonDecode(copy);
+      throw problem;
     }
+    onReach?.call(true);
     if (res.statusCode == 204) return null;
     final text = utf8.decode(res.bodyBytes, allowMalformed: true);
-    if (res.statusCode >= 400)
+    if (res.statusCode >= 400) {
+      if (keep && (res.statusCode == 404 || res.statusCode == 410)) {
+        await offline.forget(path);
+      }
       throw ApiException.response(res.statusCode, text);
+    }
     try {
-      return text.isEmpty ? null : jsonDecode(text);
+      final data = text.isEmpty ? null : jsonDecode(text);
+      // only for the account that asked: a slow answer must not outlive a sign-out
+      if (keep && token != null && token == asked) offline.write(path, text);
+      return data;
     } on FormatException {
       throw ApiException(-1, "That didn't load. Try again in a moment.");
+    }
+  }
+
+  /// What this phone remembers of [path] from last time, or null.
+  Future<dynamic> remembered(String path) async {
+    final copy = await offline.read(path);
+    try {
+      return copy == null ? null : jsonDecode(copy);
+    } on FormatException {
+      return null;
     }
   }
 
@@ -274,6 +309,7 @@ class Api {
     bool? liked,
     bool? visited,
     String? note,
+    bool sure = false,
   }) async => Place.fromJson(
     await _send(
       'PATCH',
@@ -282,10 +318,20 @@ class Api {
         if (liked != null) 'liked': liked,
         if (visited != null) 'visited': visited,
         if (note != null) 'note': note,
+        if (sure) 'unsure': false,
       },
     ),
   );
   Future<void> deletePlace(int id) => _send('DELETE', '/api/places/$id');
+
+  /// Moves a save to the right spot on the map, keeping its name, note and everything else.
+  Future<Place> relocatePlace(int id, SearchHit hit) async => Place.fromJson(
+    await _send(
+      'POST',
+      '/api/places/$id/relocate',
+      body: {...hit.toSaveJson(), 'name': ''},
+    ),
+  );
   Future<List<CountryGroup>> cities() async =>
       ((await _send('GET', '/api/places/cities')) as List)
           .map((e) => CountryGroup.fromJson(e))
@@ -367,6 +413,13 @@ class Api {
   );
   Future<void> leaveCollection(int id) =>
       _send('POST', '/api/collections/$id/leave');
+  Future<void> removeMember(int id, int userId) =>
+      _send('DELETE', '/api/collections/$id/members/$userId');
+
+  /// Makes a new invite link; the old one stops working.
+  Future<Collection> resetInvite(int id) async => Collection.fromJson(
+    await _send('POST', '/api/collections/$id/invite/reset'),
+  );
 
   // imports (old saves from Instagram, Google Maps, screenshots, pasted links)
   /// Upload an export file as the raw body. [onSent] reports bytes sent so far.

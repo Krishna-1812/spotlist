@@ -103,6 +103,7 @@ class Place {
   final double?
   rank; // order among places with the same verdict (higher is better)
   final double? visitedAt; // epoch seconds
+  final double? createdAt; // when it was saved, epoch seconds
   final int? distanceM;
   final List<SourceRef> sources;
   final List<CollectionRef> collections;
@@ -113,6 +114,9 @@ class Place {
   final int?
   myCopy; // my own save of this same place, when looking at a friend's
   final bool alsoMine; // in a friend's map: I saved it too
+  final String photo; // the cover of the post it came from, or ''
+  final bool unsure; // the pin is our best guess and wants a look
+  final int? addedBy; // in a list: who put it there
 
   Place({
     required this.id,
@@ -139,6 +143,7 @@ class Place {
     this.verdict = '',
     this.rank,
     this.visitedAt,
+    this.createdAt,
     this.distanceM,
     this.sources = const [],
     this.collections = const [],
@@ -148,6 +153,9 @@ class Place {
     this.owner,
     this.myCopy,
     this.alsoMine = false,
+    this.photo = '',
+    this.unsure = false,
+    this.addedBy,
   });
 
   factory Place.fromJson(Map<String, dynamic> j) {
@@ -177,6 +185,7 @@ class Place {
       verdict: _s(j['verdict']),
       rank: (j['rank'] as num?)?.toDouble(),
       visitedAt: (j['visited_at'] as num?)?.toDouble(),
+      createdAt: (j['created_at'] as num?)?.toDouble(),
       distanceM: j['distance_m'] as int?,
       sources: ((j['sources'] as List?) ?? [])
           .map((e) => SourceRef.fromJson(e))
@@ -192,12 +201,113 @@ class Place {
       owner: j['owner'] is Map ? PersonRef.fromJson(j['owner']) : null,
       myCopy: j['my_copy'] as int?,
       alsoMine: j['also_mine'] == true,
+      photo: _s(j['photo']),
+      unsure: j['unsure'] == true,
+      addedBy: j['added_by'] as int?,
     );
   }
+
+  /// The same place with these answers changed. Un-visiting also forgets how it was.
+  Place copyWith({bool? liked, bool? visited}) => Place(
+    id: id,
+    name: name,
+    type: type,
+    address: address,
+    city: city,
+    country: country,
+    countryCode: countryCode,
+    lat: lat,
+    lng: lng,
+    rating: rating,
+    ratingCount: ratingCount,
+    website: website,
+    phone: phone,
+    mapsUrl: mapsUrl,
+    summary: summary,
+    note: note,
+    openingHours: openingHours,
+    recommended: recommended,
+    priceHint: priceHint,
+    liked: liked ?? this.liked,
+    visited: visited ?? this.visited,
+    verdict: visited == false ? '' : verdict,
+    rank: visited == false ? null : rank,
+    visitedAt: visited == true && !this.visited
+        ? DateTime.now().millisecondsSinceEpoch / 1000
+        : visitedAt,
+    createdAt: createdAt,
+    distanceM: distanceM,
+    sources: sources,
+    collections: collections,
+    mine: mine,
+    evidence: evidence,
+    friends: friends,
+    owner: owner,
+    myCopy: myCopy,
+    alsoMine: alsoMine,
+    photo: photo,
+    unsure: unsure,
+    addedBy: addedBy,
+  );
+
+  /// This place as the server last described it, keeping what only the full page carries.
+  Place withDetailsOf(Place full) => Place(
+    id: id,
+    name: name,
+    type: type,
+    address: address,
+    city: city,
+    country: country,
+    countryCode: countryCode,
+    lat: lat,
+    lng: lng,
+    rating: rating,
+    ratingCount: ratingCount,
+    website: website,
+    phone: phone,
+    mapsUrl: mapsUrl,
+    summary: summary,
+    note: note,
+    openingHours: openingHours,
+    recommended: recommended,
+    priceHint: priceHint,
+    liked: liked,
+    visited: visited,
+    verdict: verdict,
+    rank: rank,
+    visitedAt: visitedAt,
+    createdAt: createdAt,
+    distanceM: distanceM,
+    sources: full.sources,
+    collections: full.collections,
+    mine: full.mine,
+    friends: full.friends,
+    owner: full.owner,
+    myCopy: full.myCopy,
+    photo: photo.isEmpty ? full.photo : photo,
+    unsure: unsure,
+    addedBy: addedBy,
+  );
 
   String get emoji => placeEmoji[type] ?? '📍';
   String get typeLabel => placeTypes[type] ?? 'Place';
   String get where => [city, country].where((s) => s.isNotEmpty).join(', ');
+
+  /// "Cafe · Mumbai, India". A place we know no kind for just says where it is, not "Place".
+  String get line => [
+    if (type != 'other' || where.isEmpty) typeLabel,
+    if (where.isNotEmpty) where,
+  ].join(' · ');
+
+  /// "Cafe · Mumbai", for a card: the country only when we know no city.
+  String get shortLine {
+    final spot = city.isNotEmpty ? city : country;
+    return [
+      if (type != 'other' || spot.isEmpty) typeLabel,
+      if (spot.isNotEmpty) spot,
+    ].join(' · ');
+  }
+
   bool get hasLocation => lat != null && lng != null;
 }
 
@@ -228,9 +338,14 @@ class SourceRef {
 class CollectionRef {
   final int id;
   final String title, emoji;
-  CollectionRef(this.id, this.title, this.emoji);
-  factory CollectionRef.fromJson(Map<String, dynamic> j) =>
-      CollectionRef(j['id'] as int, _s(j['title']), _s(j['emoji']));
+  final int? tone;
+  CollectionRef(this.id, this.title, this.emoji, [this.tone]);
+  factory CollectionRef.fromJson(Map<String, dynamic> j) => CollectionRef(
+    j['id'] as int,
+    _s(j['title']),
+    _s(j['emoji']),
+    j['tone'] as int?,
+  );
 }
 
 class LinkSource {
@@ -249,6 +364,8 @@ class LinkSource {
   final List<Place> places;
   final bool alreadySaved;
   final CollectionRef? list; // the list Spotlist filed this save into, if any
+  final List<String> missed; // places the post names that aren't on the map
+  final bool retrying; // couldn't be read yet; Spotlist keeps trying by itself
 
   LinkSource({
     required this.id,
@@ -266,6 +383,8 @@ class LinkSource {
     this.places = const [],
     this.alreadySaved = false,
     this.list,
+    this.missed = const [],
+    this.retrying = false,
   });
 
   factory LinkSource.fromJson(Map<String, dynamic> j) => LinkSource(
@@ -288,6 +407,8 @@ class LinkSource {
     list: j['list'] is Map
         ? CollectionRef.fromJson(Map<String, dynamic>.from(j['list']))
         : null,
+    missed: ((j['missed'] as List?) ?? []).map(_s).toList(),
+    retrying: j['retrying'] == true,
   );
 
   bool get processing => status == 'processing';
@@ -312,6 +433,13 @@ class Member {
     _s(j['username']),
     _s(j['role']),
   );
+  String get initial => initialOf(displayName);
+}
+
+/// The first letter to show for a name. Whole characters, so an emoji or an accented letter stays in one piece.
+String initialOf(String name) {
+  final t = name.trim();
+  return t.isEmpty ? '?' : t.characters.first.toUpperCase();
 }
 
 class Collection {
@@ -319,6 +447,8 @@ class Collection {
   final String title, emoji, role, inviteCode;
   final bool isPublic, auto, friendsVisible;
   final int count;
+  final int cityCount; // how many cities its places are in
+  final int? tone; // which colour it wears (listColor)
   final List<Member> members;
   final List<String> cities;
   final List<Place> items;
@@ -333,6 +463,8 @@ class Collection {
     this.auto = false,
     this.friendsVisible = true,
     this.count = 0,
+    this.cityCount = 0,
+    this.tone,
     this.members = const [],
     this.cities = const [],
     this.items = const [],
@@ -348,6 +480,9 @@ class Collection {
     auto: j['auto'] == true,
     friendsVisible: j['friends_visible'] != false,
     count: (j['count'] as int?) ?? 0,
+    cityCount:
+        (j['city_count'] as int?) ?? ((j['cities'] as List?) ?? []).length,
+    tone: j['tone'] as int?,
     members: ((j['members'] as List?) ?? [])
         .map((e) => Member.fromJson(e))
         .toList(),
@@ -355,8 +490,36 @@ class Collection {
     items: ((j['items'] as List?) ?? []).map((e) => Place.fromJson(e)).toList(),
   );
 
+  Collection withItems(List<Place> items) => Collection(
+    id: id,
+    title: title,
+    emoji: emoji,
+    role: role,
+    inviteCode: inviteCode,
+    isPublic: isPublic,
+    auto: auto,
+    friendsVisible: friendsVisible,
+    count: items.length,
+    cityCount: cityCount,
+    tone: tone,
+    members: members,
+    cities: cities,
+    items: items,
+  );
+
   bool get isOwner => role == 'owner';
   String get displayEmoji => emoji.isEmpty ? '🗺️' : emoji;
+
+  /// "6 places · Mumbai", or "6 places · 3 cities" when it spans more than one.
+  String get line => [
+    count == 0
+        ? 'Nothing here yet'
+        : '$count ${count == 1 ? 'place' : 'places'}',
+    if (cityCount > 1)
+      '$cityCount cities'
+    else if (cities.isNotEmpty)
+      cities.first,
+  ].join(' · ');
 }
 
 class CityGroup {
@@ -609,9 +772,7 @@ class PersonRef {
   const PersonRef(this.id, this.displayName);
   factory PersonRef.fromJson(Map<String, dynamic> j) =>
       PersonRef(j['id'] as int, _s(j['display_name']));
-  String get initial => displayName.trim().isEmpty
-      ? '?'
-      : displayName.trim().characters.first.toUpperCase();
+  String get initial => initialOf(displayName);
   String get first => displayName.trim().split(RegExp(r'\s+')).first;
 }
 

@@ -1,14 +1,24 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Spotlist's look: "fresh mint". Cool mint-white in the day, midnight at night, flat mint as the signature,
 /// and no gradients anywhere. Headlines in Bricolage Grotesque, everything else in Plus Jakarta Sans.
 
+// ---- type. Every weight is its own file in pubspec.yaml: leave one out and the phone fakes it by smearing the regular.
+const bodyFont = 'Jakarta';
+const headlineFont = 'Bricolage';
+
 // ---- palette
-const brand = Color(0xFF12B886); // mint
-const brandDeep = Color(0xFF0A9470);
+const brand = Color(
+  0xFF0BA37B,
+); // mint, deep enough for white icons to read on it
+const brandDeep = Color(
+  0xFF087A5F,
+); // buttons and mint words: white on it, or it on paper, reads clearly
+const mintNight = Color(
+  0xFF4FD8AE,
+); // the same mint after dark, with ink on top
 const danger = Color(
   0xFFF0505A,
 ); // errors only; never mint, which reads as success
@@ -39,21 +49,50 @@ const typeColors = <String, Color>{
 
 Color typeColor(String type) => typeColors[type] ?? typeColors['other']!;
 
+const _tones = [
+  // deep enough that white words read on every one of them
+  Color(0xFFB8563D), // clay
+  Color(0xFF94691F), // ochre
+  Color(0xFF6765A8), // slate lavender
+  Color(0xFF2B7F6B), // sea green
+  Color(0xFFA35874), // dusty rose
+  Color(0xFF3F7199), // dusty blue
+  Color(0xFF4F7A3F), // sage
+  Color(0xFF77665A), // stone
+];
+
+/// Somebody's own colour: the same on their badge, their lists and their add-me card.
+Color personColor(int? id, String name) => nameColor('${id ?? ''}$name');
+
 /// A flat, muted colour for anything with a name (lists, avatars). Same name, same colour.
 Color nameColor(String seed) {
-  const tones = [
-    Color(0xFFD7735A), // clay
-    Color(0xFFC9964F), // ochre
-    Color(0xFF7D7BB8), // slate lavender
-    Color(0xFF3E9C86), // sea green
-    Color(0xFFB9748C), // dusty rose
-    Color(0xFF5A8DB8), // dusty blue
-    Color(0xFF6E9E5E), // sage
-    Color(0xFF8C7A6B), // stone
-  ];
   final h = seed.codeUnits.fold<int>(7, (a, b) => (a * 31 + b) & 0x7fffffff);
-  return tones[h % tones.length];
+  return _tones[h % _tones.length];
 }
+
+/// A list's own colour. The server hands each new list the [tone] its owner uses least and keeps it, so your lists
+/// differ from each other, renaming one doesn't repaint it, and the share picture matches.
+Color listColor(int id, int? tone) => _tones[(tone ?? id * 3) % _tones.length];
+
+/// The colour of the main button, and what is written on it.
+Color actionColor(BuildContext c) =>
+    Theme.of(c).brightness == Brightness.dark ? mintNight : brandDeep;
+
+/// Red words that read clearly on the page, by day and after dark.
+Color dangerInk(BuildContext c) => Theme.of(c).brightness == Brightness.dark
+    ? const Color(0xFFFF8A90)
+    : const Color(0xFFC02F3A);
+
+/// White or ink, whichever reads better on [fill].
+Color inkOn(Color fill) {
+  final l = fill.computeLuminance();
+  return 1.05 / (l + 0.05) >= (l + 0.05) / (ink.computeLuminance() + 0.05)
+      ? Colors.white
+      : ink;
+}
+
+/// The phone asks for less movement: things appear in place instead of flying in.
+bool calm(BuildContext c) => MediaQuery.maybeDisableAnimationsOf(c) ?? false;
 
 // ---- type
 TextStyle display(
@@ -61,7 +100,8 @@ TextStyle display(
   FontWeight weight = FontWeight.w700,
   Color? color,
   double? height,
-}) => GoogleFonts.bricolageGrotesque(
+}) => TextStyle(
+  fontFamily: headlineFont,
   fontSize: size,
   fontWeight: weight,
   color: color,
@@ -74,12 +114,12 @@ ThemeData buildTheme(Brightness b) {
   final bg = dark ? midnight : paper;
   final card = dark ? midnightCard : paperCard;
   final fg = dark ? const Color(0xFFF4F1EC) : ink;
-  final muted = dark ? const Color(0xFF9A9AA6) : const Color(0xFF66766F);
+  final muted = dark ? const Color(0xFFA9A9B4) : const Color(0xFF56655E);
   final scheme = ColorScheme.fromSeed(
     seedColor: brand,
     brightness: b,
-    primary: dark ? const Color(0xFF5BE0B5) : brandDeep,
-    onPrimary: Colors.white,
+    primary: dark ? mintNight : brandDeep,
+    onPrimary: dark ? ink : Colors.white,
     secondary: aqua,
     surface: card,
     onSurface: fg,
@@ -92,28 +132,9 @@ ThemeData buildTheme(Brightness b) {
     useMaterial3: true,
     colorScheme: scheme,
     brightness: b,
+    fontFamily: bodyFont,
   );
-  // google_fonts' own TextTheme helper is typed against the standalone material_ui package, so map each style.
-  TextStyle? j(TextStyle? t) =>
-      t == null ? null : GoogleFonts.plusJakartaSans(textStyle: t);
-  final bt = base.textTheme;
-  final body = TextTheme(
-    displayLarge: j(bt.displayLarge),
-    displayMedium: j(bt.displayMedium),
-    displaySmall: j(bt.displaySmall),
-    headlineLarge: j(bt.headlineLarge),
-    headlineMedium: j(bt.headlineMedium),
-    headlineSmall: j(bt.headlineSmall),
-    titleLarge: j(bt.titleLarge),
-    titleMedium: j(bt.titleMedium),
-    titleSmall: j(bt.titleSmall),
-    bodyLarge: j(bt.bodyLarge),
-    bodyMedium: j(bt.bodyMedium),
-    bodySmall: j(bt.bodySmall),
-    labelLarge: j(bt.labelLarge),
-    labelMedium: j(bt.labelMedium),
-    labelSmall: j(bt.labelSmall),
-  ).apply(bodyColor: fg, displayColor: fg);
+  final body = base.textTheme.apply(bodyColor: fg, displayColor: fg);
   final text = body.copyWith(
     displayLarge: display(44, color: fg),
     displayMedium: display(36, color: fg),
@@ -126,8 +147,17 @@ ThemeData buildTheme(Brightness b) {
       letterSpacing: -0.2,
     ),
     titleMedium: body.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-    bodyMedium: body.bodyMedium?.copyWith(height: 1.4),
-    bodySmall: body.bodySmall?.copyWith(color: muted, height: 1.35),
+    // this typeface reads thin at its regular weight, above all light on dark
+    bodyLarge: body.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
+    bodyMedium: body.bodyMedium?.copyWith(
+      height: 1.4,
+      fontWeight: FontWeight.w500,
+    ),
+    bodySmall: body.bodySmall?.copyWith(
+      color: muted,
+      height: 1.35,
+      fontWeight: FontWeight.w500,
+    ),
   );
   return base.copyWith(
     scaffoldBackgroundColor: bg,
@@ -136,6 +166,10 @@ ThemeData buildTheme(Brightness b) {
     dividerColor: dark ? Colors.white12 : const Color(0x14000000),
     textTheme: text,
     splashFactory: InkSparkle.splashFactory,
+    // one back arrow everywhere, on both phones
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (_) => const Icon(Icons.arrow_back_rounded),
+    ),
     appBarTheme: AppBarTheme(
       backgroundColor: Colors.transparent,
       // a clear bar reads as dark to Flutter, so say which status icons to use
@@ -158,7 +192,8 @@ ThemeData buildTheme(Brightness b) {
       shape: const StadiumBorder(),
       side: BorderSide(color: scheme.outlineVariant),
       backgroundColor: card,
-      labelStyle: GoogleFonts.plusJakartaSans(
+      labelStyle: TextStyle(
+        fontFamily: bodyFont,
         fontWeight: FontWeight.w600,
         fontSize: 13.5,
         color: fg,
@@ -169,7 +204,8 @@ ThemeData buildTheme(Brightness b) {
       style: FilledButton.styleFrom(
         minimumSize: const Size(48, 54),
         shape: const StadiumBorder(),
-        textStyle: GoogleFonts.plusJakartaSans(
+        textStyle: TextStyle(
+          fontFamily: bodyFont,
           fontWeight: FontWeight.w700,
           fontSize: 16,
         ),
@@ -181,7 +217,8 @@ ThemeData buildTheme(Brightness b) {
         shape: const StadiumBorder(),
         foregroundColor: fg,
         side: BorderSide(color: scheme.outlineVariant, width: 1.5),
-        textStyle: GoogleFonts.plusJakartaSans(
+        textStyle: TextStyle(
+          fontFamily: bodyFont,
           fontWeight: FontWeight.w700,
           fontSize: 15,
         ),
@@ -189,7 +226,8 @@ ThemeData buildTheme(Brightness b) {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        textStyle: GoogleFonts.plusJakartaSans(
+        textStyle: TextStyle(
+          fontFamily: bodyFont,
           fontWeight: FontWeight.w700,
           fontSize: 14.5,
         ),
@@ -217,6 +255,15 @@ ThemeData buildTheme(Brightness b) {
         borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
       ),
     ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: card,
+      surfaceTintColor: Colors.transparent,
+      elevation: 10,
+      shadowColor: Colors.black.withValues(alpha: 0.28),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      menuPadding: const EdgeInsets.symmetric(vertical: 8),
+      position: PopupMenuPosition.under,
+    ),
     dialogTheme: DialogThemeData(
       backgroundColor: card,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
@@ -226,7 +273,8 @@ ThemeData buildTheme(Brightness b) {
       behavior: SnackBarBehavior.floating,
       backgroundColor: dark ? const Color(0xFF2A2C34) : ink,
       actionTextColor: const Color(0xFF63E6BE),
-      contentTextStyle: GoogleFonts.plusJakartaSans(
+      contentTextStyle: TextStyle(
+        fontFamily: bodyFont,
         color: Colors.white,
         fontWeight: FontWeight.w600,
       ),
@@ -237,7 +285,7 @@ ThemeData buildTheme(Brightness b) {
         selectedBackgroundColor: brand.withValues(alpha: dark ? 0.25 : 0.14),
         selectedForegroundColor: dark ? Colors.white : brandDeep,
         side: BorderSide(color: scheme.outlineVariant),
-        textStyle: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
+        textStyle: TextStyle(fontFamily: bodyFont, fontWeight: FontWeight.w700),
       ),
     ),
     pageTransitionsTheme: const PageTransitionsTheme(
@@ -251,3 +299,37 @@ ThemeData buildTheme(Brightness b) {
 
 String fmtDistance(int m) =>
     m < 1000 ? '$m m' : '${(m / 1000).toStringAsFixed(1)} km';
+
+/// The reader's text size, as phones themselves apply it: small words grow all the way (up to double), big headings
+/// grow less, because they were easy to read already.
+class ReaderScaler extends TextScaler {
+  final double k;
+  const ReaderScaler._(this.k);
+
+  factory ReaderScaler.of(TextScaler phone) =>
+      ReaderScaler._((phone.scale(14) / 14).clamp(0.85, 2.0));
+
+  @override
+  double scale(double fontSize) {
+    if (k <= 1) return fontSize * k;
+    // full growth up to 16, easing to a third of it at 34 and above
+    final t = ((fontSize - 16) / 18).clamp(0.0, 1.0);
+    return fontSize * (1 + (k - 1) * (1 - 0.67 * t));
+  }
+
+  @override
+  // ignore: deprecated_member_use
+  double get textScaleFactor => k;
+
+  @override
+  bool operator ==(Object other) => other is ReaderScaler && other.k == k;
+  @override
+  int get hashCode => k.hashCode;
+}
+
+/// Room for [px] of words (all their lines together) at the reader's text size.
+double wordsRoom(BuildContext context, double px) =>
+    px * MediaQuery.textScalerOf(context).scale(14) / 14;
+
+/// Whether the reader has turned text up far enough that side-by-side things should stack.
+bool bigText(BuildContext context) => wordsRoom(context, 1) > 1.35;

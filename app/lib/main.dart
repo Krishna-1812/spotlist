@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:app_links/app_links.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
@@ -19,22 +19,25 @@ import 'screens/onboarding.dart';
 import 'share_inbox.dart';
 import 'state.dart';
 import 'theme.dart';
+import 'toaster.dart';
+import 'ui.dart';
 
 final navKey = GlobalKey<NavigatorState>();
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // The fonts ship inside the app; building the theme once queues them, so the first frame is already in them.
-  buildTheme(Brightness.light);
+  // Every screen is laid out for a phone held upright.
+  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  // shown with the rest under You, Open-source licences
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks([
+      'Plus Jakarta Sans',
+      'Bricolage Grotesque',
+    ], await rootBundle.loadString('assets/google_fonts/OFL.txt'));
+  });
   final state = AppState();
-  await Future.wait([
-    state.init(),
-    GoogleFonts.pendingFonts().timeout(
-      const Duration(seconds: 2),
-      onTimeout: () => [],
-    ),
-  ]);
+  await state.init();
   runApp(
     ChangeNotifierProvider.value(value: state, child: const SpotlistApp()),
   );
@@ -54,6 +57,7 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
   String? _queuedFriend; // an add-me code that arrived before sign-up
   String?
   _lastLinkText; // app_links can report the launch link twice (initial + stream)
+  DateTime _lastLinkAt = DateTime(0);
 
   Timer? _inboxCheck;
   bool _inboxBannerUp = false;
@@ -92,10 +96,24 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final app = context.read<AppState>();
     if (state == AppLifecycleState.resumed) {
       _scheduleInboxCheck();
-      context.read<AppState>().refreshIfStale();
+      app.refreshIfStale();
+    } else if (state == AppLifecycleState.paused) {
+      app.settleRemovals(); // anything just removed is final now
     }
+  }
+
+  /// The same link twice within a moment is one share reported twice. Later, it is someone sharing it again.
+  bool _justHandled(String text) {
+    final now = DateTime.now();
+    final again =
+        text == _lastLinkText &&
+        now.difference(_lastLinkAt) < const Duration(seconds: 4);
+    _lastLinkText = text;
+    _lastLinkAt = now;
+    return again;
   }
 
   /// iPhone: if the share sheet couldn't open Spotlist, offer to save the link it left behind. Waits a moment so a
@@ -141,12 +159,9 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
                 final text = await ShareInbox.take();
                 if (!mounted) return;
                 if (text == null) {
-                  messengerKey.currentState?.showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        "Couldn't read the link. Tap Save a link and paste it there.",
-                      ),
-                    ),
+                  Toasts.show(
+                    "Couldn't read the link. Tap the + and paste it there.",
+                    kind: ToastKind.bad,
                   );
                 } else {
                   _onSharedText(text);
@@ -162,61 +177,52 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
 
   /// A link left to finish in the background is done: say so with a feel and a way to see it.
   void _onBackgroundSettled(LinkSource s) {
-    final m = messengerKey.currentState;
     if (s.failed || s.places.isEmpty) {
       Haptics.warning();
-      m?.showSnackBar(
-        SnackBar(
-          content: Text(
-            s.author.isNotEmpty
-                ? "Couldn't pin @${s.author}'s post. Open Save a link to try again with the place name."
-                : "Couldn't pin a link you saved. Open Save a link to try again with the place name.",
-          ),
+      final whose = s.author.isNotEmpty ? "@${s.author}'s post" : 'a link';
+      Toasts.show(
+        s.retrying
+            ? "Couldn't read $whose just now. Spotlist will keep trying."
+            : "Couldn't find a place in $whose.",
+        kind: s.retrying ? ToastKind.plain : ToastKind.bad,
+        action: s.retrying ? null : 'Look',
+        onAction: () => navKey.currentState?.push(
+          MaterialPageRoute(builder: (_) => const AddLinkScreen()),
         ),
       );
       return;
     }
     Haptics.celebrate();
     final n = s.places.length;
-    m?.showSnackBar(
-      SnackBar(
-        content: Text(
-          n == 1 ? '📍 Pinned ${s.places.first.name}' : '📍 Pinned $n places',
-        ),
-        action: SnackBarAction(
-          label: 'See it',
-          onPressed: () {
-            final app = context.read<AppState>();
-            navKey.currentState?.popUntil((r) => r.isFirst);
-            app.showOnMap(s.places);
-          },
-        ),
-      ),
+    Toasts.show(
+      n == 1 ? 'Pinned ${s.places.first.name}' : 'Pinned $n places',
+      kind: ToastKind.good,
+      action: 'See',
+      onAction: () {
+        final app = context.read<AppState>();
+        navKey.currentState?.popUntil((r) => r.isFirst);
+        app.showOnMap(s.places);
+      },
     );
   }
 
   /// An import of old saves finished while its screen wasn't showing.
   void _onImportFinished(ImportJob j) {
     Haptics.celebrate();
-    messengerKey.currentState?.showSnackBar(
-      SnackBar(
-        content: Text(
-          j.places == 0
-              ? '${j.label}: finished, no new places'
-              : '📍 ${j.label}: ${j.places} ${j.places == 1 ? 'place' : 'places'} pinned',
-        ),
-        action: SnackBarAction(
-          label: 'Open',
-          onPressed: () {
-            final nav = navKey.currentState;
-            if (nav == null) return;
-            nav.popUntil((r) => r.isFirst);
-            nav.push(
-              MaterialPageRoute(builder: (_) => ImportProgressScreen(id: j.id)),
-            );
-          },
-        ),
-      ),
+    Toasts.show(
+      j.places == 0
+          ? '${j.label}: finished, no new places'
+          : '${j.label}: ${j.places} ${j.places == 1 ? 'place' : 'places'} pinned',
+      kind: ToastKind.good,
+      action: 'Open',
+      onAction: () {
+        final nav = navKey.currentState;
+        if (nav == null) return;
+        nav.popUntil((r) => r.isFirst);
+        nav.push(
+          MaterialPageRoute(builder: (_) => ImportProgressScreen(id: j.id)),
+        );
+      },
     );
   }
 
@@ -235,24 +241,22 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
       if (uri == null) return;
       if (uri.host == 'friend') {
         // "Add <name> on Spotlist" on someone's add-me page
-        if (text == _lastLinkText) return;
-        _lastLinkText = text;
+        if (_justHandled(text)) return;
         final code = friendCodeFrom(text);
         if (code != null) _openFriendCode(code);
         return;
       }
       if (uri.host == 'join') {
         // "Open in Spotlist" on a list's invite page
-        if (text == _lastLinkText) return;
-        _lastLinkText = text;
+        if (_justHandled(text)) return;
         _openInvite(text);
         return;
       }
       if (uri.host != 'share') return;
       text = (uri.queryParameters['text'] ?? '').trim();
-      if (text.isEmpty || text == _lastLinkText) return;
-      _lastLinkText = text;
+      if (text.isEmpty) return;
     }
+    if (text.isEmpty || _justHandled(text)) return;
     _openShared(text);
   }
 
@@ -297,7 +301,7 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
       _queuedFriend = code;
       return;
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    afterFrame(() {
       final ctx = navKey.currentContext;
       if (ctx != null) addFriendFromLink(ctx, code);
     });
@@ -308,14 +312,14 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
       _queuedInvite = link; // join once they've signed up
       return;
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    afterFrame(() {
       final ctx = navKey.currentContext;
       if (ctx != null) joinWithInvite(ctx, link);
     });
   }
 
   void _openAddLink(String text) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    afterFrame(() {
       final app = context.read<AppState>();
       navKey.currentState
           ?.push(
@@ -323,7 +327,7 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
           )
           .then((r) async {
             if (r is LinkSource && r.places.isNotEmpty) {
-              await app.refreshPlaces();
+              await app.refreshPlaces().catchError((_) {});
               app.showOnMap(r.places);
             }
           });
@@ -367,7 +371,15 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
         value: Theme.of(context).brightness == Brightness.dark
             ? SystemUiOverlayStyle.light
             : SystemUiOverlayStyle.dark,
-        child: child ?? const SizedBox.shrink(),
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: ReaderScaler.of(MediaQuery.textScalerOf(context)),
+          ),
+          child: ToastHost(
+            key: Toasts.host,
+            child: child ?? const SizedBox.shrink(),
+          ),
+        ),
       ),
       home: !s.ready
           ? const _Splash()
@@ -378,31 +390,18 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
   }
 }
 
-/// While the app reads its saved state: the logo on a flat mint tile.
+/// While the app reads its saved state (a blink): the pin on its mint stamp.
 class _Splash extends StatelessWidget {
   const _Splash();
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => const Scaffold(
     body: Center(
-      child: Container(
-        width: 84,
-        height: 84,
-        decoration: BoxDecoration(
-          color: brand,
-          borderRadius: BorderRadius.circular(26),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.14),
-              blurRadius: 36,
-              offset: const Offset(0, 14),
-            ),
-          ],
-        ),
-        child: const Icon(
-          Icons.location_on_rounded,
-          color: Colors.white,
-          size: 46,
-        ),
+      child: Stamp(
+        size: 92,
+        tilt: -5,
+        color: brand,
+        frame: Color(0x73FFFFFF),
+        child: Icon(Icons.location_on_rounded, color: Colors.white, size: 46),
       ),
     ),
   );

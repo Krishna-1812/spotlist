@@ -24,6 +24,7 @@
     <uses-feature android:name="android.hardware.screen.portrait" android:required="false"/>
 
     <application
+        android:enableOnBackInvokedCallback="true"
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"

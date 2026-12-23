@@ -372,155 +372,163 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
     final theme = Theme.of(context);
     final nav = _navHeight;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: theme.brightness == Brightness.dark
-          ? SystemUiOverlayStyle.light
-          : SystemUiOverlayStyle.dark,
-      child: Scaffold(
-        resizeToAvoidBottomInset: false,
-        body: LayoutBuilder(
-          builder: (context, box) {
-            _area = box.maxHeight - nav;
-            // at its lowest the sheet shows the greeting and the counts, whole
-            _peek = ((44 + wordsRoom(context, 50)) / _area).clamp(0.1, 0.35);
-            _top = 1 - (MediaQuery.paddingOf(context).top + 6) / _area;
-            return Stack(
-              children: [
-                Listener(
-                  onPointerDown: (_) => _flight.stop(),
-                  child: FlutterMap(
-                    mapController: map,
-                    options: MapOptions(
-                      initialCenter: const LatLng(20.59, 78.96),
-                      initialZoom: 3.6,
-                      minZoom: 2,
-                      maxZoom: 19,
-                      onMapReady: () {
-                        _mapReady = true;
-                        _creditView();
-                        final p = _pendingFit;
-                        _pendingFit = null;
-                        if (p != null) _fitTo(p, jump: true);
-                      },
-                      onPositionChanged: (_, _) => _creditView(),
-                      interactionOptions: const InteractionOptions(
-                        flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-                      ),
-                      onTap: (_, _) {
-                        if (selectedId != null) {
-                          setState(() => selectedId = null);
-                        }
-                      },
-                    ),
-                    children: [
-                      spotTiles(context),
-                      if (me != null)
-                        MarkerLayer(
-                          markers: [
-                            Marker(
-                              point: me!,
-                              width: 52,
-                              height: 52,
-                              child: Semantics(
-                                label: 'You are here',
-                                child: const MeDot(),
-                              ),
-                            ),
-                          ],
-                        ),
-                      SpotMarkers(
-                        places: shown,
-                        selectedId: selectedId,
-                        fresh: _fresh,
-                        onPlace: (p) {
-                          Haptics.pop();
-                          _select(p);
+    return PopScope(
+      // back goes to Saves first, and only then out of Spotlist
+      canPop: tab == 0,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && tab != 0) _setTab(0);
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: theme.brightness == Brightness.dark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          resizeToAvoidBottomInset: false,
+          body: LayoutBuilder(
+            builder: (context, box) {
+              _area = box.maxHeight - nav;
+              // at its lowest the sheet shows the greeting and the counts, whole
+              _peek = ((44 + wordsRoom(context, 50)) / _area).clamp(0.1, 0.35);
+              _top = 1 - (MediaQuery.paddingOf(context).top + 6) / _area;
+              return Stack(
+                children: [
+                  Listener(
+                    onPointerDown: (_) => _flight.stop(),
+                    child: FlutterMap(
+                      mapController: map,
+                      options: MapOptions(
+                        initialCenter: const LatLng(20.59, 78.96),
+                        initialZoom: 3.6,
+                        minZoom: 2,
+                        maxZoom: 19,
+                        onMapReady: () {
+                          _mapReady = true;
+                          _creditView();
+                          final p = _pendingFit;
+                          _pendingFit = null;
+                          if (p != null) _fitTo(p, jump: true);
                         },
-                        onPile: _openPile,
+                        onPositionChanged: (_, _) => _creditView(),
+                        interactionOptions: const InteractionOptions(
+                          flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+                        ),
+                        onTap: (_, _) {
+                          if (selectedId != null) {
+                            setState(() => selectedId = null);
+                          }
+                        },
                       ),
-                    ],
-                  ),
-                ),
-                _topBar(s),
-                // map buttons ride just above the sheet, and hide when it is pulled up high
-                ValueListenableBuilder(
-                  valueListenable: _extent,
-                  builder: (_, extent, child) => Positioned(
-                    left: 16,
-                    right: 16,
-                    bottom: nav + _area * extent + 12,
-                    child: IgnorePointer(
-                      ignoring: extent >= 0.62,
-                      child: AnimatedOpacity(
-                        duration: const Duration(milliseconds: 180),
-                        opacity: extent < 0.62 ? 1 : 0,
-                        child: child,
-                      ),
+                      children: [
+                        spotTiles(context),
+                        if (me != null)
+                          MarkerLayer(
+                            markers: [
+                              Marker(
+                                point: me!,
+                                width: 52,
+                                height: 52,
+                                child: Semantics(
+                                  label: 'You are here',
+                                  child: const MeDot(),
+                                ),
+                              ),
+                            ],
+                          ),
+                        SpotMarkers(
+                          places: shown,
+                          selectedId: selectedId,
+                          fresh: _fresh,
+                          onPlace: (p) {
+                            Haptics.pop();
+                            _select(p);
+                          },
+                          onPile: _openPile,
+                        ),
+                      ],
                     ),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Flexible(child: MapCreditLine(_credit)),
-                      Pressable(
-                        onTap: _locate,
-                        label: 'Show where I am',
-                        child: const Panel(
-                          radius: BorderRadius.all(Radius.circular(25)),
-                          child: SizedBox(
-                            width: 48,
-                            height: 48,
-                            child: Icon(Icons.near_me_rounded, size: 22),
+                  _topBar(s),
+                  // map buttons ride just above the sheet, and hide when it is pulled up high
+                  ValueListenableBuilder(
+                    valueListenable: _extent,
+                    builder: (_, extent, child) => Positioned(
+                      left: 16,
+                      right: 16,
+                      bottom: nav + _area * extent + 12,
+                      child: IgnorePointer(
+                        ignoring: extent >= 0.62,
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 180),
+                          opacity: extent < 0.62 ? 1 : 0,
+                          child: child,
+                        ),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Flexible(child: MapCreditLine(_credit)),
+                        Pressable(
+                          onTap: _locate,
+                          label: 'Show where I am',
+                          child: const Panel(
+                            radius: BorderRadius.all(Radius.circular(25)),
+                            child: SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: Icon(Icons.near_me_rounded, size: 22),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  bottom: nav,
-                  child: NotificationListener<DraggableScrollableNotification>(
-                    onNotification: (n) {
-                      _detent(n.extent);
-                      _extent.value = n.extent;
-                      return false;
-                    },
-                    child: DraggableScrollableSheet(
-                      controller: sheet,
-                      initialChildSize: _mid,
-                      minChildSize: _peek,
-                      maxChildSize: _top,
-                      snap: true,
-                      snapSizes: const [_mid],
-                      builder: (ctx, scroll) => Panel(
-                        radius: const BorderRadius.vertical(
-                          top: Radius.circular(28),
-                        ),
-                        color: theme.scaffoldBackgroundColor,
-                        child: _sheetBody(s, scroll, shown),
-                      ),
+                      ],
                     ),
                   ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: HomeNav(
-                    index: tab,
-                    badges: [0, 0, 0, s.friendRequests],
-                    busy: s.pending.isNotEmpty,
-                    onTab: _setTab,
-                    onAdd: _openAddLink,
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    bottom: nav,
+                    child:
+                        NotificationListener<DraggableScrollableNotification>(
+                          onNotification: (n) {
+                            _detent(n.extent);
+                            _extent.value = n.extent;
+                            return false;
+                          },
+                          child: DraggableScrollableSheet(
+                            controller: sheet,
+                            initialChildSize: _mid,
+                            minChildSize: _peek,
+                            maxChildSize: _top,
+                            snap: true,
+                            snapSizes: const [_mid],
+                            builder: (ctx, scroll) => Panel(
+                              radius: const BorderRadius.vertical(
+                                top: Radius.circular(28),
+                              ),
+                              color: theme.scaffoldBackgroundColor,
+                              child: _sheetBody(s, scroll, shown),
+                            ),
+                          ),
+                        ),
                   ),
-                ),
-              ],
-            );
-          },
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: HomeNav(
+                      index: tab,
+                      badges: [0, 0, 0, s.friendRequests],
+                      busy: s.pending.isNotEmpty,
+                      onTab: _setTab,
+                      onAdd: _openAddLink,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );

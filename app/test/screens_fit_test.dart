@@ -7,6 +7,7 @@ import 'dart:ui' show ImageByteFormat;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -339,6 +340,34 @@ void main() {
                 readWords();
               }
             }
+          }
+          if (entry.key == 'home') {
+            // Android's back: from Lists to Saves, and only then out of the app
+            var left = 0;
+            t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+              SystemChannels.platform,
+              (call) async {
+                if (call.method == 'SystemNavigator.pop') left++;
+                return null;
+              },
+            );
+            addTearDown(
+              () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+                SystemChannels.platform,
+                null,
+              ),
+            );
+            await t.tap(find.text('Lists').last, warnIfMissed: false);
+            await t.pump(const Duration(milliseconds: 800));
+            expect(find.text('Your lists'), findsOneWidget);
+            await t.binding.handlePopRoute();
+            for (var i = 0; i < 4; i++) {
+              await t.pump(const Duration(milliseconds: 300));
+            }
+            expect(find.text('Your lists'), findsNothing);
+            expect(left, 0);
+            await t.binding.handlePopRoute();
+            expect(left, 1);
           }
           await t.pumpWidget(const SizedBox());
           await t.pump(const Duration(seconds: 20));

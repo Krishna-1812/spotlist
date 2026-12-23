@@ -2,9 +2,11 @@
 extractor and API requests don't block each other."""
 import json
 import os
+import re
 import sqlite3
 import time
 from contextlib import contextmanager
+from contextvars import ContextVar
 
 DB_PATH = os.environ.get("SPOTLIST_DB", os.path.join(os.path.dirname(__file__), "..", "spotlist.db"))
 
@@ -198,6 +200,7 @@ def connect() -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA secure_delete = ON")  # what someone deletes is overwritten, so it isn't in tomorrow's backup
     return conn
 
 
@@ -235,6 +238,16 @@ _ADDED_COLUMNS = [
     ("users", "email", "TEXT"),            # lower case; signs in with the password, and gets codes
     ("users", "email_verified", "INTEGER NOT NULL DEFAULT 0"),  # 1 once a code or Google proved the inbox
     ("users", "google_sub", "TEXT"),       # Google's account number, once they continue with Google
+    ("sources", "pasted", "TEXT"),         # what the person pasted or shared, so a reading can start again
+    ("sources", "missed", "TEXT"),         # JSON list: places the post names that we couldn't find on the map
+    ("sources", "started_at", "REAL"),     # when the current reading began
+    ("sources", "resumed", "INTEGER NOT NULL DEFAULT 0"),  # 1 once a restart picked it up again: never twice
+    ("sources", "retry_at", "REAL"),       # failed for a reason that passes: when to try again (see reader.py)
+    ("sources", "retry_since", "REAL"),    # when that first happened
+    ("sources", "alias", "TEXT"),          # the short share link it came in as, when that led to another address
+    ("places", "unsure", "INTEGER NOT NULL DEFAULT 0"),      # the pin is our best guess and wants a look
+    ("chat_files", "bad", "INTEGER NOT NULL DEFAULT 0"),     # couldn't be read: never sent along again
+    ("collections", "tone", "INTEGER"),    # which of the eight list colours it wears (see next_tone)
 ]
 
 _INDEXES = [
@@ -249,6 +262,11 @@ _INDEXES = [
     "CREATE INDEX IF NOT EXISTS chat_messages_chat ON chat_messages(chat_id, id)",
     "CREATE INDEX IF NOT EXISTS chat_files_user ON chat_files(user_id, created_at)",
     "CREATE INDEX IF NOT EXISTS chat_files_message ON chat_files(message_id)",
+    "CREATE INDEX IF NOT EXISTS place_sources_source ON place_sources(source_id)",
+    "CREATE INDEX IF NOT EXISTS collection_items_place ON collection_items(place_id)",
+    "CREATE INDEX IF NOT EXISTS sources_retry ON sources(retry_at) WHERE retry_at IS NOT NULL",
+    "CREATE INDEX IF NOT EXISTS media_user ON media(user_id)",
+    "CREATE INDEX IF NOT EXISTS rate_events_at ON rate_events(at)",
 ]
 
 
@@ -262,14 +280,93 @@ def init() -> None:
                 c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
         for sql in _INDEXES:
             c.execute(sql)
+        for r in c.execute("SELECT id, owner_id FROM collections WHERE tone IS NULL ORDER BY id").fetchall():
+            c.execute("UPDATE collections SET tone = ? WHERE id = ?", (next_tone(c, r["owner_id"]), r["id"]))
+
+
+def next_tone(c, owner_id: int) -> int:
+    """The colour for somebody's next list: the one they use least, so their lists look different from each other.
+    It is kept with the list, so renaming it or deleting another never repaints it."""
+    used = [r[0] for r in c.execute("SELECT tone FROM collections WHERE owner_id = ? AND tone IS NOT NULL", (owner_id,))]
+    return min((0, 3, 6, 1, 4, 7, 2, 5), key=used.count)  # in an order where neighbours look nothing alike
 
 
 def now() -> float:
     return time.time()
 
 
+# ------------------------------------------------------------------ pictures we keep
+# Where this server was reached for the current request ("https://spotlist.example"), so picture addresses are whole.
+# They are stored as /m/<token>.jpg: the server's own address can change.
+media_base: ContextVar[str] = ContextVar("media_base", default="")
+_OURS = re.compile(r"/m/([A-Za-z0-9_-]{20,})\.jpg$")
+
+
+def media_token(url: str | None) -> str | None:
+    m = _OURS.search(url or "")
+    return m.group(1) if m else None
+
+
+def media_url(url: str | None) -> str:
+    """A picture's address as the app needs it. Pictures elsewhere on the web are left alone."""
+    t = media_token(url)
+    return f"{media_base.get()}/m/{t}.jpg" if t and (media_base.get() or not url.startswith("http")) else url or ""
+
+
+def drop_sources(c: sqlite3.Connection, where: str, args: tuple) -> int:
+    """Delete links together with the pictures kept for them (the screenshot itself, or our copy of the cover)."""
+    rows = c.execute(f"SELECT id, user_id, url, thumbnail_url FROM sources WHERE {where}", args).fetchall()
+    for r in rows:
+        shot = r["url"].removeprefix("screenshot:") if r["url"].startswith("screenshot:") else None
+        for t in {media_token(r["thumbnail_url"]), shot} - {None}:
+            c.execute("DELETE FROM media WHERE token = ? AND user_id = ?", (t, r["user_id"]))
+        c.execute("DELETE FROM sources WHERE id = ?", (r["id"],))
+    return len(rows)
+
+
+# A post about more places than this isn't a picture of any one of them.
+PHOTO_MAX_PLACES = 2
+# Picture addresses that stop working after a few days or weeks.
+_FLEETING = ("cdninstagram.com", "fbcdn.net", "tiktokcdn", "ibyteimg.com")
+
+
+def photos(c: sqlite3.Connection, place_ids: list[int], *, mine: bool = True) -> dict[int, str]:
+    """A picture for each place: the cover of the newest post its owner saved it from, when that post is about one
+    or two places. mine=False (someone else is looking) leaves out screenshots, which can show anything."""
+    out: dict[int, str] = {}
+    for i in range(0, len(place_ids), 800):
+        ids = place_ids[i:i + 800]
+        for r in c.execute(
+            "SELECT ps.place_id, s.thumbnail_url FROM place_sources ps JOIN sources s ON s.id = ps.source_id"
+            " JOIN places p ON p.id = ps.place_id"
+            f" WHERE ps.place_id IN ({','.join('?' * len(ids))}) AND s.user_id = p.user_id"
+            " AND COALESCE(s.thumbnail_url, '') != ''" + ("" if mine else " AND s.kind != 'screenshot'")
+            + " AND (SELECT COUNT(*) FROM place_sources x JOIN places q ON q.id = x.place_id"
+              "      WHERE x.source_id = s.id AND q.user_id = s.user_id) <= ? ORDER BY s.created_at, s.id",
+            (*ids, PHOTO_MAX_PLACES)):
+            if not any(h in r["thumbnail_url"] for h in _FLEETING):
+                out[r["place_id"]] = media_url(r["thumbnail_url"])
+    return out
+
+
+def own_places(c: sqlite3.Connection, rows) -> list[dict]:
+    """The person's own places as the app gets them, each with its picture."""
+    out = [place_row(r) for r in rows]
+    pics = photos(c, [d["id"] for d in out])
+    for d in out:
+        d["photo"] = pics.get(d["id"], "")
+    return out
+
+
+def own_place(c: sqlite3.Connection, r: sqlite3.Row) -> dict:
+    return own_places(c, [r])[0]
+
+
 def place_row(r: sqlite3.Row) -> dict:
+    """One place without its picture (own_places adds that)."""
     d = dict(r)
+    d["photo"] = ""
+    d["unsure"] = bool(d.get("unsure"))
     d["liked"] = bool(d["liked"])
     d["visited"] = bool(d["visited"])
     d["opening_hours"] = json.loads(d["opening_hours"]) if d.get("opening_hours") else []

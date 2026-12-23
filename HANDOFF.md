@@ -262,11 +262,11 @@ flow; the test fakes the share plugin and location there.
 
 - **The two versions are joined on the branch `combined`** (2026-12-23), which exists only on this Mac until it is pushed.
   GitHub's `main` had 38 commits from a cloud session that this Mac never pulled, and the 2026-12-22 redesign was built
-  without them (branch `mac-2026-12-22`, still what the owner's iPhone runs as 1.1.0). The owner chose the phone's
+  without them (branch `mac-2026-12-22`). The owner chose the phone's
   look, so its screens lead and the other version's features came over (section 6). `combined` has both as parents, so
   `main` can move to it without a force-push. The server went live on 2026-12-23 (upgrade and going back both
-  rehearsed on a database made by the old code: nothing lost). Still to do, each on the owner's yes: put the app
-  (1.2.0) on the phone, push `combined` and move `main`.
+  rehearsed on a database made by the old code: nothing lost), and the app (1.2.0) went on the owner's iPhone the same
+  day. Still to do, on the owner's yes: push `combined` and move `main`.
 - **Google places**: start-up clears the rating, hours, phone and website stored on places with `provider = 'google'`
   (they are fetched live now). Live has always used OpenStreetMap, so there should be none.
 - **Always** `git fetch` and compare with `origin/main` before starting work or deploying. Never force-push `main`.
@@ -283,7 +283,7 @@ flow; the test fakes the share plugin and location there.
   can't be tested from the owner's Mac, which can't connect to it: try it on the live server.
 - **Nobody has saved a link on the live server since the deploy**: share one from a phone and watch the logs.
 - **Voice input on a real iPhone** is untested (the simulator's audio crashes on the second mic tap; simulator-only).
-- **iPhone install on the owner's phone**: version 1.1.0 (5) installed on 2026-12-23, expires 2026-12-30 07:22 IST.
+- **iPhone install on the owner's phone**: version 1.2.0 (6) installed on 2026-12-23, expires 2026-12-30 07:22 IST.
   Free-ID installs last 7 days. To renew: the phone plugged in and unlocked, then the README command. If it says
   "No Accounts" or "No profiles", the command line can't see Xcode's sign-in: in Xcode, sign in under Settings > Apple
   Accounts, choose the iPhone at the top, press Run, and stop it once two files appear in

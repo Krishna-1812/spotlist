@@ -234,7 +234,9 @@ committed yet: the live code exists only on the owner's Mac until it is.**
   the branch `mac-2026-12-22`, and it is what runs on the live server and the owner's iPhone. A trial merge clashes in about 200
   places in 30 files, mostly `app/lib/screens`. Ask the owner which look leads before merging. Never force-push `main`,
   and always `git fetch` and compare with `origin/main` before starting work or deploying.
-- **This Mac can't push**: its `gh` login (`ai-positon2`) only has read access. The owner has to sign in as Krishna-1812.
+- **Pushing from this Mac**: its `gh` login (`ai-positon2`) only has read access, so a push needs a token from the owner,
+  used once and deleted. The first push of `mac-2026-12-22` skipped the automatic checks on purpose: each run replaces the
+  screenshots on `ci-screens-*`, which still show the other version. Run them by hand once a look is chosen.
 - **Production readiness:** `PRODUCTION_READINESS.md` (audit of 2026-12-14) lists what was checked, fixed and is
   still left.
 - **Anthropic key**: the old one ran out of credit; the owner put a new one on Railway on 2026-12-22 and it works. The

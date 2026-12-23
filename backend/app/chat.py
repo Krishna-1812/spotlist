@@ -488,10 +488,11 @@ def stream_answer(user_id: int, history: list[dict], lat: float | None = None, l
         extract.note_success()
         body, followups = split_followups(text)
         ps = referenced_places(user_id, body)
+        saved = None
         if chat_id is not None:
-            save_answer(chat_id, body, followups, [p["id"] for p in ps], False)
+            saved = save_answer(chat_id, body, followups, [p["id"] for p in ps], False)
         finished = True
-        yield _event("done", places=ps, followups=followups, text=body)
+        yield _event("done", id=saved, places=ps, followups=followups, text=body)
     except anthropic.RateLimitError:
         finished = True
         yield _event("error", message="Ask Spotlist is busy. Try again in a minute.")

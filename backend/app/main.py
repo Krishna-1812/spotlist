@@ -2042,6 +2042,11 @@ def child_safety_page():
     return HTMLResponse(legal.child_safety(CONTACT_EMAIL, OPERATOR), headers={"Cache-Control": "public, max-age=3600"})
 
 
+@app.get("/help", response_class=HTMLResponse)
+def help_page():
+    return HTMLResponse(legal.help_page(CONTACT_EMAIL, OPERATOR), headers={"Cache-Control": "public, max-age=3600"})
+
+
 # The page app stores link to for deleting an account without the app. Plain form posts, no cookies.
 _NO_STORE = {"Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer"}
 

@@ -103,7 +103,7 @@ def test_the_public_pages_say_what_the_stores_ask_for(client, monkeypatch):
         assert must in privacy, must
     for page in (terms, child, gone, privacy):
         assert "\u2014" not in page and "gradient" not in page
-        for link in ("/privacy", "/terms", "/child-safety", "/account/delete"):
+        for link in ("/privacy", "/terms", "/help", "/child-safety", "/account/delete"):
             assert f'href="{link}"' in page
 
 

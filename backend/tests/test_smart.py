@@ -346,6 +346,10 @@ def test_a_chat_is_saved_and_can_be_listed_searched_renamed_and_deleted(client, 
     assert "spoke" not in sent[2]["content"]
 
     got = client.get(f"/api/chats/{cid}", headers=h).json()
+    # each answer says which message it was saved as, so it can be reported straight away
+    assert [m["id"] for m in got["messages"]][1::2] == [done["id"], ev[-1]["id"]]
+    assert client.post("/api/reports", json={"kind": "answer", "id": done["id"], "reason": "wrong"},
+                       headers=h).status_code == 201
     assert [m["role"] for m in got["messages"]] == ["user", "assistant", "user", "assistant"]
     assert got["messages"][0]["voice"] is True and got["messages"][0]["text"] == "where should I eat sushi tonight?"
     assert [p["id"] for p in got["messages"][1]["places"]] == [pid]

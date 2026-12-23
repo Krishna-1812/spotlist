@@ -65,7 +65,7 @@ def _contact(email: str, operator: str) -> str:
             "We answer within 30 days, and usually much sooner.</p>\n</section>")
 
 
-FOOT = ('<p class="foot links"><a href="/privacy">Privacy</a><a href="/terms">Terms</a>'
+FOOT = ('<p class="foot links"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/help">Help</a>'
         '<a href="/child-safety">Child safety</a><a href="/account/delete">Delete your account</a></p>')
 
 
@@ -215,6 +215,37 @@ def child_safety(email: str = "", operator: str = "") -> str:
 {contact}
 </section>
 <p class="foot">Last updated {UPDATED}.</p>
+{FOOT}""")
+
+
+def help_page(email: str = "", operator: str = "") -> str:
+    write = (f"""<section>
+<h2>Write to us</h2>
+<p>{_runs(operator)}For anything at all, write to {_mail(email, 'Spotlist help')}. A person answers, usually within a few days.</p>
+</section>""" if email else "")
+    return _page("Help", f"""<h1>Help</h1>
+<p class="lede">Something not working, or someone bothering you? Start here.</p>
+{write}
+<section>
+<h2>A link gave no place</h2>
+<p>Some posts never say where they were filmed. Copy the caption, or a comment that names the place, and paste it together with the link. A screenshot of the post works too.</p>
+</section>
+<section>
+<h2>A pin is in the wrong spot</h2>
+<p>Open the place, scroll to <b>Details</b> and tap <b>Wrong spot? Move this pin</b>.</p>
+</section>
+<section>
+<h2>Someone or something is not OK</h2>
+<p>Open the menu on a person, place, list, vote or answer and choose <b>Report</b>. To stop someone from finding or adding you, choose <b>Block</b>. You can undo it under <b>You, Blocked people</b>.</p>
+</section>
+<section>
+<h2>What friends can see</h2>
+<p>You decide under <b>You, What friends see</b>: every save, only the ones in your lists, or nothing. Notes are always private.</p>
+</section>
+<section>
+<h2>Leaving Spotlist</h2>
+<p>In the app: <b>You, Delete account</b>. Without the app: <a href="/account/delete">delete your account here</a>.</p>
+</section>
 {FOOT}""")
 
 

@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 import '../album.dart';
 import '../haptics.dart';
 import '../map_pins.dart';
+import '../map_tiles.dart';
 import '../models.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -61,6 +62,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       _mid; // for the detent clicks as the sheet passes its snap heights
   int _nearbySeen = 0;
 
+  final _credit = MapCreditFeed();
+
+  void _creditView() => _credit.look(
+    map.camera,
+    dark: Theme.of(context).brightness == Brightness.dark,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_mapReady) _creditView(); // the theme changed
+  }
+
   @override
   void initState() {
     super.initState();
@@ -71,6 +85,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   void dispose() {
     _freshTimer?.cancel();
     _flight.dispose();
+    _credit.dispose();
     _extent.dispose();
     sheet.dispose();
     super.dispose();
@@ -382,10 +397,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       maxZoom: 19,
                       onMapReady: () {
                         _mapReady = true;
+                        _creditView();
                         final p = _pendingFit;
                         _pendingFit = null;
                         if (p != null) _fitTo(p, jump: true);
                       },
+                      onPositionChanged: (_, _) => _creditView(),
                       interactionOptions: const InteractionOptions(
                         flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                       ),
@@ -445,17 +462,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Flexible(
-                        child: Text(
-                          mapAttribution,
-                          textScaler: TextScaler.noScaling,
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: theme.hintColor,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
+                      Flexible(child: MapCreditLine(_credit)),
                       Pressable(
                         onTap: _locate,
                         label: 'Show where I am',

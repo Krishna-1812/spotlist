@@ -89,6 +89,46 @@ class CheckedStep {
   }
 }
 
+/// What changes about a place: its rating, hours, phone and website, asked for afresh each time its page opens.
+/// Google's terms don't let Spotlist keep them, so they are never saved on the server or on this phone.
+class LiveDetails {
+  final double? rating;
+  final int? ratingCount;
+  final String website, phone;
+  final List<String> openingHours;
+  const LiveDetails({
+    this.rating,
+    this.ratingCount,
+    this.website = '',
+    this.phone = '',
+    this.openingHours = const [],
+  });
+
+  static const none = LiveDetails();
+
+  factory LiveDetails.fromJson(Object? j) {
+    if (j is! Map) return none;
+    final site = j['website'];
+    return LiveDetails(
+      rating: (j['rating'] as num?)?.toDouble(),
+      ratingCount: (j['rating_count'] as num?)?.toInt(),
+      website:
+          site is String &&
+              (site.startsWith('https://') || site.startsWith('http://'))
+          ? site
+          : '',
+      phone: _s(j['phone']),
+      openingHours: ((j['opening_hours'] as List?) ?? []).map(_s).toList(),
+    );
+  }
+
+  bool get isEmpty =>
+      rating == null &&
+      website.isEmpty &&
+      phone.isEmpty &&
+      openingHours.isEmpty;
+}
+
 class Place {
   final int id;
   final String name, type, address, city, country, countryCode;
@@ -96,6 +136,9 @@ class Place {
   final double? rating;
   final int? ratingCount;
   final String website, phone, mapsUrl, summary, note;
+
+  /// Where the match came from: 'google' or 'osm' ('' for older saves).
+  final String provider;
   final List<String> openingHours, recommended;
   final String priceHint;
   final bool liked, visited;
@@ -133,6 +176,7 @@ class Place {
     this.website = '',
     this.phone = '',
     this.mapsUrl = '',
+    this.provider = '',
     this.summary = '',
     this.note = '',
     this.openingHours = const [],
@@ -175,6 +219,7 @@ class Place {
       website: _s(j['website']),
       phone: _s(j['phone']),
       mapsUrl: _s(j['maps_url']),
+      provider: _s(j['provider']),
       summary: _s(j['summary']),
       note: _s(j['note']),
       openingHours: ((j['opening_hours'] as List?) ?? []).map(_s).toList(),
@@ -208,7 +253,7 @@ class Place {
   }
 
   /// The same place with these answers changed. Un-visiting also forgets how it was.
-  Place copyWith({bool? liked, bool? visited}) => Place(
+  Place copyWith({bool? liked, bool? visited, LiveDetails? live}) => Place(
     id: id,
     name: name,
     type: type,
@@ -218,14 +263,17 @@ class Place {
     countryCode: countryCode,
     lat: lat,
     lng: lng,
-    rating: rating,
-    ratingCount: ratingCount,
-    website: website,
-    phone: phone,
+    rating: live?.rating ?? rating,
+    ratingCount: live?.ratingCount ?? ratingCount,
+    website: live != null && live.website.isNotEmpty ? live.website : website,
+    phone: live != null && live.phone.isNotEmpty ? live.phone : phone,
     mapsUrl: mapsUrl,
+    provider: provider,
     summary: summary,
     note: note,
-    openingHours: openingHours,
+    openingHours: live != null && live.openingHours.isNotEmpty
+        ? live.openingHours
+        : openingHours,
     recommended: recommended,
     priceHint: priceHint,
     liked: liked ?? this.liked,
@@ -266,6 +314,7 @@ class Place {
     website: website,
     phone: phone,
     mapsUrl: mapsUrl,
+    provider: provider,
     summary: summary,
     note: note,
     openingHours: openingHours,
@@ -850,6 +899,9 @@ class FeedGroup {
   final PersonRef friend;
   final List<Place> places;
   final int count;
+
+  /// How many of the group's places (shown or not) I've saved too.
+  final int yoursToo;
   FeedGroup(
     this.kind,
     this.at,
@@ -857,8 +909,9 @@ class FeedGroup {
     this.country,
     this.friend,
     this.places,
-    this.count,
-  );
+    this.count, [
+    this.yoursToo = 0,
+  ]);
   factory FeedGroup.fromJson(Map<String, dynamic> j) => FeedGroup(
     _s(j['kind']),
     (j['at'] as num).toDouble(),
@@ -869,6 +922,7 @@ class FeedGroup {
         .map((e) => Place.fromJson({...e, 'mine': false}))
         .toList(),
     (j['count'] as int?) ?? 0,
+    (j['yours_too'] as int?) ?? 0,
   );
   bool get visited => kind == 'visited';
 }

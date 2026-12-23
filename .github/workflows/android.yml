@@ -118,7 +118,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           working-directory: app
-          script: bash tool/ci/android_smoke.sh build/app/outputs/flutter-apk/app-release.apk ${{ runner.temp }}/screens && bash tool/ci/android_flow.sh build/app/outputs/flutter-apk/app-debug.apk ${{ runner.temp }}/screens/flow
+          script: bash tool/ci/android_smoke.sh build/app/outputs/flutter-apk/app-release.apk ${{ runner.temp }}/screens && bash tool/ci/android_flow.sh build/app/outputs/flutter-apk/app-debug.apk ${{ runner.temp }}/screens/flow && bash tool/ci/android_share.sh build/app/outputs/flutter-apk/app-debug.apk ${{ runner.temp }}/screens/share
 
       - name: Publish screens
         if: always()

@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../api.dart';
 import '../haptics.dart';
 import '../map_pins.dart';
+import '../map_tiles.dart';
 import '../models.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -634,13 +635,45 @@ class _FriendRow extends StatelessWidget {
   }
 }
 
-class _FeedCard extends StatelessWidget {
+class _FeedCard extends StatefulWidget {
   final FeedGroup g;
   const _FeedCard({required this.g});
 
   @override
+  State<_FeedCard> createState() => _FeedCardState();
+}
+
+class _FeedCardState extends State<_FeedCard> {
+  /// Saved from this card just now: ticked before the feed loads again and says so itself.
+  final _saved = <int>{}, _saving = <int>{};
+
+  bool _yours(Place p) => p.alsoMine || _saved.contains(p.id);
+
+  Future<void> _save(Place p) async {
+    if (_yours(p) || _saving.contains(p.id)) return;
+    setState(() => _saving.add(p.id));
+    final s = context.read<AppState>();
+    final mine = await guard(context, () => s.api.copyPlace(p.id));
+    if (!mounted) return;
+    setState(() {
+      _saving.remove(p.id);
+      if (mine != null) _saved.add(p.id);
+    });
+    if (mine == null) return;
+    Haptics.success();
+    toast(context, '${p.name} is on your map now', kind: ToastKind.good);
+    s.refreshPlaces().catchError((_) {});
+    s.refreshFriends().catchError((_) {});
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final g = widget.g;
     final theme = Theme.of(context);
+    // of the whole group, not only the places shown: the server counts the rest
+    final yours =
+        g.yoursToo +
+        g.places.where((p) => !p.alsoMine && _saved.contains(p.id)).length;
     final what = g.visited
         ? (g.count == 1
               ? 'went to ${g.places.first.name}'
@@ -696,27 +729,57 @@ class _FeedCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: WholeWords(
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        WholeWords(
+                          child: Text.rich(
                             TextSpan(
-                              text: g.friend.first,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                              ),
+                              children: [
+                                TextSpan(
+                                  text: g.friend.first,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                TextSpan(text: ' $what$where'),
+                              ],
                             ),
-                            TextSpan(text: ' $what$where'),
-                          ],
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w600,
+                              height: 1.3,
+                            ),
+                          ),
                         ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w600,
-                          height: 1.3,
+                        // slides open when the first one is saved, so the stamps below don't jump
+                        AnimatedSize(
+                          duration: Duration(
+                            milliseconds: calm(context) ? 0 : 240,
+                          ),
+                          curve: Curves.easeOutCubic,
+                          alignment: Alignment.topLeft,
+                          child: yours == 0
+                              ? const SizedBox(width: double.infinity)
+                              : Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    g.count == 1
+                                        ? 'You saved this too'
+                                        : yours >= g.count
+                                        ? 'You have every one of them'
+                                        : 'You have $yours of these',
+                                    style: TextStyle(
+                                      color: goodInk(context),
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -742,36 +805,51 @@ class _FeedCard extends StatelessWidget {
                 for (final p in g.places)
                   Padding(
                     padding: const EdgeInsets.only(right: 12),
-                    child: Pressable(
-                      label: p.name,
-                      onTap: () => showPlaceSheet(context, p.id),
-                      child: SizedBox(
-                        width: 84,
-                        child: Column(
-                          children: [
-                            PlaceStamp(
-                              p,
-                              size: 74,
-                              tilt: stampTilt(p.id, max: 3),
-                              elevation: 1.5,
-                            ),
-                            const SizedBox(height: 6),
-                            WholeWords(
-                              child: Text(
-                                p.name,
-                                maxLines: 2,
-                                textAlign: TextAlign.center,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12.5,
-                                  height: 1.25,
+                    // the save button sits on the stamp's corner, a target of its own over the stamp's
+                    child: Stack(
+                      children: [
+                        Pressable(
+                          label: p.name,
+                          onTap: () => showPlaceSheet(context, p.id),
+                          child: SizedBox(
+                            width: 84,
+                            child: Column(
+                              children: [
+                                PlaceStamp(
+                                  p,
+                                  size: 74,
+                                  tilt: stampTilt(p.id, max: 3),
+                                  elevation: 1.5,
                                 ),
-                              ),
+                                const SizedBox(height: 6),
+                                WholeWords(
+                                  child: Text(
+                                    p.name,
+                                    maxLines: 2,
+                                    textAlign: TextAlign.center,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12.5,
+                                      height: 1.25,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
-                      ),
+                        Positioned(
+                          right: 0,
+                          top: 35,
+                          child: _SaveDot(
+                            name: p.name,
+                            yours: _yours(p),
+                            saving: _saving.contains(p.id),
+                            onSave: () => _save(p),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 if (g.count > g.places.length)
@@ -796,6 +874,83 @@ class _FeedCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The round button on the corner of a friend's stamp that puts the place on your own map in one tap. Once it's
+/// yours it turns into a green tick.
+class _SaveDot extends StatelessWidget {
+  final String name;
+  final bool yours, saving;
+  final VoidCallback onSave;
+  const _SaveDot({
+    required this.name,
+    required this.yours,
+    required this.saving,
+    required this.onSave,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dot = AnimatedSwitcher(
+      duration: Duration(milliseconds: calm(context) ? 0 : 320),
+      switchInCurve: Curves.easeOutBack,
+      switchOutCurve: Curves.easeIn,
+      transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+      child: Container(
+        key: ValueKey(yours ? 'yours' : (saving ? 'saving' : 'save')),
+        width: 30,
+        height: 30,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: yours ? leaf : theme.colorScheme.surface,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: yours
+                ? theme.colorScheme.surface
+                : theme.colorScheme.outlineVariant,
+            width: yours ? 2 : 1.4,
+          ),
+        ),
+        child: saving
+            ? SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: theme.colorScheme.primary,
+                ),
+              )
+            : Icon(
+                yours ? Icons.check_rounded : Icons.bookmark_add_rounded,
+                size: yours ? 17 : 16,
+                color: yours ? Colors.white : theme.colorScheme.primary,
+              ),
+      ),
+    );
+    // 44 points to touch, with the dot in the corner nearest the stamp's edge
+    final box = SizedBox(
+      width: 44,
+      height: 44,
+      child: Align(
+        alignment: Alignment.bottomRight,
+        child: Padding(padding: const EdgeInsets.all(1), child: dot),
+      ),
+    );
+    if (yours) {
+      // nothing left to tap: a tap here opens the place, as on the rest of the stamp
+      return Semantics(
+        label: '$name is on your map',
+        child: IgnorePointer(child: box),
+      );
+    }
+    return Pressable(
+      label: saving ? 'Saving $name' : 'Save $name to my map',
+      onTap: saving ? null : onSave,
+      scale: 0.88,
+      child: box,
     );
   }
 }
@@ -1468,6 +1623,7 @@ class _FriendScreenState extends State<FriendScreen>
     if (mine == null || !mounted) return;
     Haptics.success();
     s.refreshPlaces().catchError((_) {});
+    s.refreshFriends().catchError((_) {}); // the feed ticks it too
     toast(context, '${p.name} is on your map now', kind: ToastKind.good);
     _load();
   }
@@ -1638,19 +1794,7 @@ class _FriendScreenState extends State<FriendScreen>
                                   _fit(to: ps);
                                 },
                               ),
-                              Align(
-                                alignment: Alignment.bottomRight,
-                                child: Padding(
-                                  padding: const EdgeInsets.all(6),
-                                  child: Text(
-                                    mapAttribution,
-                                    style: TextStyle(
-                                      fontSize: 9.5,
-                                      color: theme.hintColor,
-                                    ),
-                                  ),
-                                ),
-                              ),
+                              const MapCredits(),
                             ],
                           ),
                   ),

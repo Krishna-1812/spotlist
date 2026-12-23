@@ -277,3 +277,30 @@ def test_deleting_an_account_removes_everything_but_keeps_shared_lists_whole(cli
     with db.session() as c:
         assert c.execute("SELECT COUNT(*) FROM places WHERE user_id = ?", (ben_id,)).fetchone()[0] == 0
         assert c.execute("SELECT added_by FROM collection_items WHERE place_id = ?", (hers,)).fetchone()[0] == asha_id
+
+
+def test_feed_says_which_places_you_saved_too(client):
+    asha, _ = person(client, "Asha")
+    ben, _ = person(client, "Ben")
+    befriend(client, ben, asha)
+    save(client, asha, "Fort Kochi Cafe", lat=9.965, lng=76.242, city="Kochi")
+    save(client, asha, "Kashi Art Cafe", lat=9.966, lng=76.243, city="Kochi", provider="google", provider_id="g-kashi")
+    save(client, asha, "Seagull", lat=9.967, lng=76.241, city="Kochi")
+    # Ben has the first by name (a pin 100 m off), the second by its provider id under another spelling
+    save(client, ben, "Fort Kochi Café", lat=9.9659, lng=76.2421, city="Kochi")
+    save(client, ben, "Kashi Art Gallery and Cafe", lat=9.966, lng=76.243, city="Kochi",
+         provider="google", provider_id="g-kashi")
+    # a namesake in another city is not the same place
+    save(client, ben, "Seagull", lat=12.97, lng=77.59, city="Bengaluru")
+    g = next(g for g in client.get("/api/feed", headers=ben).json() if g["city"] == "Kochi")
+    assert {p["name"]: p["also_mine"] for p in g["places"]} == {
+        "Fort Kochi Cafe": True, "Kashi Art Cafe": True, "Seagull": False}
+    assert g["yours_too"] == 2
+    # saving it from the feed turns the mark on
+    seagull = next(p["id"] for p in g["places"] if p["name"] == "Seagull")
+    assert client.post(f"/api/places/{seagull}/copy", headers=ben).status_code == 201
+    g = next(g for g in client.get("/api/feed", headers=ben).json() if g["city"] == "Kochi")
+    assert all(p["also_mine"] for p in g["places"]) and g["yours_too"] == 3
+    # the friend page agrees
+    mine = {p["name"]: p["also_mine"] for p in client.get(f"/api/friends/{g['friend']['id']}/places", headers=ben).json()["places"]}
+    assert mine == {"Fort Kochi Cafe": True, "Kashi Art Cafe": True, "Seagull": True}

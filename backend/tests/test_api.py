@@ -528,8 +528,14 @@ def test_pin_address_skips_lookalike_results(monkeypatch):
 def test_normalize_url_drops_share_tracking_only():
     n = extract.normalize_url
     assert n("https://www.instagram.com/reel/Dev9UlqqqQ6/?igsh=MTFr") == "https://www.instagram.com/reel/Dev9UlqqqQ6/"
-    assert n("https://youtu.be/abc123?si=XyZ&t=42") == "https://youtu.be/abc123?t=42"
+    assert n("https://youtu.be/abc123?si=XyZ&t=42") == "https://www.youtube.com/watch?v=abc123&t=42"
     assert n("https://www.youtube.com/watch?v=abc123&feature=share") == "https://www.youtube.com/watch?v=abc123"
+    # however the YouTube app or a browser shares it, one video is one link
+    assert n("https://m.youtube.com/watch?si=Q&v=abc123") == "https://www.youtube.com/watch?v=abc123"
+    assert n("https://youtube.com/shorts/Sh0rt9?si=AbC") == "https://www.youtube.com/shorts/Sh0rt9"
+    assert n("https://www.youtube.com/shorts/Sh0rt9/") == "https://www.youtube.com/shorts/Sh0rt9"
+    assert n("https://www.youtube.com/live/L1ve99?si=x") == "https://www.youtube.com/watch?v=L1ve99"
+    assert n("https://www.youtube.com/@somechannel?si=x") == "https://www.youtube.com/@somechannel"
     assert n("https://blog.example/best-cafes?utm_source=ig&utm_medium=social&page=2#top") == \
         "https://blog.example/best-cafes?page=2"
     assert n("https://blog.example/?s=dosa") == "https://blog.example/?s=dosa"  # a site's own search stays
@@ -652,3 +658,45 @@ def test_responses_carry_security_headers(client):
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["x-frame-options"] == "DENY"
     assert r.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+
+
+def test_config_gives_the_map_tiles(client, monkeypatch):
+    for k in ("SPOTLIST_TILES_URL", "SPOTLIST_TILES_URL_DARK", "SPOTLIST_TILES_ATTRIBUTION", "GOOGLE_MAPS_TILES_KEY"):
+        monkeypatch.delenv(k, raising=False)
+    # nothing set: OpenStreetMap's own tiles, for the app to recolour; no sign-in needed
+    m = client.get("/api/config").json()["map"]
+    assert m["url"] == m["url_dark"] == "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+    assert m["attribution"] == "© OpenStreetMap contributors"
+    assert m["styled"] is False and m["styled_dark"] is False
+
+    # a styled provider, light only: dark mode darkens the light style
+    monkeypatch.setenv("SPOTLIST_TILES_URL", "https://tiles.example.com/light/{z}/{x}/{y}{r}.png?key=k")
+    monkeypatch.setenv("SPOTLIST_TILES_ATTRIBUTION", "© Example © OpenStreetMap contributors")
+    m = client.get("/api/config").json()["map"]
+    assert m["url"] == m["url_dark"] == "https://tiles.example.com/light/{z}/{x}/{y}{r}.png?key=k"
+    assert m["attribution"] == "© Example © OpenStreetMap contributors"
+    assert m["styled"] is True and m["styled_dark"] is False
+
+    monkeypatch.setenv("SPOTLIST_TILES_URL_DARK", "https://tiles.example.com/dark/{z}/{x}/{y}.png")
+    m = client.get("/api/config").json()["map"]
+    assert m["url_dark"] == "https://tiles.example.com/dark/{z}/{x}/{y}.png" and m["styled_dark"] is True
+
+    # not https, or not a tile template: ignored, back to OpenStreetMap
+    for bad in ("http://tiles.example.com/{z}/{x}/{y}.png", "https://tiles.example.com/map.png", "javascript:x"):
+        monkeypatch.setenv("SPOTLIST_TILES_URL", bad)
+        assert client.get("/api/config").json()["map"]["url"] == "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+
+
+def test_map_provider_types_become_spotlist_kinds():
+    def k(t):
+        return places.kind_of(t, "")
+
+    assert k("garden") == "nature"            # OpenStreetMap: leisure=garden (Lalbagh)
+    assert k("park") == "nature"
+    assert k("indian_restaurant") == "restaurant"
+    assert k("coffee_shop") == "cafe"
+    assert k("ice_cream_shop") == "food"
+    assert k("cocktail_bar") == "bar"
+    assert k("tower") == "attraction"         # OpenStreetMap: man_made=tower (the Eiffel Tower)
+    assert k("car_park") == "other"
+    assert k("") == "other"

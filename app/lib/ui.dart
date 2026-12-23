@@ -13,6 +13,7 @@ import 'package:maplibre/maplibre.dart' as ml show MapStyle;
 import 'haptics.dart';
 import 'map_pins.dart';
 import 'map_style.dart';
+import 'map_tiles.dart';
 import 'models.dart';
 import 'photos.dart';
 import 'theme.dart';
@@ -23,11 +24,19 @@ export 'map_style.dart' show mapAttribution;
 
 // ------------------------------------------------------------------ map style
 /// The base map, drawn by the phone in Spotlist's own colours (see map_style.dart). Tests have no map engine,
-/// so there it is just the land colour.
-Widget spotTiles(BuildContext context, {bool labels = true}) {
+/// so there it is just the land colour. When the server names another provider's tiles, those show instead.
+Widget spotTiles(BuildContext context, {bool labels = true}) =>
+    ValueListenableBuilder<MapTiles?>(
+      valueListenable: mapTiles,
+      builder: (context, _, _) => _spotTiles(context, labels),
+    );
+
+Widget _spotTiles(BuildContext context, bool labels) {
   final dark = Theme.of(context).brightness == Brightness.dark;
   final land = dark ? nightInk.land : dayInk.land;
   if (_inTests) return ColoredBox(color: land, child: const SizedBox.expand());
+  final other = tilesFor(dark: dark);
+  if (other != null) return providerTiles(context, other);
   return ColoredBox(
     color: land,
     child: MapLibreLayer(
@@ -1011,12 +1020,14 @@ class Pill extends StatelessWidget {
             Icon(icon, size: 13, color: fg),
             const SizedBox(width: 4),
           ],
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: fg,
+          Flexible(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: fg,
+              ),
             ),
           ),
         ],
@@ -1441,6 +1452,7 @@ class _MiniMapState extends State<MiniMap> {
             IgnorePointer(
               child: SpotMarkers(places: pts, onPlace: (_) {}, onPile: (_) {}),
             ),
+            const MapCredits(data: false),
           ],
         ),
       ),

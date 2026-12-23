@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../haptics.dart';
+import '../map_tiles.dart';
 import '../models.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -575,7 +576,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 Text(
-                  'Map data $mapAttribution',
+                  'Map data ${tilesFor(dark: theme.brightness == Brightness.dark)?.credit ?? mapAttribution}',
                   style: TextStyle(color: theme.hintColor, fontSize: 12),
                 ),
               ],

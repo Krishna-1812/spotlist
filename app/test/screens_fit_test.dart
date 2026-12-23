@@ -13,6 +13,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spotlist/api.dart';
 import 'package:spotlist/haptics.dart';
+import 'package:spotlist/map_tiles.dart';
 import 'package:spotlist/offline.dart';
 import 'package:spotlist/screens/account.dart';
 import 'package:spotlist/screens/add_link.dart';
@@ -35,6 +36,36 @@ import 'package:spotlist/toaster.dart';
 final _demo =
     jsonDecode(File('test/fixtures/demo.json').readAsStringSync())
         as Map<String, dynamic>;
+
+/// The place that is Google's: its rating, hours and phone arrive when its page opens.
+const _googleId = 16;
+const _days = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+final _live = {
+  'rating': 4.6,
+  'rating_count': 12874,
+  'website': 'https://www.the-extraordinarily-well-hidden-roasters.example',
+  'phone': '+91 80 1234 5678',
+  // shut all day but for half an hour at night, so the longest wording shows
+  'opening_hours': [
+    for (final d in _days) '$d: 1:00 – 1:30 AM, 2:15 – 2:45 AM',
+  ],
+};
+const _googleTiles = MapTiles(
+  url: 'https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=a&key=k',
+  darkUrl: 'https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=b&key=k',
+  credit: 'Map data ©2026 Google, TMap Mobility, Imagery ©2026 TerraMetrics',
+  light: true,
+  dark: true,
+  isGoogle: true,
+);
 
 /// A screen that opens something over itself.
 class _Opens extends StatefulWidget {
@@ -62,6 +93,13 @@ void main() {
   int place(bool Function(Map<String, dynamic>) f) =>
       places.firstWhere(f, orElse: () => places.first)['id'] as int;
 
+  // one of the friends' places is already mine
+  final group = (_demo['/api/feed'] as List).first as Map<String, dynamic>;
+  ((group['places'] as List).first as Map)['also_mine'] = true;
+  group['yours_too'] = 1;
+  (_demo['/api/places/$_googleId'] as Map)['provider'] = 'google';
+  _demo['/api/places/$_googleId/live'] = _live;
+
   final screens = <String, Widget Function()>{
     'home': () => const HomeScreen(),
     'a list': () => const CollectionScreen(id: 2),
@@ -85,6 +123,12 @@ void main() {
         _Opens((c) => showPlaceSheet(c, place((p) => p['visited'] == true))),
     'an unsure place': () =>
         _Opens((c) => showPlaceSheet(c, place((p) => p['unsure'] == true))),
+    'a Google place': () => _Opens((c) {
+      final s = c.read<AppState>();
+      final p = s.places.firstWhere((p) => p.id == _googleId);
+      s.here = (p.lat!, p.lng!);
+      showPlaceSheet(c, _googleId);
+    }),
     'rating': () => _Opens((c) {
       final s = c.read<AppState>();
       showRateSheet(c, s.places.firstWhere((p) => p.visited));
@@ -161,6 +205,10 @@ void main() {
             }
           };
 
+          final google = entry.key == 'a Google place';
+          mapTiles.value = google ? _googleTiles : null;
+          addTearDown(() => mapTiles.value = null);
+
           final night = size == 1.35;
           await t.pumpWidget(
             ChangeNotifierProvider.value(
@@ -226,6 +274,11 @@ void main() {
             print('WORDS ${entry.key}/${phone.key}/$size ${words.length}');
           }
           expect(words.length, greaterThan(3), reason: 'nothing was drawn');
+          if (google) {
+            expect(words, contains(startsWith('4.6')));
+            expect(words, contains(matches(r'^(Closed|Open)')));
+            expect(words, contains('+91 80 1234 5678'));
+          }
           expect(spills.toSet(), isEmpty);
         });
       }

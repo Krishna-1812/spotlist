@@ -91,7 +91,14 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
     // The link came straight through, so the copy the share extension left on the clipboard is dealt with.
     ShareInbox.markHandled();
     _hideInboxBanner();
+    if (uri.host == 'share') _adoptKey(uri.queryParameters['key']);
     _onSharedText(uri.toString());
+  }
+
+  /// iPhone: the share sheet's key, handed over with the link the first time, so the next share saves by itself.
+  Future<void> _adoptKey(String? key) async {
+    if (key == null || !await ShareInbox.leftSomething() || !mounted) return;
+    await context.read<AppState>().adoptShareKey(key);
   }
 
   @override
@@ -156,8 +163,11 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
             FilledButton(
               onPressed: () async {
                 _hideInboxBanner();
-                final text = await ShareInbox.take();
+                final (text, key) = await ShareInbox.take();
                 if (!mounted) return;
+                if (key != null) {
+                  unawaited(context.read<AppState>().adoptShareKey(key));
+                }
                 if (text == null) {
                   Toasts.show(
                     "Couldn't read the link. Tap the + and paste it there.",

@@ -25,7 +25,8 @@ env:
 jobs:
   ios:
     runs-on: macos-26
-    timeout-minutes: 60
+    # the full run takes 50 to 60 minutes on a busy day, so leave room for the release build at the end
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: app

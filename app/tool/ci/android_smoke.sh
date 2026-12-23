@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Opens Spotlist on the running Android emulator and saves what it shows.
 # Usage: android_smoke.sh <apk> <output folder>
-# Fails if the app isn't running after launch or the log shows a crash.
+# Fails if the app isn't running after launch, or the log shows it crashing or a Flutter error.
 set -euo pipefail
 
 APK=$1
@@ -25,9 +25,18 @@ if [ -z "$(adb shell pidof "$PKG" || true)" ]; then
   echo "::error::Spotlist was not running after it was opened"
   status=1
 fi
-if grep -nE "FATAL EXCEPTION|E/flutter" "$OUT/logcat.txt" > "$OUT/errors.txt"; then
-  echo "::error::The log shows a crash or a Flutter error (see errors.txt)"
-  head -40 "$OUT/errors.txt"
-  status=1
-fi
+found=0
+bash "$(dirname "$0")/android_crashes.sh" "$OUT/logcat.txt" flutter > "$OUT/errors.txt" || found=$?
+case $found in
+  0)
+    echo "::error::The log shows Spotlist crashing or a Flutter error (see errors.txt)"
+    head -40 "$OUT/errors.txt"
+    status=1
+    ;;
+  1) rm -f "$OUT/errors.txt" ;;
+  *)
+    echo "::error::Couldn't read the emulator's log"
+    status=1
+    ;;
+esac
 exit $status

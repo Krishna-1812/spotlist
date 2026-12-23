@@ -45,6 +45,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/google_fonts/OFL.txt
+    # Google's own Google Maps logo, unaltered, as its terms ask on every Google map (light and dark outlines)
+    - assets/google/
   fonts:
     - family: Jakarta # Plus Jakarta Sans, for everything you read
       fonts:

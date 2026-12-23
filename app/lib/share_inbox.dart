@@ -33,6 +33,10 @@ class ShareInbox {
     return prefs.getInt(_seenKey) != st.$2;
   }
 
+  /// The share sheet left a link in the last hour. A key that arrives in a link is only believed while this is
+  /// true: any web page can make a spotlist:// link, but only the share sheet can leave the marker.
+  static Future<bool> leftSomething() async => (await _status())?.$1 ?? false;
+
   /// The current clipboard contents have been dealt with (the link arrived another way, or the user said no).
   static Future<void> markHandled() async {
     final st = await _status();
@@ -41,15 +45,19 @@ class ShareInbox {
     await prefs.setInt(_seenKey, st.$2);
   }
 
-  /// Reads the shared link (iOS may ask the user to allow pasting). Null if it's gone or pasting was refused.
-  static Future<String?> take() async {
-    String? text;
+  /// Reads the shared link (iOS may ask the user to allow pasting), and the share sheet's key if it left one.
+  /// The link is null if it's gone or pasting was refused.
+  static Future<(String?, String?)> take() async {
+    Object? got;
     try {
-      text = await _channel.invokeMethod<String>('take');
+      got = await _channel.invokeMethod<Object?>('take');
     } on PlatformException {
-      text = null;
+      got = null;
     }
     await markHandled();
-    return (text == null || text.trim().isEmpty) ? null : text.trim();
+    String? clean(Object? v) =>
+        (v is String && v.trim().isNotEmpty) ? v.trim() : null;
+    if (got is Map) return (clean(got['text']), clean(got['key']));
+    return (clean(got), null);
   }
 }

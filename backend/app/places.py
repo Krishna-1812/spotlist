@@ -1,6 +1,6 @@
 """Match a place name to a real place with coordinates.
 
-Google Places (New) when GOOGLE_PLACES_API_KEY is set: ratings, hours, website.
+Google Places (New) when GOOGLE_PLACES_API_KEY is set (ratings, hours and website fetched live; see live_details).
 Otherwise OpenStreetMap Nominatim (free, no key, max 1 request/second).
 
 find() asks the map for several answers and scores them: does the name resemble what was asked for, is it in the
@@ -65,19 +65,23 @@ _KINDS = {
     "cafe": "cafe", "coffee_shop": "cafe", "tea": "cafe", "coffee": "cafe",
     "bar": "bar", "pub": "bar", "night_club": "bar", "nightclub": "bar", "biergarten": "bar", "brewery": "bar",
     "bakery": "food", "fast_food": "food", "ice_cream": "food", "ice_cream_shop": "food", "confectionery": "food",
-    "pastry": "food", "deli": "food", "dessert_shop": "food",
+    "pastry": "food", "deli": "food", "dessert_shop": "food", "donut_shop": "food", "juice_shop": "food",
+    "chocolate_shop": "food", "snack_bar": "food", "tea_house": "cafe",
     "hotel": "accommodation", "lodging": "accommodation", "hostel": "accommodation", "guest_house": "accommodation",
     "resort_hotel": "accommodation", "motel": "accommodation", "apartment": "accommodation", "chalet": "accommodation",
-    "camp_site": "accommodation",
+    "camp_site": "accommodation", "guesthouse": "accommodation",
     "museum": "attraction", "tourist_attraction": "attraction", "attraction": "attraction", "viewpoint": "attraction",
     "gallery": "attraction", "art_gallery": "attraction", "artwork": "attraction", "place_of_worship": "attraction",
     "hindu_temple": "attraction", "mosque": "attraction", "church": "attraction", "fort": "attraction",
     "castle": "attraction", "monument": "attraction", "memorial": "attraction", "ruins": "attraction",
     "archaeological_site": "attraction", "palace": "attraction", "tomb": "attraction", "lighthouse": "attraction",
-    "historical_landmark": "attraction", "observation_deck": "attraction",
+    "historical_landmark": "attraction", "observation_deck": "attraction", "historic_site": "attraction",
+    "tower": "attraction", "landmark": "attraction", "statue": "attraction", "fountain": "attraction",
+    "temple": "attraction",
     "park": "nature", "beach": "nature", "national_park": "nature", "peak": "nature", "garden": "nature",
     "nature_reserve": "nature", "water": "nature", "waterfall": "nature", "wood": "nature", "hill": "nature",
     "bay": "nature", "island": "nature", "cave_entrance": "nature", "volcano": "nature", "botanical_garden": "nature",
+    "lake": "nature", "hiking_area": "nature",
     "shopping_mall": "shopping", "store": "shopping", "market": "shopping", "mall": "shopping", "marketplace": "shopping",
     "department_store": "shopping", "supermarket": "shopping", "books": "shopping", "book_store": "shopping",
     "clothes": "shopping", "clothing_store": "shopping", "gift": "shopping", "jewelry": "shopping",
@@ -86,6 +90,9 @@ _KINDS = {
     "bowling_alley": "activity", "escape_game": "activity", "cinema": "activity", "spa": "activity",
     "theatre": "event", "arts_centre": "event", "performing_arts_theater": "event", "concert_hall": "event",
 }
+# Google's narrower words: "indian_restaurant" is a restaurant.
+_KIND_ENDINGS = (("_restaurant", "restaurant"), ("_cafe", "cafe"), ("_bar", "bar"), ("_shop", "shopping"),
+                 ("_store", "shopping"), ("_hotel", "accommodation"))
 # Words in a name that say it themselves.
 _KIND_FROM_NAME = {w: k for k, words in {
     "cafe": "cafe coffee tea roasters roastery espresso kopi chai",
@@ -108,6 +115,9 @@ def kind_of(primary_type: str, name: str) -> str:
     last such word is the one that counts; "Hill Road" is a road. "other" when nothing says."""
     if primary_type in _KINDS:
         return _KINDS[primary_type]
+    for end, kind in _KIND_ENDINGS:
+        if primary_type.endswith(end):
+            return kind
     words = _fold(name.split(",")[0]).split()
     if not words or words[-1] in _NOT_THE_PLACE:
         return "other"
@@ -151,13 +161,16 @@ def provider_name() -> str:
 
 
 # ---------- Google Places (New) ----------
+# Matching asks only for the Pro tier's fields (5,000 free a month). Ratings, hours, phone and website are the
+# Enterprise tier (1,000 free a month) and Google's terms don't let us keep them, so live_details() fetches them
+# when someone opens the place. Only place IDs may be kept for good; coordinates for up to 30 days, which
+# refresh_location() renews (main.refresh_google_places runs it daily).
 _G_FIELDS = ",".join(
     "places." + f
-    for f in (
-        "id displayName formattedAddress location rating userRatingCount priceLevel primaryType "
-        "websiteUri nationalPhoneNumber googleMapsUri regularOpeningHours editorialSummary addressComponents"
-    ).split()
+    for f in "id displayName formattedAddress location primaryType googleMapsUri addressComponents".split()
 )
+_G_LIVE_FIELDS = "rating,userRatingCount,priceLevel,websiteUri,nationalPhoneNumber,regularOpeningHours,currentOpeningHours"
+_G_PLACE = "https://places.googleapis.com/v1/places/"
 
 
 def _google_components(p: dict) -> tuple[str, str, str]:
@@ -188,6 +201,49 @@ def _google_to_match(p: dict) -> Match:
         summary=p.get("editorialSummary", {}).get("text", ""),
         primary_type=p.get("primaryType", ""), full_address=p.get("formattedAddress", ""), category="amenity",
     )
+
+
+def _google_place(place_id: str, fields: str) -> dict | None:
+    """One Place Details call; None when Google no longer knows the place."""
+    if not GOOGLE_KEY or not re.fullmatch(r"[A-Za-z0-9_-]{10,300}", place_id or ""):
+        return None
+    r = httpx.get(_G_PLACE + place_id, headers={"X-Goog-Api-Key": GOOGLE_KEY, "X-Goog-FieldMask": fields},
+                  params={"languageCode": "en"}, timeout=15)
+    if r.status_code == 404:
+        return None
+    r.raise_for_status()
+    return r.json()
+
+
+def live_details(place_id: str) -> dict:
+    """Rating, hours, phone and website for a Google place, fresh each time (Google's terms: not to be stored)."""
+    p = _google_place(place_id, _G_LIVE_FIELDS) or {}
+    out: dict = {}
+    if p.get("rating") is not None:
+        out["rating"] = p["rating"]
+        out["rating_count"] = p.get("userRatingCount")
+    if p.get("priceLevel"):
+        out["price_level"] = p["priceLevel"]
+    if p.get("websiteUri"):
+        out["website"] = p["websiteUri"]
+    if p.get("nationalPhoneNumber"):
+        out["phone"] = p["nationalPhoneNumber"]
+    hours = (p.get("regularOpeningHours") or {}).get("weekdayDescriptions") or []
+    if hours:
+        out["opening_hours"] = hours
+    now = p.get("currentOpeningHours") or {}
+    if "openNow" in now:
+        out["open_now"] = bool(now["openNow"])
+    return out
+
+
+def refresh_location(place_id: str) -> tuple[float, float, str] | None:
+    """Where a Google place is now, and its address (Essentials tier, 10,000 free a month)."""
+    p = _google_place(place_id, "location,formattedAddress")
+    loc = (p or {}).get("location") or {}
+    if loc.get("latitude") is None or loc.get("longitude") is None:
+        return None
+    return loc["latitude"], loc["longitude"], p.get("formattedAddress", "")
 
 
 def _google_search(query: str, near: tuple[float, float] | None, limit: int, within_km: float | None = None) -> list[Match]:

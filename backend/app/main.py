@@ -1,9 +1,11 @@
 """Spotlist API: save places from shared links, organise them into lists, map them."""
+import hashlib
 import json
 import math
 import logging
 import os
 import re
+import threading
 import time
 import secrets
 import sqlite3
@@ -19,7 +21,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import MutableHeaders
 
 from . import (account, autolist, backup, chat, db, extract, friends, identity, importer, invite, legal, locate,
-               netguard, places, polls, ratings, reader)
+               maptiles, netguard, places, polls, ratings, reader)
 
 # No public description of the API: the app is its only user.
 app = FastAPI(title="Spotlist API", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
@@ -555,19 +557,19 @@ def _has_places(c, s: sqlite3.Row) -> bool:
                      "WHERE ps.source_id = ? LIMIT 1", (s["user_id"], s["id"])).fetchone() is not None
 
 
-@app.post("/api/links", status_code=202)
-def add_link(body: LinkIn, u=Depends(current_user)):
+def _save_link(uid: int, body: LinkIn) -> dict:
+    """Start reading a shared link in the background, or return the save it already became."""
     raw = extract.first_url(body.url) or extract.first_url(body.text)
     if not raw:
         raise HTTPException(422, "That doesn't look like a link")
     pasted = body.text.strip() if body.text and body.text.strip() != raw else ""
     url = extract.normalize_url(raw)
     kind = extract.classify(url)
-    key = account.subject("link", str(u["id"]))
+    key = account.subject("link", str(uid))
     with db.session() as c:
         c.execute("BEGIN IMMEDIATE")  # the same link sent twice at once is read once
         had = c.execute("SELECT * FROM sources WHERE user_id = ? AND (url = ? OR alias = ?) ORDER BY id DESC",
-                        (u["id"], url, url)).fetchall()
+                        (uid, url, url)).fetchall()
         # The same post shared again (a new ?igsh=... each time) returns the save already made, or the one still
         # being read, instead of paying to read it twice. Typed text means "try again with this", so it runs.
         if not pasted:
@@ -592,10 +594,57 @@ def add_link(body: LinkIn, u=Depends(current_user)):
                       "retry_at = NULL, retry_since = NULL, dug_at = NULL WHERE id = ?", (pasted or None, now, now, sid))
         else:
             sid = c.execute("INSERT INTO sources (user_id, url, kind, status, pasted, created_at, started_at) "
-                            "VALUES (?,?,?,?,?,?,?)", (u["id"], url, kind, "processing", pasted or None, now, now)).lastrowid
+                            "VALUES (?,?,?,?,?,?,?)", (uid, url, kind, "processing", pasted or None, now, now)).lastrowid
         out = _source_out(c, c.execute("SELECT * FROM sources WHERE id = ?", (sid,)).fetchone())
-    reader.submit(u["id"], sid, lambda: process_source(sid))
+    reader.submit(uid, sid, lambda: process_source(sid))
     return {**out, "already_saved": False}
+
+
+@app.post("/api/links", status_code=202)
+def add_link(body: LinkIn, u=Depends(current_user)):
+    return _save_link(u["id"], body)
+
+
+# The iPhone share sheet can't read the app's sign-in (a free Apple ID has no App Groups), so it keeps a random key
+# of its own and hands it to the app the first time it has to open it; the app registers it here. The key can only
+# add links to the account (it reads nothing), only a hash of it is kept, and it stops working when the sign-in
+# that set it up does (signing out, a new password, deleting the account). Each sign-in has one key: a new one
+# replaces the old, so a key slipped in through a crafted spotlist:// link lasts only until the next real share.
+class ShareKeyIn(BaseModel):
+    key: str = Field(min_length=16, max_length=100)
+
+
+def _key_hash(key: str) -> str:
+    return hashlib.sha256(key.strip().encode()).hexdigest()
+
+
+@app.put("/api/me/share-key", status_code=204)
+def set_share_key(body: ShareKeyIn, u=Depends(current_user), authorization: str = Header(default="")):
+    with db.session() as c:
+        c.execute("DELETE FROM share_keys WHERE key_hash = ? OR (user_id = ? AND token = ?)",
+                  (_key_hash(body.key), u["id"], _bearer(authorization)))
+        c.execute("INSERT INTO share_keys (key_hash, user_id, token, created_at) VALUES (?,?,?,?)",
+                  (_key_hash(body.key), u["id"], _bearer(authorization), db.now()))
+    return Response(status_code=204)
+
+
+@app.post("/api/share", status_code=202)
+def share_link(body: LinkIn, request: Request, x_share_key: str = Header(default="")):
+    """A link from the share sheet. Answers only whether it's being saved, never anything about the account."""
+    with db.session() as c:
+        ip = account.subject("ip", account.client_ip(request))
+        if account.over_limit(c, "share_key_ip", ip):
+            raise HTTPException(429, "Too many tries. Open Spotlist to save this link.")
+        row = c.execute("SELECT * FROM share_keys WHERE key_hash = ?",
+                        (_key_hash(x_share_key),)).fetchone() if len(x_share_key.strip()) >= 16 else None
+        u = account.user_for_token(c, row["token"]) if row else None
+        if not u or u["id"] != row["user_id"]:
+            if row:
+                c.execute("DELETE FROM share_keys WHERE key_hash = ?", (row["key_hash"],))
+            account.record(c, "share_key_ip", ip)
+            c.commit()  # the session rolls back on the error below; the failed try must still count
+            raise HTTPException(401, "Open Spotlist to save this link.")
+    return {"saving": True, "already_saved": _save_link(u["id"], body)["already_saved"]}
 
 
 @app.get("/api/links")
@@ -1218,7 +1267,7 @@ def get_place(pid: int, u=Depends(current_user)):
         out["sources"] = [dict(r) for r in c.execute(
             "SELECT s.id, s.url, s.kind, s.title, s.author, s.thumbnail_url, ps.evidence FROM sources s "
             "JOIN place_sources ps ON ps.source_id = s.id WHERE ps.place_id = ?" + ("" if mine else
-            " AND s.kind != 'screenshot'"), (pid,))]
+            " AND s.kind != 'screenshot'") + " ORDER BY s.created_at, s.id", (pid,))]
         for src in out["sources"]:
             src["evidence"] = json.loads(src["evidence"]) if src["evidence"] else {}
             src["thumbnail_url"] = db.media_url(src["thumbnail_url"])
@@ -1232,6 +1281,67 @@ def get_place(pid: int, u=Depends(current_user)):
             out["owner"] = {"id": owner["id"], "display_name": owner["display_name"]}
             out["my_copy"] = friends.mine_matching(c, u["id"], p)
     return out
+
+
+@app.get("/api/places/{pid}/live")
+def place_live(pid: int, u=Depends(current_user)):
+    """Rating, opening hours, phone and website, fetched fresh from Google when the place is opened: Google's
+    terms don't allow keeping them. Empty for places that aren't Google's, or when the daily allowance is used."""
+    with db.session() as c:
+        p = _can_see_place(c, u["id"], pid)
+        if not p:
+            raise HTTPException(404, "Not found")
+        if p["provider"] != "google" or not p["provider_id"] or places.provider_name() != "google":
+            return {}
+        who = account.subject("user", str(u["id"]))
+        if account.over_limit(c, "live_user", who):
+            return {}
+        account.record(c, "live_user", who)
+    try:
+        return places.live_details(p["provider_id"])
+    except httpx.HTTPError:
+        return {}
+
+
+GOOGLE_PIN_DAYS = 25  # Google lets us keep a place's coordinates for 30 days; renew them before that
+
+
+def refresh_google_places(batch: int = 500) -> int:
+    """Renews the pins of Google places last checked GOOGLE_PIN_DAYS ago or more. Returns how many it renewed."""
+    if places.provider_name() != "google":
+        return 0
+    with db.session() as c:
+        due = c.execute(
+            "SELECT id, provider_id FROM places WHERE provider = 'google' AND provider_id != '' "
+            "AND COALESCE(provider_checked_at, created_at) < ? ORDER BY COALESCE(provider_checked_at, created_at) "
+            "LIMIT ?", (db.now() - GOOGLE_PIN_DAYS * DAY, batch)).fetchall()
+    done = 0
+    for row in due:
+        try:
+            fresh = places.refresh_location(row["provider_id"])
+        except httpx.HTTPError:
+            continue  # try again tomorrow
+        with db.session() as c:
+            if fresh:
+                lat, lng, address = fresh
+                c.execute("UPDATE places SET lat = ?, lng = ?, address = COALESCE(NULLIF(?, ''), address), "
+                          "provider_checked_at = ? WHERE id = ?", (lat, lng, address, db.now(), row["id"]))
+            else:
+                c.execute("UPDATE places SET provider_checked_at = ? WHERE id = ?", (db.now(), row["id"]))
+        done += 1
+    return done
+
+
+def _refresh_loop() -> None:
+    time.sleep(600)  # let the server settle after a deploy
+    while True:
+        try:
+            n = refresh_google_places()
+            if n:
+                log.info("renewed %d Google place pins", n)
+        except Exception:
+            log.exception("renewing Google place pins failed")
+        time.sleep(DAY)
 
 
 class PlacePatch(BaseModel):
@@ -1473,6 +1583,7 @@ def _start_background_work():
     importer.start_workers(process_source)
     reader.start(process_source)
     backup.start()
+    threading.Thread(target=_refresh_loop, name="google-pins", daemon=True).start()
 
 
 def _import_or_404(c, iid: int, uid: int):
@@ -1725,11 +1836,11 @@ def friend_places(uid: int, u=Depends(current_user)):
         if friends.status(c, u["id"], uid) != "friends":
             raise HTTPException(404, "Not found")
         rows = friends.visible_places(c, u["id"], uid)
-        mine = c.execute("SELECT * FROM places WHERE user_id = ?", (u["id"],)).fetchall()
+        mine = friends.MineIndex(c, u["id"])
         out = friends.public_places(c, rows)
         for r, d in zip(rows, out):
             d["mine"] = False
-            d["also_mine"] = any(friends.same_place(r, m) for m in mine)
+            d["also_mine"] = mine.has(r)
         lists = [{"id": r["id"], "title": r["title"], "emoji": r["emoji"], "count": r["n"]} for r in c.execute(
             "SELECT col.id, col.title, col.emoji, COUNT(ci.place_id) n FROM collections col "
             "JOIN collection_items ci ON ci.collection_id = col.id JOIN places p ON p.id = ci.place_id "
@@ -2177,6 +2288,18 @@ def chats_delete_all(u=Depends(current_user)):
         for r in c.execute("SELECT id FROM chats WHERE user_id = ?", (u["id"],)).fetchall():
             chat.delete_chat(c, r["id"])
     return Response(status_code=204)
+
+
+@app.get("/api/config")
+def config(authorization: str = Header(default="")):
+    """Settings the app picks up at launch and after signing in, so they can change without an app update. For
+    now, the map's tiles. A paid provider's key (Google's) goes only to signed-in people."""
+    token = _bearer(authorization)
+    signed_in = False
+    if token:
+        with db.session() as c:
+            signed_in = account.user_for_token(c, token) is not None
+    return {"map": maptiles.tiles(signed_in=signed_in)}
 
 
 @app.get("/api/health")

@@ -139,6 +139,12 @@ CREATE TABLE IF NOT EXISTS sessions (   -- one per sign-in with a password; the 
   created_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+CREATE TABLE IF NOT EXISTS share_keys (   -- lets a phone's share sheet save a link without opening the app
+  key_hash TEXT PRIMARY KEY,              -- sha256 of the phone's key; the key itself is never kept
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token TEXT NOT NULL,                    -- the sign-in that set it up: the key stops working when that does
+  created_at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS auth_codes (   -- emailed one-time codes (identity.py); only a keyed hash is kept
   email TEXT NOT NULL,
   purpose TEXT NOT NULL,                  -- verify | reset
@@ -248,6 +254,7 @@ _ADDED_COLUMNS = [
     ("places", "unsure", "INTEGER NOT NULL DEFAULT 0"),      # the pin is our best guess and wants a look
     ("chat_files", "bad", "INTEGER NOT NULL DEFAULT 0"),     # couldn't be read: never sent along again
     ("collections", "tone", "INTEGER"),    # which of the eight list colours it wears (see next_tone)
+    ("places", "provider_checked_at", "REAL"),  # when a Google place's pin was last renewed (kept 30 days at most)
 ]
 
 _INDEXES = [
@@ -282,6 +289,11 @@ def init() -> None:
             c.execute(sql)
         for r in c.execute("SELECT id, owner_id FROM collections WHERE tone IS NULL ORDER BY id").fetchall():
             c.execute("UPDATE collections SET tone = ? WHERE id = ?", (next_tone(c, r["owner_id"]), r["id"]))
+        # Google's terms don't let us keep a place's rating, hours, phone or website: the app fetches them live.
+        c.execute("UPDATE places SET rating = NULL, rating_count = NULL, price_level = '', website = '', phone = '', "
+                  "opening_hours = '[]' WHERE provider = 'google' AND (rating IS NOT NULL OR rating_count IS NOT NULL OR "
+                  "COALESCE(price_level, '') != '' OR COALESCE(website, '') != '' OR COALESCE(phone, '') != '' OR "
+                  "COALESCE(opening_hours, '') NOT IN ('', '[]'))")
 
 
 def next_tone(c, owner_id: int) -> int:

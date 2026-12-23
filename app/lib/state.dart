@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
@@ -10,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'config.dart';
 import 'haptics.dart';
+import 'map_tiles.dart';
 import 'models.dart';
 import 'offline.dart';
 import 'photos.dart';
@@ -121,8 +123,11 @@ class AppState extends ChangeNotifier {
       offline: offlineCopy,
     )..onReach = _reached;
     KeptPhoto.base = api.baseUrl;
+    // Android's share sheet saves links by itself and reads the address here (ShareWorker.kt)
+    await _prefs.setString(_shareServerKey, api.baseUrl);
     themeMode = ThemeMode.values[_prefs.getInt('theme') ?? 0];
     await Haptics.load(_prefs);
+    _rememberedTiles();
     if (signedIn) {
       _pendingRemoval.addAll(
         (_prefs.getStringList(_removalsKey) ?? []).map(int.parse),
@@ -132,7 +137,39 @@ class AppState extends ChangeNotifier {
     ready = true;
     notifyListeners();
     // The app is already on screen: catching up happens behind it.
-    if (signedIn) unawaited(refreshAll());
+    if (signedIn) {
+      unawaited(refreshAll());
+      unawaited(_fetchTiles());
+    }
+  }
+
+  static const _tilesKey = 'map_tiles';
+
+  /// Maps open the way they last looked, so a launch doesn't start on one map and jump to another.
+  void _rememberedTiles() {
+    final saved = _prefs.getString(_tilesKey);
+    if (saved == null || !signedIn) return;
+    try {
+      mapTiles.value = MapTiles.fromJson(jsonDecode(saved));
+    } catch (_) {
+      // an unreadable copy: Spotlist's own map until the server answers
+    }
+  }
+
+  /// Whether the server has another provider's map to show. Asked at launch and after signing in: a paid
+  /// provider's tiles are only given to signed-in people.
+  Future<void> _fetchTiles() async {
+    final was = session;
+    try {
+      final t = await api.mapTiles();
+      if (!_stillIn(was)) return;
+      mapTiles.value = t;
+      t == null
+          ? await _prefs.remove(_tilesKey)
+          : await _prefs.setString(_tilesKey, jsonEncode(t.toJson()));
+    } catch (_) {
+      // an older server, or no connection: the map stays as it is
+    }
   }
 
   /// Tests: an app that is already signed in, talking to [api].
@@ -201,7 +238,32 @@ class AppState extends ChangeNotifier {
     api.baseUrl = url.trim().replaceAll(RegExp(r'/+$'), '');
     KeptPhoto.base = api.baseUrl;
     await _prefs.setString('server', api.baseUrl);
+    await _prefs.setString(_shareServerKey, api.baseUrl);
     notifyListeners();
+  }
+
+  static const _shareServerKey = 'share_server';
+  static const _shareKeyKey = 'share_key';
+
+  /// iPhone: the share sheet's own key, which it sends along when it has to open Spotlist
+  /// (ios/ShareExtension/ShareViewController.swift). Once the server knows it, the share sheet saves links itself
+  /// and people stay in the app they were in. Kept on this phone and given again after each sign-in, since the
+  /// server lets it go when the sign-in that set it up ends.
+  Future<void> adoptShareKey(String key) async {
+    key = key.trim();
+    if (key.length < 16 || key.length > 100) return;
+    await _prefs.setString(_shareKeyKey, key);
+    await _sendShareKey();
+  }
+
+  Future<void> _sendShareKey() async {
+    final key = _prefs.getString(_shareKeyKey);
+    if (key == null || !signedIn) return;
+    try {
+      await api.setShareKey(key);
+    } catch (_) {
+      // Not this time: the share sheet opens Spotlist again, and that sends it.
+    }
   }
 
   bool get haptics => Haptics.enabled;
@@ -226,6 +288,8 @@ class AppState extends ChangeNotifier {
       rethrow;
     }
     await _prefs.setString('token', token);
+    unawaited(_sendShareKey());
+    unawaited(_fetchTiles());
     await refreshAll();
   }
 
@@ -285,6 +349,8 @@ class AppState extends ChangeNotifier {
   Future<void> _useToken(String token) async {
     api.token = token;
     await _prefs.setString('token', token);
+    unawaited(_sendShareKey());
+    unawaited(_fetchTiles());
     await refreshAll();
   }
 
@@ -414,6 +480,9 @@ class AppState extends ChangeNotifier {
     Toasts.hide();
     await _prefs.remove('token');
     await _prefs.remove(_removalsKey);
+    await _prefs.remove(_tilesKey);
+    mapTiles.value = null;
+    here = null;
     await api.offline.clear();
     unawaited(KeptPhoto.forgetAll());
     _reconnect?.cancel();
@@ -454,7 +523,21 @@ class AppState extends ChangeNotifier {
     // nothing loaded, or cut off last time: always worth another go
     final stale =
         DateTime.now().difference(_lastRefresh) >= const Duration(minutes: 1);
-    if (me == null || offline || loadError != null || stale) await refreshAll();
+    if (me == null || offline || loadError != null || stale) {
+      await refreshAll();
+      return;
+    }
+    // Back within the minute, perhaps from sharing a reel without leaving Instagram: one light look for links
+    // saved meanwhile, and the full refresh only if there are any.
+    final was = session;
+    try {
+      final now = await api.links();
+      if (!_stillIn(was)) return;
+      final known = {for (final l in links) l.id};
+      if (now.any((l) => !known.contains(l.id))) await refreshAll();
+    } catch (_) {
+      // the next look will catch up
+    }
   }
 
   /// The account every answer below belongs to: one that arrives after signing out is dropped.
@@ -854,7 +937,11 @@ class AppState extends ChangeNotifier {
     return p;
   }
 
+  /// Where this phone last said it was, for telling what "open now" means. Never kept.
+  (double, double)? here;
+
   Future<void> checkNearby(double lat, double lng) async {
+    here = (lat, lng);
     try {
       final near = await api.nearby(lat, lng);
       // once waved away, the same places don't come knocking again

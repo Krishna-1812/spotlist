@@ -4,7 +4,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 
+import 'map_tiles.dart';
 import 'models.dart';
 import 'offline.dart';
 
@@ -76,13 +78,23 @@ class Api {
   void Function(bool reached)? onReach;
 
   Api(this.baseUrl, {this.token, http.Client? client, OfflineCopy? offline})
-    : _http = client ?? http.Client(),
+    : _http =
+          client ??
+          // Idle connections are let go after 10 s, well before the server closes its side (75 s), so a request
+          // doesn't go out on a connection that is already dead.
+          IOClient(HttpClient()..idleTimeout = const Duration(seconds: 10)),
       offline = offline ?? OfflineCopy();
 
   Map<String, String> get _headers => {
     'Content-Type': 'application/json',
     if (token != null) 'Authorization': 'Bearer $token',
   };
+
+  /// Requests that can be sent twice without making two of anything.
+  static const _safeToRepeat = {'GET', 'HEAD', 'PUT', 'PATCH'};
+
+  static bool _dropped(Object e) =>
+      e is http.ClientException || e is SocketException || e is HttpException;
 
   Uri _u(String path, [Map<String, dynamic>? q]) {
     final query = q?.map((k, v) => MapEntry(k, v.toString()))
@@ -101,22 +113,34 @@ class Api {
     final uri = _u(path, query);
     final asked = token;
     final keep = method == 'GET' && !uri.hasQuery && OfflineCopy.keeps(path);
-    final req = http.Request(method, uri)..headers.addAll(_headers);
-    if (body != null) req.body = jsonEncode(body);
     late http.Response res;
-    try {
-      res = await http.Response.fromStream(await _http.send(req)).timeout(
-        // a read we have a copy of doesn't make anyone wait long for a dead connection
-        Duration(seconds: keep ? 12 : 30),
-      );
-    } catch (e) {
-      final problem = ApiException.from(e);
-      if (problem.status == 0) onReach?.call(false);
-      final copy = keep && problem.status == 0
-          ? await offline.read(path)
-          : null;
-      if (copy != null && token == asked) return jsonDecode(copy);
-      throw problem;
+    for (var attempt = 0; ; attempt++) {
+      final req = http.Request(method, uri)..headers.addAll(_headers);
+      if (body != null) req.body = jsonEncode(body);
+      try {
+        res = await _http
+            .send(req)
+            .then(http.Response.fromStream)
+            .timeout(
+              // a read we have a copy of doesn't make anyone wait long for a dead connection
+              Duration(seconds: keep ? 12 : 30),
+            );
+        break;
+      } catch (e) {
+        // A connection kept from an earlier request can turn out to be closed by the other end ("Connection
+        // closed before full header was received"). That isn't the person being offline, so a request that is
+        // safe to send twice goes again on a fresh connection before anything is said about it.
+        if (attempt < 2 && _safeToRepeat.contains(method) && _dropped(e)) {
+          continue;
+        }
+        final problem = ApiException.from(e);
+        if (problem.status == 0) onReach?.call(false);
+        final copy = keep && problem.status == 0
+            ? await offline.read(path)
+            : null;
+        if (copy != null && token == asked) return jsonDecode(copy);
+        throw problem;
+      }
     }
     onReach?.call(true);
     if (res.statusCode == 204) return null;
@@ -171,6 +195,10 @@ class Api {
           ))['token']
           as String;
   Future<void> signOutHere() => _send('POST', '/api/auth/signout');
+
+  /// Lets the iPhone share sheet, which can't read this app's sign-in, add links to this account with its own key.
+  Future<void> setShareKey(String key) =>
+      _send('PUT', '/api/me/share-key', body: {'key': key});
 
   /// What the sign-in page can offer right now (Google, emailed codes).
   Future<AuthOptions> authOptions() async =>
@@ -508,6 +536,17 @@ class Api {
   Future<void> removeFriend(int id) => _send('DELETE', '/api/friends/$id');
   Future<FriendMap> friendMap(int id) async =>
       FriendMap.fromJson(await _send('GET', '/api/friends/$id/places'));
+
+  /// Today's rating, hours, phone and website for a Google place. Empty for other places.
+  Future<LiveDetails> placeLive(int id) async =>
+      LiveDetails.fromJson(await _send('GET', '/api/places/$id/live'));
+
+  /// Another provider's map tiles, when the server has them to give; null for Spotlist's own map.
+  Future<MapTiles?> mapTiles() async {
+    final j = await _send('GET', '/api/config');
+    return j is Map ? MapTiles.fromJson(j['map']) : null;
+  }
+
   Future<List<FeedGroup>> feed() async =>
       ((await _send('GET', '/api/feed')) as List)
           .map((e) => FeedGroup.fromJson(e))

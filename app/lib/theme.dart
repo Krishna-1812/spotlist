@@ -83,6 +83,10 @@ Color dangerInk(BuildContext c) => Theme.of(c).brightness == Brightness.dark
     ? const Color(0xFFFF8A90)
     : const Color(0xFFC02F3A);
 
+/// Green words ("You saved this too") that read clearly on the page, by day and after dark.
+Color goodInk(BuildContext c) =>
+    Theme.of(c).brightness == Brightness.dark ? leaf : const Color(0xFF12704A);
+
 /// White or ink, whichever reads better on [fill].
 Color inkOn(Color fill) {
   final l = fill.computeLuminance();

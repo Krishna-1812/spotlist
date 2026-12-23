@@ -158,6 +158,19 @@ def normalize_url(url: str) -> str:
     u = urlparse(url)
     keep = [(k, v) for k, v in parse_qsl(u.query, keep_blank_values=True)
             if k.lower() not in _TRACKING_PARAMS and not k.lower().startswith("utm_")]
+    if classify(url) == "youtube":
+        # The app shares youtu.be/ID or youtube.com/shorts/ID, a browser www. or m.youtube.com/watch?v=ID: one video.
+        vid = dict(keep).get("v") if u.path == "/watch" else None
+        m = re.fullmatch(r"/(shorts|live|embed)/([A-Za-z0-9_-]{6,})/?", u.path)
+        if (u.hostname or "").lower() == "youtu.be":
+            vid = u.path.strip("/") or None
+        elif m:
+            vid = m.group(2)
+        if vid and re.fullmatch(r"[A-Za-z0-9_-]{6,}", vid):
+            rest = [(k, v) for k, v in keep if k != "v"]
+            if m and m.group(1) == "shorts":
+                return urlunparse(("https", "www.youtube.com", f"/shorts/{vid}", "", urlencode(rest), ""))
+            return urlunparse(("https", "www.youtube.com", "/watch", "", urlencode([("v", vid), *rest]), ""))
     return urlunparse(u._replace(query=urlencode(keep), fragment=""))
 
 

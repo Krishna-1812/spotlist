@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart' show Distance, LatLng;
 import 'package:provider/provider.dart';
 
 import '../album.dart' show Postmark;
 import '../api.dart';
 import '../haptics.dart';
+import '../hours.dart';
 import '../models.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -39,6 +43,8 @@ class PlaceDetail extends StatefulWidget {
 
 class _PlaceDetailState extends State<PlaceDetail> {
   Place? place;
+  LiveDetails _live = LiveDetails.none; // today's rating and hours, from Google
+  bool _askedLive = false;
   String? error;
   bool _stampNow = false; // just ticked "been": the ink mark lands with a thump
 
@@ -62,15 +68,32 @@ class _PlaceDetailState extends State<PlaceDetail> {
         place = p;
         error = null;
       });
+      unawaited(_loadLive(p));
     } catch (e) {
       if (mounted) setState(() => error = friendlyError(e));
+    }
+  }
+
+  /// Once per opening: each ask is a paid call.
+  Future<void> _loadLive(Place p) async {
+    if (p.provider != 'google' || _askedLive) return;
+    _askedLive = true;
+    try {
+      final live = await context.read<AppState>().api.placeLive(p.id);
+      if (mounted && !live.isEmpty) setState(() => _live = live);
+    } catch (_) {
+      // the page is whole without them
     }
   }
 
   Future<void> _movePin() async {
     final moved = await movePin(context, place!);
     if (moved == null || !mounted) return;
-    setState(() => place = moved.withDetailsOf(place!));
+    setState(() {
+      place = moved.withDetailsOf(place!);
+      _live = LiveDetails.none; // they were the old spot's
+      _askedLive = false;
+    });
     _load();
   }
 
@@ -126,9 +149,23 @@ class _PlaceDetailState extends State<PlaceDetail> {
     }
   }
 
+  /// Near enough to share the phone's clock. Otherwise the page says what today's hours are, not whether it's open.
+  static bool _nearMe(Place p, (double, double)? here) =>
+      here != null &&
+      p.hasLocation &&
+      const Distance()(LatLng(here.$1, here.$2), LatLng(p.lat!, p.lng!)) <
+          150000;
+
+  TextStyle _hourStyle(bool today) => TextStyle(
+    fontWeight: today ? FontWeight.w800 : FontWeight.w500,
+    color: Theme.of(
+      context,
+    ).colorScheme.onSurface.withValues(alpha: today ? 1 : 0.8),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final p = place;
+    final p = _live.isEmpty ? place : place?.copyWith(live: _live);
     if (p == null) {
       return ListView(
         controller: widget.scroll,
@@ -159,6 +196,12 @@ class _PlaceDetailState extends State<PlaceDetail> {
     final theme = Theme.of(context);
     final hint = theme.hintColor;
     final tc = typeColor(p.type);
+    final hours = openState(
+      p.openingHours,
+      DateTime.now(),
+      local: _nearMe(p, state.here),
+    );
+    final week = weekLines(p.openingHours, DateTime.now());
 
     // Optimistic: the button flips (with its feel and burst) the moment it's tapped; the server catches up, and a
     // failure puts it back.
@@ -230,7 +273,9 @@ class _PlaceDetailState extends State<PlaceDetail> {
                             style: display(27, weight: FontWeight.w800),
                           ),
                         ),
-                        if (p.rating != null || p.priceHint.isNotEmpty) ...[
+                        if (p.rating != null ||
+                            p.priceHint.isNotEmpty ||
+                            hours != null) ...[
                           const SizedBox(height: 10),
                           Wrap(
                             spacing: 6,
@@ -247,6 +292,18 @@ class _PlaceDetailState extends State<PlaceDetail> {
                                 Pill(
                                   p.priceHint,
                                   color: leaf,
+                                  textColor: theme.colorScheme.onSurface,
+                                ),
+                              if (hours != null)
+                                Pill(
+                                  '$hours',
+                                  icon: Icons.schedule_rounded,
+                                  color: switch (hours.kind) {
+                                    OpenKind.open => leaf,
+                                    OpenKind.closed => dangerInk(context),
+                                    OpenKind.unknown => hint,
+                                    _ => const Color(0xFFC9964F),
+                                  },
                                   textColor: theme.colorScheme.onSurface,
                                 ),
                             ],
@@ -450,18 +507,51 @@ class _PlaceDetailState extends State<PlaceDetail> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final h in p.openingHours)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2.5),
-                    child: Text(
-                      h,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurface.withValues(
-                          alpha: 0.8,
+                if (week != null)
+                  for (final (i, (day, times)) in week.$1.indexed)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2.5),
+                      // side by side, or the times under the day when text is large
+                      child: Flex(
+                        direction: bigText(context)
+                            ? Axis.vertical
+                            : Axis.horizontal,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: bigText(context)
+                            ? [
+                                Text(day, style: _hourStyle(i == week.$2)),
+                                Text(times, style: _hourStyle(i == week.$2)),
+                              ]
+                            : [
+                                SizedBox(
+                                  width: wordsRoom(context, 96),
+                                  child: Text(
+                                    day,
+                                    style: _hourStyle(i == week.$2),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    times,
+                                    style: _hourStyle(i == week.$2),
+                                  ),
+                                ),
+                              ],
+                      ),
+                    )
+                else
+                  for (final h in p.openingHours)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2.5),
+                      child: Text(
+                        h,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurface.withValues(
+                            alpha: 0.8,
+                          ),
                         ),
                       ),
                     ),
-                  ),
               ],
             ),
           ),
@@ -505,6 +595,7 @@ class _PlaceDetailState extends State<PlaceDetail> {
                       '',
                     ),
                     color: const Color(0xFF5A8DB8),
+                    lines: 1, // a long address has nowhere good to break
                     onTap: () => openUrl(context, p.website),
                   ),
                 if (p.phone.isNotEmpty)
@@ -515,6 +606,17 @@ class _PlaceDetailState extends State<PlaceDetail> {
                     onTap: () => openUrl(
                       context,
                       'tel:${p.phone.replaceAll(RegExp(r'[^0-9+]'), '')}',
+                    ),
+                  ),
+                if (!_live.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Rating, hours and contact details: Google Maps',
+                        style: TextStyle(color: hint, fontSize: 12),
+                      ),
                     ),
                   ),
                 if (p.mine)
@@ -802,11 +904,13 @@ class _DetailRow extends StatelessWidget {
   final String text;
   final Color color;
   final VoidCallback onTap;
+  final int lines;
   const _DetailRow({
     required this.icon,
     required this.text,
     required this.color,
     required this.onTap,
+    this.lines = 3,
   });
 
   @override
@@ -830,7 +934,7 @@ class _DetailRow extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              maxLines: 3,
+              maxLines: lines,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
@@ -866,6 +970,7 @@ class _FriendsSaveState extends State<_FriendsSave> {
     if (mine == null) return;
     Haptics.celebrate();
     s.refreshPlaces().catchError((_) {});
+    s.refreshFriends().catchError((_) {}); // the feed ticks it too
     toast(
       context,
       '${widget.place.name} is on your map now',

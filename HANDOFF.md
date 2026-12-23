@@ -70,7 +70,9 @@ The token is a workspace token: `railway whoami` and `railway list` answer "Unau
 signed in to the shared account; to keep that login untouched, run token commands with `HOME` pointed at a scratch
 folder. `railway ssh` isn't set up (no SSH key), so fix data through the API, not a shell.
 
-Server variables set on Railway: `ANTHROPIC_API_KEY`, `APIFY_TOKEN`, `SPOTLIST_CONTACT_EMAIL`. Optional ones (all
+Server variables set on Railway: `ANTHROPIC_API_KEY`, `APIFY_TOKEN`, `SPOTLIST_CONTACT_EMAIL`. For Google Play:
+`SPOTLIST_ADMINS` (usernames who may open `/admin` and act on reports), `SPOTLIST_PLAY_URL` (store address for invite
+pages, once public), `SPOTLIST_READING=official` (read posts only in ways the sites allow; off by default). Optional ones (all
 read in `backend/app/*.py`): spend limits `SPOTLIST_DIG_DAILY` (15/person), `SPOTLIST_DIG_DAILY_ALL` (300),
 `SPOTLIST_LINKS_DAILY` (100), `SPOTLIST_LINKS_DAILY_ALL` (1500), `SPOTLIST_CHAT_DAILY` (60/person),
 `SPOTLIST_CHAT_DAILY_ALL` (1500); reading speed `SPOTLIST_READERS` (6 at once) and `SPOTLIST_READS_AT_ONCE` (2 per
@@ -118,9 +120,10 @@ export JAVA_HOME=$HOME/spotlist/.toolchain/jdk/Contents/Home ANDROID_HOME=$HOME/
 
 | Task | Command |
 |---|---|
-| Server tests (312) | `cd ~/spotlist/backend && uv run pytest -q` |
+| Server tests (332) | `cd ~/spotlist/backend && uv run pytest -q` |
 | Server locally | `cd ~/spotlist/backend && uv run uvicorn app.main:app --host 0.0.0.0 --port 8787 --env-file .env --reload` |
-| App checks | `cd ~/spotlist/app && flutter analyze` (baseline: 65 infos, 0 warnings/errors) and `flutter test` (241 pass) |
+| App checks | `cd ~/spotlist/app && flutter analyze` (baseline: 65 infos, 0 warnings/errors) and `flutter test` (398 pass; the layout half alone: `test/*fit*_test.dart`) |
+| Upload file for Google Play, built and checked (~5 min) | `bash ~/spotlist/app/tool/make_upload.sh` |
 | iPhone simulator build (~2 min) | `flutter build ios --simulator --debug --dart-define=SPOTLIST_SERVER=https://server-production-124c3b40.up.railway.app` then launch `app/build/ios/iphonesimulator/Runner.app` |
 | Android release APK (~4 min) | `flutter build apk --release --dart-define=SPOTLIST_SERVER=https://server-production-124c3b40.up.railway.app` |
 | Install on emulator | `$ANDROID_HOME/platform-tools/adb install -r build/app/outputs/flutter-apk/app-release.apk`, launch with `adb shell monkey -p app.spotlist.spotlist -c android.intent.category.LAUNCHER 1`, screenshot with `adb exec-out screencap -p > shot.png` |
@@ -129,7 +132,7 @@ Devices: iOS simulator "iPhone 17" (UDID `558287C2-2379-458E-8FD0-0B8BDD917F33`,
 `glide` (start: `$ANDROID_HOME/emulator/emulator -avd glide -no-boot-anim -gpu host -no-audio`). The emulator has the
 release-signed app, so debug APKs won't install over it: test with `--release`. It also has a screen lock now, so
 for a quick check make a blank AVD of your own instead (config.ini pointing at the same system image). App id `app.spotlist.spotlist`,
-version `1.2.0+6` (keep `appVersionLabel` in `lib/ui.dart` in step with `pubspec.yaml`).
+version `1.3.0+7` (keep `appVersionLabel` in `lib/ui.dart` in step with `pubspec.yaml`).
 
 Simulator driving tips: the debug build sits on the splash screen for ~20 s after launch; the first tap after a
 launch or screen change is often dropped (tap again, duration 0.2); screenshot or pause between typing and tapping
@@ -171,7 +174,14 @@ flow; the test fakes the share plugin and location there.
 
 ## 6. What is built (all live unless marked)
 
-**The other version's features, joined on 2026-12-23 on the branch `combined`. NOT live and NOT on any phone yet:**
+**Google Play version, 1.3.0 (7), 2026-12-23. NOT live, NOT on any phone, NOT pushed yet:** see `play-store/README.md`.
+- Terms, help, child safety and `/admin` pages (`legal.py`, `admin.py`, `safety.py`); reports and blocks tables.
+- App: agree box and `TermsGate` for older accounts, report and block (`lib/screens/safety.dart`), Blocked people.
+- Older app versions keep working with the new server: the terms are asked for by the app, not forced by the server.
+- Android: unused permissions removed, private backups, Android 16's back gesture, target kept at API 36.
+- Store pictures come from `app/tool/make_store_art.py`; `app/tool/check_upload.py` checks a finished .aab.
+
+**The other version's features, joined on 2026-12-23 on the branch `combined`. Live, and on the owner's phone (1.2.0), since the same day:**
 - Sharing a link saves it without leaving the app you're in:
   - iPhone: the share card posts to `/api/share` with its own random key, shows a tick and closes. A free Apple ID has no
     App Groups, so the first share (and the first after signing out) can't be saved there: the card opens

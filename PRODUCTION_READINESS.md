@@ -1,7 +1,8 @@
 # Production readiness audit
 
 Done 2026-12-14 from a cloud session (no Mac, no real phones). Verdict: **ready for the friends test it is in now,
-with the server fixes below live since 2026-12-23. Not yet ready for strangers or the app stores**; section 4 lists what's left.
+with the server fixes below live since 2026-12-23.** Since 2026-12-23 there is also a Google Play version (1.3.0, build 7):
+section 5. Section 4 lists what is left before many strangers use it.
 
 ## 1. What was checked
 
@@ -76,8 +77,7 @@ on a blank Android 15 emulator (Home, map, sharing a link in, Back, lists). HAND
   volume backups or copy them elsewhere.
 - **Paid place search.** OpenStreetMap's free search is for light use only; real traffic breaks its rules and gets
   blocked. The map itself now comes from OpenFreeMap, which has no such limit.
-- **Release signing for stores:** Google Play needs the release key (keep the backup) and a Play listing; the App
-  Store needs the paid Apple Developer account, and Sign in with Apple if Google sign-in is switched on.
+- **App Store (later):** it needs the paid Apple Developer account, and Sign in with Apple if Google sign-in is switched on.
 
 **Should do**
 - Limit votes on public vote links per network address (anyone with the link can vote many times).
@@ -89,4 +89,27 @@ on a blank Android 15 emulator (Home, map, sharing a link in, Back, lists). HAND
 
 **Not checked from here:** WhatsApp's invite preview, a reel save with real Claude and Apify keys (CI has none),
 Google sign-in and emailed codes (switched off until set up), the year recap (hidden until next year), dark mode
-screens beyond what the device test passes through, iPads, landscape.
+screens beyond what the device test passes through. Tablets and sideways: layout tests only, no real device.
+
+## 5. Google Play (2026-12-23, version 1.3.0, build 7)
+
+Everything to upload or paste, with a step-by-step guide, is in `play-store/` (start with its README.md).
+
+| Google's rule | Where we stand |
+|---|---|
+| Made for Android 16 (API 36) | yes, kept at 36 on purpose: 37 brings a new location button rule |
+| 16 KB memory pages, 64-bit, signed .aab | yes, checked by `app/tool/check_upload.py` on the finished file |
+| Only the permissions it uses | internet, location (while in use), microphone; three unused ones removed |
+| Terms agreed to before making anything | a box to tick for new accounts, one page for older ones |
+| Report and block (people, lists, places, Ask answers) | built, with `/admin` to act on reports (needs `SPOTLIST_ADMINS`) |
+| Delete account in the app and on the web | yes |
+| Privacy page matches the data safety form | yes, answers in `play-store/FORMS.md` |
+| Phone backups | sign-in only, and to the cloud only when encrypted |
+| Any screen shape (Android 16 ignores the portrait lock on tablets) | 105 layout tests on a tablet and on its side |
+
+Tests on that version: 332 server, 398 app, and the full device test on a blank Android 15 emulator. The .aab was also
+installed the way Google Play does it (bundletool) and opened. Not done: a real Android phone, and sharing from the real
+Instagram and TikTok apps (step 5 of the guide).
+
+The runs on GitHub for commit 528daa5 failed for reasons of their own (their Android emulator went offline, their iPhone
+simulator never started), not because of the app.

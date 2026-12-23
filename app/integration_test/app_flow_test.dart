@@ -14,6 +14,7 @@ import 'package:geolocator_platform_interface/geolocator_platform_interface.dart
 import 'package:integration_test/integration_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spotlist/main.dart' as app;
+import 'package:spotlist/screens/safety.dart' show AgreeTick;
 
 // A Google Maps link with the place's name and pin in it, so it needs no redirect to read.
 const mapsLink =
@@ -113,6 +114,17 @@ void main() {
       await t.enterText(find.byType(TextField).last, 'CI Tester');
       await wait(t, 400);
       await shot(t, '04-name');
+      // Nobody gets an account without agreeing to the terms first.
+      await tapText(t, 'Start saving');
+      await waitFor(t, find.text('Tick the box to agree first'));
+      final box = find.descendant(
+        of: find.byType(AgreeTick),
+        matching: find.byType(Checkbox),
+      );
+      await t.ensureVisible(box.first);
+      await wait(t, 300);
+      await t.tap(box.first);
+      await wait(t, 600);
       await tapText(t, 'Start saving');
 
       await waitFor(

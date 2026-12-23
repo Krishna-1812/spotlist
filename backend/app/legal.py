@@ -115,7 +115,7 @@ def privacy(email: str = "", operator: str = "", google_places: bool = False, go
 <ul>
 <li><b>Anthropic</b> reads the text, cover pictures and screenshots of the posts you save to find the places in them, and suggests which of your lists a new save belongs in, so it sees the names of your lists. When you ask Spotlist a question, it gets your question, any photo or PDF you attach, the earlier messages in that chat, your saves with their notes, lists and ratings, the names of friends who added places to your shared lists, and your location if you allowed it, so it can answer. Under its terms for business customers, it does not train its models on this.</li>
 <li><b>Apify</b> fetches a post's public comments when the place is hidden there. It gets the post's link, nothing about you.</li>
-<li><b>{mapping}</b> turn place names and addresses into points on the map. They get the place name and area, nothing about you. When you search for a place yourself, they also get the rough part of the country you're in (to about 10 km), so nearby places come first.</li>
+<li>Place names and addresses are turned into points on the map by <b>{mapping}</b>, with the place name and area and nothing about you. When you search for a place yourself, that includes the rough part of the country you're in (to about 10 km), so nearby places come first.</li>
 <li>{tiles}</li>
 <li><b>Google</b> confirms who you are when you choose to continue with Google.</li>
 <li><b>Apple or Google</b> turn the questions you speak into text, through your phone's own speech service and under your phone's privacy terms. Spotlist never gets the recording.</li>
@@ -306,7 +306,7 @@ def delete_form(error: str = "", username: str = "", email: str = "") -> str:
 <h2>Without a password</h2>
 <p>For when you never set one, or you sign in with Google.</p>
 <ul>
-<li>In the app, go to <b>You</b>, open the settings, then choose <b>Delete account</b>.</li>
+<li>In the app, tap your picture, scroll to the end of <b>You</b> and choose <b>Delete account</b>.</li>
 {by_email}
 </ul>
 </section>

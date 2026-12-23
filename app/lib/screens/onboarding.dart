@@ -13,7 +13,7 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  final _pages = PageController();
+  var _pages = PageController();
   int page = 0;
   bool _auth = false; // showing the sign-in page
   bool _authSignIn = false; // opened from "Sign in" rather than "Get started"
@@ -41,6 +41,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     });
   }
 
+  /// Back to the welcome page they left, not to the first one under the last one's button.
+  void _closeAuth() {
+    final old = _pages;
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    setState(() {
+      _pages = PageController(initialPage: page);
+      _auth = false;
+    });
+  }
+
   @override
   void dispose() {
     _pages.dispose();
@@ -51,7 +61,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_auth,
     onPopInvokedWithResult: (popped, _) {
-      if (!popped && _auth) setState(() => _auth = false);
+      if (!popped && _auth) _closeAuth();
     },
     child: AnimatedSwitcher(
       duration: const Duration(milliseconds: 420),
@@ -70,7 +80,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               signIn: _authSignIn,
               onBack: () {
                 Haptics.select();
-                setState(() => _auth = false);
+                _closeAuth();
               },
             )
           : KeyedSubtree(key: const ValueKey('intro'), child: _intro(context)),

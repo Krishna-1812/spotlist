@@ -817,6 +817,7 @@ class _ModeSwitch extends StatelessWidget {
               child: AnimatedDefaultTextStyle(
                 duration: const Duration(milliseconds: 200),
                 style: TextStyle(
+                  fontFamily: bodyFont,
                   fontSize: 14.5,
                   fontWeight: FontWeight.w800,
                   color: on ? theme.colorScheme.onSurface : theme.hintColor,
@@ -1497,13 +1498,18 @@ class _SpotCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      spot.verdict,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.onSurface.withValues(
-                          alpha: 0.75,
+                    Flexible(
+                      child: Text(
+                        spot.verdict,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.fade,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: theme.colorScheme.onSurface.withValues(
+                            alpha: 0.75,
+                          ),
                         ),
                       ),
                     ),

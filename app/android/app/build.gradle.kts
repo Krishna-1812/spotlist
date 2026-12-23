@@ -27,7 +27,10 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        // Android 16, what Google Play asks for. Set here rather than left to Flutter: 37 brings new rules for
+        // location (from 27 January 2027 an app aimed at 37 has to use Android's own location button or explain
+        // itself), so moving up is a decision, not a side effect of updating Flutter.
+        targetSdk = 36
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`

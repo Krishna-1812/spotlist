@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show ImageByteFormat;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -186,11 +187,24 @@ void main() {
     'blocking': () => _Opens((c) => blockPerson(c, long)),
   };
 
-  const phones = {'small phone': Size(320, 568), 'phone': Size(393, 852)};
+  // Android ignores "portrait only" on tablets, unfolded phones and Chromebooks, so those can be any shape.
+  const phones = {
+    'small phone': Size(320, 568),
+    'phone': Size(393, 852),
+    'phone on its side': Size(852, 393),
+    'tablet': Size(800, 1280),
+    'tablet on its side': Size(1280, 800),
+  };
+
+  // SHOTS=<folder>: also keeps a picture of every screen as it opens, to look at.
+  final shots = Platform.environment['SHOTS'];
 
   for (final entry in screens.entries) {
     for (final phone in phones.entries) {
-      for (final size in [1.0, 1.35, 2.0]) {
+      for (final size
+          in phone.value.shortestSide > 700 || phone.value.width > 800
+              ? [1.0]
+              : [1.0, 1.35, 2.0]) {
         testWidgets('${entry.key}, ${phone.key}, text x$size', (t) async {
           t.view.physicalSize = phone.value * 3;
           t.view.devicePixelRatio = 3;
@@ -254,24 +268,40 @@ void main() {
           addTearDown(() => mapTiles.value = null);
 
           final night = size == 1.35;
+          final picture = GlobalKey();
           await t.pumpWidget(
             ChangeNotifierProvider.value(
               value: s,
-              child: MaterialApp(
-                theme: buildTheme(night ? Brightness.dark : Brightness.light),
-                builder: (context, child) => MediaQuery(
-                  data: MediaQuery.of(context).copyWith(
-                    textScaler: ReaderScaler.of(TextScaler.linear(size)),
-                    disableAnimations: true,
+              child: RepaintBoundary(
+                key: picture,
+                child: MaterialApp(
+                  theme: buildTheme(night ? Brightness.dark : Brightness.light),
+                  builder: (context, child) => MediaQuery(
+                    data: MediaQuery.of(context).copyWith(
+                      textScaler: ReaderScaler.of(TextScaler.linear(size)),
+                      disableAnimations: true,
+                    ),
+                    child: ToastHost(key: Toasts.host, child: child!),
                   ),
-                  child: ToastHost(key: Toasts.host, child: child!),
+                  home: entry.value(),
                 ),
-                home: entry.value(),
               ),
             ),
           );
           for (var i = 0; i < 8; i++) {
             await t.pump(const Duration(milliseconds: 250));
+          }
+          if (shots != null) {
+            final box =
+                picture.currentContext!.findRenderObject()!
+                    as RenderRepaintBoundary;
+            await t.runAsync(() async {
+              final image = await box.toImage();
+              final png = await image.toByteData(format: ImageByteFormat.png);
+              File(
+                '$shots/${entry.key}, ${phone.key}, $size.png',
+              ).writeAsBytesSync(png!.buffer.asUint8List());
+            });
           }
           readWords();
           // everything further down too

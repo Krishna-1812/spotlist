@@ -9,6 +9,9 @@ Everything to upload or paste is in this folder:
 | `FORMS.md` | The answer to every question Play Console asks. |
 | `icon-512.png`, `feature-graphic.png`, `screenshots/` | The store pictures. |
 
+Google renames and moves its menus now and then. If one isn't where this guide says, use the search box at the top of Play
+Console.
+
 Google's own waiting times decide when it's public: a new personal account has to run a test with 12 people for 14 days in
 a row first, and then Google reviews the app.
 

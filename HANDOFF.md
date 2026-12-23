@@ -26,7 +26,7 @@ the owner's own phone through a free Apple ID (no $99 developer account, on purp
 | `~/spotlist/.toolchain/` | Local Flutter SDK and JDK (4 GB). There is no system Java. |
 | `~/glide-re/` | Research notes on the app we studied. Reference only. |
 
-`~/spotlist` is a git repo, pushed on 2026-12-14 to the PRIVATE GitHub repo https://github.com/Krishna-1812/spotlist
+`~/spotlist` is a git repo, pushed on 2026-12-14 to the PUBLIC GitHub repo https://github.com/Krishna-1812/spotlist
 (branch `main`, small commits, authored Krishna Ladha). The owner's account also holds 14 unrelated repos: touch only
 this one. `.gitignore` keeps out the secrets in section 4, `dist/`, `.toolchain/` and all build output; the Android
 signing key (`key.properties`, `spotlist-release.jks`) is deliberately NOT in GitHub, so copy it by hand.
@@ -228,6 +228,13 @@ committed yet: the live code exists only on the owner's Mac until it is.**
 
 ## 9. Open items
 
+- **Two versions of Spotlist exist and need joining.** GitHub's `main` got 38 commits on 14 and 15 December from a cloud
+  session (a new bottom bar, stamp icons, saving from the share sheet without opening the app, Google place details and
+  map tiles). This Mac had last pulled at 01:13 IST on 15 December, so the 2026-12-22 redesign was built without them. It is on
+  the branch `mac-2026-12-22`, and it is what runs on the live server and the owner's iPhone. A trial merge clashes in about 200
+  places in 30 files, mostly `app/lib/screens`. Ask the owner which look leads before merging. Never force-push `main`,
+  and always `git fetch` and compare with `origin/main` before starting work or deploying.
+- **This Mac can't push**: its `gh` login (`ai-positon2`) only has read access. The owner has to sign in as Krishna-1812.
 - **Production readiness:** `PRODUCTION_READINESS.md` (audit of 2026-12-14) lists what was checked, fixed and is
   still left.
 - **Anthropic key**: the old one ran out of credit; the owner put a new one on Railway on 2026-12-22 and it works. The

@@ -228,16 +228,11 @@ class WebFind(BaseModel):
 
 
 def _image_block(url: str, http: httpx.Client) -> dict | None:
-    if not url:
+    got = extract.fetch_image(http, url) if url else None
+    if not got:
         return None
-    try:
-        r = http.get(url, follow_redirects=True)
-    except httpx.HTTPError:
-        return None
-    mt = r.headers.get("content-type", "").split(";")[0].strip()
-    if r.status_code != 200 or mt not in ("image/jpeg", "image/png", "image/webp", "image/gif") or len(r.content) > 5_000_000:
-        return None
-    return {"type": "image", "source": {"type": "base64", "media_type": mt, "data": base64.b64encode(r.content).decode()}}
+    mt, data = got
+    return {"type": "image", "source": {"type": "base64", "media_type": mt, "data": base64.b64encode(data).decode()}}
 
 
 def find_on_web(kind: str, url: str, content: "extract.Content", http: httpx.Client) -> WebFind | None:

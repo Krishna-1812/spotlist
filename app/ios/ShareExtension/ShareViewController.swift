@@ -15,7 +15,19 @@ import UniformTypeIdentifiers
 class ShareViewController: UIViewController {
     static let pasteboardType = "app.spotlist.share"
     static let keyPasteboardType = "app.spotlist.share-key"
-    private static let mint = UIColor(red: 0.071, green: 0.722, blue: 0.525, alpha: 1) // #12B886
+    // the app's own colours (lib/theme.dart): brandDeep and mintNight, on paper and midnight
+    private static let mint = dynamic(day: 0x087A5F, night: 0x4FD8AE)
+    private static let page = dynamic(day: 0xF4FAF7, night: 0x0D0E12)
+
+    private static func dynamic(day: Int, night: Int) -> UIColor {
+        UIColor { t in
+            let c = t.userInterfaceStyle == .dark ? night : day
+            return UIColor(
+                red: CGFloat((c >> 16) & 0xFF) / 255, green: CGFloat((c >> 8) & 0xFF) / 255,
+                blue: CGFloat(c & 0xFF) / 255, alpha: 1)
+        }
+    }
+
     private var handled = false
     private var finished = false
     private let status = UILabel()
@@ -26,7 +38,8 @@ class ShareViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = Self.page
+        view.tintColor = Self.mint
         let title = UILabel()
         title.text = "Spotlist"
         title.font = .systemFont(ofSize: 22, weight: .bold)
@@ -171,6 +184,9 @@ class ShareViewController: UIViewController {
         c.scheme = "spotlist"
         c.host = "share"
         c.queryItems = [URLQueryItem(name: "text", value: text), URLQueryItem(name: "key", value: shareKey)]
+        // URLComponents leaves "+" as it is, and the app reads "+" as a space: a Google Maps search would lose all
+        // but its first word.
+        c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         return c.url
     }
 

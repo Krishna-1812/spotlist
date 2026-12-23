@@ -278,8 +278,12 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> signUp(String displayName, String username) async {
-    final token = await api.register(displayName);
+  Future<void> signUp(
+    String displayName,
+    String username, {
+    bool agreed = false,
+  }) async {
+    final token = await api.register(displayName, agreed: agreed);
     api.token = token;
     try {
       if (username.isNotEmpty) await api.updateMe(username: username);
@@ -372,10 +376,36 @@ class AppState extends ChangeNotifier {
   Future<void> signUpWithEmail(
     String name,
     String email,
-    String password,
-  ) async => _useToken(
-    await api.signUpWithEmail(name, email, password, device: _deviceLabel()),
+    String password, {
+    bool agreed = false,
+  }) async => _useToken(
+    await api.signUpWithEmail(
+      name,
+      email,
+      password,
+      device: _deviceLabel(),
+      agreed: agreed,
+    ),
   );
+
+  /// Signed in to an account that hasn't said yes to the terms as they are today. Not asked while offline, when
+  /// the answer couldn't be sent and the saves on this phone should still open.
+  bool get mustAgree => signedIn && !offline && me?.agreed == false;
+
+  Future<void> acceptTerms() async {
+    me = await api.acceptTerms();
+    notifyListeners();
+  }
+
+  /// Why this account can't be used any more, in the server's words. Null for everyone else.
+  String? suspended;
+
+  /// Blocks someone. They leave the friends list and the shared lists at once.
+  Future<void> block(int userId) async {
+    await api.block(userId);
+    refreshFriends().catchError((_) {});
+    refreshCollections().catchError((_) {});
+  }
 
   Future<void> resetPassword(
     String email,
@@ -494,6 +524,7 @@ class AppState extends ChangeNotifier {
     offline = false;
     loaded = false;
     loadError = null;
+    suspended = null;
     me = null;
     places = [];
     _pendingRemoval.clear();
@@ -557,6 +588,7 @@ class AppState extends ChangeNotifier {
         api.links(),
       ]);
       if (!_stillIn(was)) return;
+      suspended = null;
       me = results[0] as Me;
       places = _withoutPending(results[1] as List<Place>);
       countries = results[2] as List<CountryGroup>;
@@ -578,6 +610,8 @@ class AppState extends ChangeNotifier {
         Toasts.show('You were signed out. Sign in again to carry on.');
         return;
       }
+      // these are all this person's own things: only a suspended account is refused them
+      if (e.status == 403) suspended = e.message;
       loadError = e.message;
     }
     notifyListeners();

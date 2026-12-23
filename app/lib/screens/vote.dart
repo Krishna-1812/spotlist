@@ -12,6 +12,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
+import 'safety.dart';
 
 /// A title that fits the hour, so most votes need no typing.
 String suggestedVoteTitle(List<Place> picked) {
@@ -529,8 +530,24 @@ class _VoteScreenState extends State<VoteScreen> {
         actions: [
           if (p != null)
             PopupMenuButton<String>(
-              onSelected: (v) => v == 'delete' ? _delete() : null,
+              tooltip: 'More',
+              onSelected: (v) => v == 'delete'
+                  ? _delete()
+                  : showReport(
+                      context,
+                      Reported.vote,
+                      p.id,
+                      what: 'the names in this vote',
+                    ),
               itemBuilder: (_) => [
+                // anyone with the link can type a name
+                if (p.names.isNotEmpty)
+                  menuItem(
+                    context,
+                    'report',
+                    Icons.flag_rounded,
+                    'Report a name',
+                  ),
                 menuItem(
                   context,
                   'delete',

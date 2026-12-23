@@ -17,6 +17,7 @@ import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
 import 'place_sheet.dart';
+import 'safety.dart';
 
 // ------------------------------------------------------------------ avatar
 /// A round flat badge with someone's initial. Same colours as their add-me card.
@@ -424,41 +425,15 @@ class _RequestCardState extends State<_RequestCard> {
   Widget build(BuildContext context) {
     final f = widget.friend;
     final theme = Theme.of(context);
-    final answers = [
-      if (busy)
-        const Padding(
-          padding: EdgeInsets.all(12),
-          child: SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2.2),
-          ),
-        )
-      else ...[
-        IconButton(
-          tooltip: 'Not now',
-          onPressed: () => _answer(false),
-          icon: Icon(Icons.close_rounded, color: theme.hintColor),
-        ),
-        MainButton(
-          label: 'Accept',
-          expand: false,
-          height: 44,
-          onTap: () => _answer(true),
-        ),
-      ],
-    ];
-    final stacked = bigText(context);
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 5, 16, 5),
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: brand.withValues(alpha: 0.25)),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Row(
             children: [
@@ -488,13 +463,48 @@ class _RequestCardState extends State<_RequestCard> {
                   ],
                 ),
               ),
-              if (!stacked) ...answers,
+              PopupMenuButton<String>(
+                tooltip: 'More about ${f.person.first}',
+                enabled: !busy,
+                icon: Icon(Icons.more_horiz_rounded, color: theme.hintColor),
+                onSelected: (v) async {
+                  final s = context.read<AppState>();
+                  final gone = v == 'block'
+                      ? await blockPerson(context, f.person)
+                      : await showReport(
+                          context,
+                          Reported.person,
+                          f.id,
+                          what: f.name,
+                          person: f.person,
+                        );
+                  if (gone) s.refreshFriends().catchError((_) {});
+                },
+                itemBuilder: (_) => personMenu(context, f.person),
+              ),
             ],
           ),
-          if (stacked) ...[
-            const SizedBox(height: 8),
-            Row(mainAxisAlignment: MainAxisAlignment.end, children: answers),
-          ],
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: SoftButton(
+                  label: 'Not now',
+                  height: 46,
+                  onTap: busy ? null : () => _answer(false),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: MainButton(
+                  label: 'Accept',
+                  height: 46,
+                  busy: busy,
+                  onTap: () => _answer(true),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -1628,6 +1638,22 @@ class _FriendScreenState extends State<FriendScreen>
     _load();
   }
 
+  Future<void> _menu(String v) async {
+    final who = data?.friend.person;
+    if (who == null) return;
+    if (v == 'remove') return _unfriend();
+    final blocked = v == 'block'
+        ? await blockPerson(context, who)
+        : await showReport(
+            context,
+            Reported.person,
+            who.id,
+            what: who.displayName,
+            person: who,
+          );
+    if (blocked && mounted) Navigator.pop(context);
+  }
+
   Future<void> _unfriend() async {
     final d = data;
     if (d == null) return;
@@ -1724,15 +1750,15 @@ class _FriendScreenState extends State<FriendScreen>
                     Padding(
                       padding: const EdgeInsets.all(6),
                       child: PopupMenuButton<String>(
-                        onSelected: (v) => v == 'remove' ? _unfriend() : null,
+                        onSelected: _menu,
                         itemBuilder: (_) => [
                           menuItem(
                             context,
                             'remove',
                             Icons.person_remove_rounded,
                             'Remove ${d.friend.person.first}',
-                            danger: true,
                           ),
+                          ...personMenu(context, d.friend.person),
                         ],
                         child: const IgnorePointer(
                           child: _RoundIcon(

@@ -618,6 +618,7 @@ class Me {
   final String email; // signs in with the password; '' when none
   final bool emailVerified; // a code or Google proved the inbox
   final bool google; // can continue with Google
+  final bool agreed; // to the terms as they are today
   Me(
     this.id,
     this.displayName,
@@ -633,6 +634,7 @@ class Me {
     this.email = '',
     this.emailVerified = false,
     this.google = false,
+    this.agreed = true,
   });
 
   /// Can get back into this account from another phone.
@@ -652,6 +654,8 @@ class Me {
       shareChosen: j['share_chosen'] == true,
       hasPassword: j['has_password'] == true,
       email: _s(j['email']),
+      agreed:
+          j['terms_ok'] != false, // a server from before the terms says nothing
       emailVerified: j['email_verified'] == true,
       google: j['google'] == true,
     );
@@ -1215,12 +1219,14 @@ class ChatSummary {
 }
 
 class ChatMessage {
+  final int? id;
   final bool mine, voice, stopped;
   final String text;
   final List<ChatFile> files;
   final List<Place> places;
   final List<String> followups;
   const ChatMessage({
+    this.id,
     required this.mine,
     required this.text,
     this.voice = false,
@@ -1230,6 +1236,7 @@ class ChatMessage {
     this.followups = const [],
   });
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
+    id: j['id'] as int?,
     mine: j['role'] == 'user',
     text: (j['text'] as String?) ?? '',
     voice: j['voice'] == true,

@@ -13,6 +13,7 @@ import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
 import 'account.dart';
+import 'safety.dart';
 
 enum _Stage { choose, email, forgot, code, name }
 
@@ -36,6 +37,8 @@ class _AuthViewState extends State<AuthView> {
   final _newPassword = TextEditingController();
   bool busy = false;
   bool googleBusy = false;
+  bool agreed = false; // ticked "I'm 18 or older and I agree"
+  bool _missedTick = false;
   String? error;
 
   @override
@@ -70,6 +73,27 @@ class _AuthViewState extends State<AuthView> {
     Haptics.warning();
     setState(() => error = message);
   }
+
+  /// New accounts only: the box has to be ticked by the person. (Google's own new accounts are asked right after,
+  /// by the TermsGate, because until then nobody knows whether there is an account already.)
+  bool _askToAgree() {
+    if (agreed) return true;
+    setState(() => _missedTick = true);
+    _fail('Tick the box to agree first');
+    return false;
+  }
+
+  Widget _tick() => AgreeTick(
+    value: agreed,
+    wrong: _missedTick,
+    onChanged: busy
+        ? null
+        : (v) => setState(() {
+            agreed = v;
+            if (_missedTick) error = null;
+            _missedTick = false;
+          }),
+  );
 
   Future<void> _run(Future<void> Function() job) async {
     setState(() {
@@ -125,9 +149,10 @@ class _AuthViewState extends State<AuthView> {
     if (creating && _password.text.length < 8) {
       return _fail('Use at least 8 characters');
     }
+    if (creating && !_askToAgree()) return;
     await _run(() async {
       if (creating) {
-        await s.signUpWithEmail(name, email, _password.text);
+        await s.signUpWithEmail(name, email, _password.text, agreed: agreed);
       } else {
         await s.signIn(email, _password.text);
       }
@@ -169,8 +194,9 @@ class _AuthViewState extends State<AuthView> {
   Future<void> _skip() async {
     final name = _name.text.trim();
     if (name.isEmpty) return _fail('Tell us your name');
+    if (!_askToAgree()) return;
     await _run(() async {
-      await context.read<AppState>().signUp(name, '');
+      await context.read<AppState>().signUp(name, '', agreed: agreed);
       Haptics.celebrate();
     });
   }
@@ -364,7 +390,6 @@ class _AuthViewState extends State<AuthView> {
   }
 
   Widget _chooseStage(ThemeData theme) {
-    final s = context.read<AppState>();
     // Only once the server has Google's client IDs (SIGN_IN_SETUP.md); until then the button could only say no.
     final google = context.select<AppState, bool>((s) => s.googleReady);
     return Column(
@@ -395,33 +420,14 @@ class _AuthViewState extends State<AuthView> {
             },
           ),
         const SizedBox(height: 10),
-        Text.rich(
-          TextSpan(
-            text: 'By continuing you accept our ',
-            children: [
-              WidgetSpan(
-                alignment: PlaceholderAlignment.baseline,
-                baseline: TextBaseline.alphabetic,
-                child: GestureDetector(
-                  onTap: () =>
-                      openUrl(context, '${s.server}/privacy', inApp: true),
-                  child: Text(
-                    'privacy policy',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: theme.hintColor,
-                      fontWeight: FontWeight.w700,
-                      decoration: TextDecoration.underline,
-                      decorationColor: theme.hintColor.withValues(alpha: 0.5),
-                    ),
-                  ),
-                ),
-              ),
-              const TextSpan(text: '.'),
-            ],
+        TermsText(
+          before: 'Spotlist is for ages $minAge and up. Read our ',
+          align: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12.5,
+            height: 1.45,
+            color: theme.hintColor,
           ),
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12.5, color: theme.hintColor),
         ),
       ],
     );
@@ -530,8 +536,9 @@ class _AuthViewState extends State<AuthView> {
               style: TextStyle(color: theme.hintColor, fontSize: 13),
             ),
           ),
+        if (creating) ...[const SizedBox(height: 6), _tick()],
         errorLine(error),
-        const SizedBox(height: 18),
+        SizedBox(height: creating ? 12 : 18),
         MainButton(
           label: creating ? 'Create account' : 'Sign in',
           icon: creating ? Icons.arrow_forward_rounded : Icons.login_rounded,
@@ -664,7 +671,9 @@ class _AuthViewState extends State<AuthView> {
         text:
             'This account lives on this phone only. Add Google or an email later in You, and it follows you to a new phone.',
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 8),
+      _tick(),
+      const SizedBox(height: 10),
       MainButton(
         label: 'Start saving',
         icon: Icons.rocket_launch_rounded,

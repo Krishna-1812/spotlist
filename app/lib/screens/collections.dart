@@ -15,6 +15,7 @@ import '../ui.dart';
 import '../widgets.dart';
 import 'friends.dart' show Avatar;
 import 'place_sheet.dart';
+import 'safety.dart';
 import 'vote.dart';
 
 const _emojiChoices = [
@@ -478,6 +479,10 @@ class _CollectionScreenState extends State<CollectionScreen> {
       // a refresh that didn't get through leaves what's on screen alone
       if (c == null) {
         setState(() => error = friendlyError(e));
+      } else if (e is ApiException && e.status == 404) {
+        // deleted, or no longer ours to see (its owner was blocked): nothing to stay here for
+        context.read<AppState>().refreshCollections().catchError((_) {});
+        if (ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context);
       } else {
         toast(context, friendlyError(e), kind: ToastKind.bad);
       }
@@ -633,6 +638,18 @@ class _CollectionScreenState extends State<CollectionScreen> {
 
   Future<void> _menu(String v, Collection col, AppState s) async {
     if (v == 'people') return _people(col);
+    if (v == 'report') {
+      final owner = col.members.where((m) => m.role == 'owner').firstOrNull;
+      final blocked = await showReport(
+        context,
+        Reported.list,
+        col.id,
+        what: 'the list "${col.title}"',
+        person: owner == null ? null : PersonRef(owner.id, owner.displayName),
+      );
+      if (blocked && mounted) Navigator.pop(context); // it's gone for us now
+      return;
+    }
     if (v == 'rename') {
       final ctl = TextEditingController(text: col.title);
       final t = await showDialog<String>(
@@ -864,6 +881,13 @@ class _CollectionScreenState extends State<CollectionScreen> {
                             if (!col.isOwner)
                               menuItem(
                                 context,
+                                'report',
+                                Icons.flag_rounded,
+                                'Report list',
+                              ),
+                            if (!col.isOwner)
+                              menuItem(
+                                context,
                                 'leave',
                                 Icons.logout_rounded,
                                 'Leave list',
@@ -930,14 +954,16 @@ class _CollectionScreenState extends State<CollectionScreen> {
                               _Faces(members: col.members),
                               const SizedBox(width: 10),
                               Expanded(
-                                child: Text(
-                                  'With ${_names(col, s.me?.id)}',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 14,
+                                child: WholeWords(
+                                  child: Text(
+                                    'With ${_names(col, s.me?.id)}',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 14,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1214,6 +1240,23 @@ class _PeopleSheetState extends State<_PeopleSheet> {
     s.refreshCollections().catchError((_) {});
   }
 
+  Future<void> _about(Member m, String v) async {
+    if (v == 'out') return _remove(m);
+    final who = PersonRef(m.id, m.displayName);
+    final blocked = v == 'block'
+        ? await blockPerson(context, who)
+        : await showReport(
+            context,
+            Reported.person,
+            m.id,
+            what: m.displayName,
+            person: who,
+          );
+    if (!blocked || !mounted) return;
+    // blocking the person whose list this is takes it away from us: the page behind notices when it loads again
+    setState(() => people = people.where((x) => x.id != m.id).toList());
+  }
+
   Future<void> _reset() async {
     final ok = await _sure(
       'Make a new invite link?',
@@ -1273,13 +1316,15 @@ class _PeopleSheetState extends State<_PeopleSheet> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            m.id == me
-                                ? '${m.displayName} (you)'
-                                : m.displayName,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15.5,
+                          WholeWords(
+                            child: Text(
+                              m.id == me
+                                  ? '${m.displayName} (you)'
+                                  : m.displayName,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15.5,
+                              ),
                             ),
                           ),
                           Text(
@@ -1302,14 +1347,27 @@ class _PeopleSheetState extends State<_PeopleSheet> {
                           child: CircularProgressIndicator(strokeWidth: 2.2),
                         ),
                       )
-                    else if (owner && m.role != 'owner')
-                      IconButton(
-                        tooltip: 'Take ${m.displayName} out',
-                        onPressed: () => _remove(m),
+                    else if (m.id != me)
+                      PopupMenuButton<String>(
+                        tooltip: 'More about ${m.displayName}',
                         icon: Icon(
-                          Icons.person_remove_rounded,
+                          Icons.more_horiz_rounded,
                           color: theme.hintColor,
                         ),
+                        onSelected: (v) => _about(m, v),
+                        itemBuilder: (_) => [
+                          if (owner)
+                            menuItem(
+                              context,
+                              'out',
+                              Icons.person_remove_rounded,
+                              'Take out of this list',
+                            ),
+                          ...personMenu(
+                            context,
+                            PersonRef(m.id, m.displayName),
+                          ),
+                        ],
                       ),
                   ],
                 ),

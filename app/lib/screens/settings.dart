@@ -14,6 +14,7 @@ import 'collections.dart';
 import 'friends.dart';
 import 'import.dart';
 import 'rate.dart';
+import 'safety.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -279,6 +280,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onTap: () => showShareSettings(context),
               ),
               _Row(
+                icon: Icons.block_rounded,
+                color: const Color(0xFF64748B),
+                title: 'Blocked people',
+                subtitle: "They can't find, add or invite you",
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const BlockedScreen()),
+                ),
+              ),
+              _Row(
                 icon: Icons.sort_rounded,
                 color: const Color(0xFF3E9C86),
                 title: 'Sort saves into lists',
@@ -380,6 +391,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onTap: () => showAddFriends(context),
               ),
               _Row(
+                icon: Icons.support_rounded,
+                color: const Color(0xFF3E9C86),
+                title: 'Help',
+                subtitle: 'Fix something, report something or write to us',
+                onTap: () => openUrl(context, '${s.server}/help', inApp: true),
+              ),
+              _Row(
                 icon: Icons.lock_rounded,
                 color: const Color(0xFF64748B),
                 title: 'Privacy',
@@ -387,6 +405,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     'What we keep, what friends see, and how to delete it',
                 onTap: () =>
                     openUrl(context, '${s.server}/privacy', inApp: true),
+              ),
+              _Row(
+                icon: Icons.gavel_rounded,
+                color: const Color(0xFF64748B),
+                title: 'Terms and ground rules',
+                onTap: () => openUrl(context, '${s.server}/terms', inApp: true),
+              ),
+              _Row(
+                icon: Icons.child_care_rounded,
+                color: const Color(0xFF64748B),
+                title: 'Child safety',
+                onTap: () =>
+                    openUrl(context, '${s.server}/child-safety', inApp: true),
               ),
               _Row(
                 icon: Icons.description_rounded,

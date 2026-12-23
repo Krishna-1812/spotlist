@@ -21,10 +21,12 @@ import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
 import 'place_sheet.dart';
+import 'safety.dart';
 
 /// One turn of the conversation.
 class ChatTurn {
   final bool mine;
+  int? id; // the server's number for it, once it is saved
   String text;
   String status; // "Searching the web" while the answer is being looked up
   String error;
@@ -54,7 +56,8 @@ class ChatTurn {
       files = const [],
       followups = const [];
   ChatTurn.from(ChatMessage m)
-    : mine = m.mine,
+    : id = m.id,
+      mine = m.mine,
       text = m.text,
       status = '',
       error = '',
@@ -354,6 +357,7 @@ class _AskScreenState extends State<AskScreen> {
             Haptics.success();
             setState(() {
               if (ev['text'] is String) answer.text = ev['text'] as String;
+              answer.id = ev['id'] as int?;
               answer.places = ((ev['places'] as List?) ?? [])
                   .map((e) => Place.fromJson(Map<String, dynamic>.from(e)))
                   .toList();
@@ -1247,6 +1251,26 @@ class _AskScreenState extends State<AskScreen> {
     );
   }
 
+  Future<void> _report(ChatTurn t) async {
+    // One that was stopped halfway is saved without telling us its number: look it up by where it stands.
+    if (t.id == null) {
+      final chat = await guard(
+        context,
+        () => context.read<AppState>().api.chat(_session.id!),
+      );
+      if (chat == null || !mounted) return;
+      final fromEnd = _turns.length - _turns.indexOf(t);
+      final at = chat.messages.length - fromEnd;
+      if (at < 0 || chat.messages[at].mine) {
+        toast(context, "This answer wasn't kept, so there's nothing to report");
+        return;
+      }
+      t.id = chat.messages[at].id;
+      if (t.id == null) return;
+    }
+    await showReport(context, Reported.answer, t.id!, what: 'this answer');
+  }
+
   Widget _actions(ChatTurn t, bool last, ThemeData theme) {
     final speaking = _speaking == t;
     return Wrap(
@@ -1276,6 +1300,12 @@ class _AskScreenState extends State<AskScreen> {
             icon: Icons.refresh_rounded,
             tooltip: 'Answer again',
             onTap: _busy ? null : _again,
+          ),
+        if (_session.id != null)
+          _ActionIcon(
+            icon: Icons.outlined_flag_rounded,
+            tooltip: 'Report this answer',
+            onTap: _busy ? null : () => _report(t),
           ),
         if (t.places.length >= 2)
           Padding(

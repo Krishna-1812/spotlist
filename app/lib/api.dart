@@ -172,11 +172,12 @@ class Api {
   }
 
   // auth & profile
-  Future<String> register(String displayName) async =>
+  /// [agreed]: they ticked that they're old enough and accept the terms.
+  Future<String> register(String displayName, {bool agreed = false}) async =>
       (await _send(
             'POST',
             '/api/auth/register',
-            body: {'display_name': displayName},
+            body: {'display_name': displayName, 'accept_terms': agreed},
           ))['token']
           as String;
   Future<String> login(
@@ -210,11 +211,13 @@ class Api {
     String email,
     String password, {
     String device = '',
+    bool agreed = false,
   }) async =>
       (await _send(
             'POST',
             '/api/auth/signup',
             body: {
+              'accept_terms': agreed,
               'display_name': name,
               'email': email,
               'password': password,
@@ -294,6 +297,21 @@ class Api {
       ))['available'] ==
       true;
   Future<void> deleteAccount() => _send('DELETE', '/api/me');
+
+  // safety
+  Future<Me> acceptTerms() async =>
+      Me.fromJson(await _send('POST', '/api/me/terms'));
+  Future<List<PersonRef>> blocked() async => [
+    for (final p in await _send('GET', '/api/blocks') as List)
+      PersonRef.fromJson(Map<String, dynamic>.from(p)),
+  ];
+  Future<void> block(int userId) => _send('PUT', '/api/blocks/$userId');
+  Future<void> unblock(int userId) => _send('DELETE', '/api/blocks/$userId');
+  Future<void> report(String kind, int id, String reason, String note) => _send(
+    'POST',
+    '/api/reports',
+    body: {'kind': kind, 'id': id, 'reason': reason, 'note': note},
+  );
   Future<Map<String, dynamic>> health() async =>
       (await _send('GET', '/api/health')) as Map<String, dynamic>;
 

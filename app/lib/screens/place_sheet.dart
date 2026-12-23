@@ -17,6 +17,7 @@ import 'collections.dart';
 import 'friends.dart';
 import 'move_pin.dart';
 import 'rate.dart';
+import 'safety.dart';
 
 Future<void> showPlaceSheet(BuildContext context, int placeId) =>
     showModalBottomSheet(
@@ -740,6 +741,30 @@ class _PlaceDetailState extends State<PlaceDetail> {
               ),
           ],
         ],
+        if (!p.mine)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+            child: Center(
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: hint,
+                  minimumSize: const Size(48, 48),
+                ),
+                icon: const Icon(Icons.flag_outlined, size: 20),
+                label: const Text('Report this place'),
+                onPressed: () async {
+                  final blocked = await showReport(
+                    context,
+                    Reported.place,
+                    p.id,
+                    what: p.name,
+                    person: p.owner,
+                  );
+                  if (blocked && context.mounted) Navigator.pop(context);
+                },
+              ),
+            ),
+          ),
         if (p.mine)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),

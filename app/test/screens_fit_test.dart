@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spotlist/api.dart';
 import 'package:spotlist/haptics.dart';
 import 'package:spotlist/map_tiles.dart';
+import 'package:spotlist/models.dart';
 import 'package:spotlist/offline.dart';
 import 'package:spotlist/screens/account.dart';
 import 'package:spotlist/screens/add_link.dart';
@@ -26,6 +27,7 @@ import 'package:spotlist/screens/import.dart';
 import 'package:spotlist/screens/onboarding.dart';
 import 'package:spotlist/screens/place_sheet.dart';
 import 'package:spotlist/screens/rate.dart';
+import 'package:spotlist/screens/safety.dart';
 import 'package:spotlist/screens/search.dart';
 import 'package:spotlist/screens/settings.dart';
 import 'package:spotlist/screens/vote.dart';
@@ -100,6 +102,32 @@ void main() {
   (_demo['/api/places/$_googleId'] as Map)['provider'] = 'google';
   _demo['/api/places/$_googleId/live'] = _live;
 
+  // a list someone else made and shared
+  _demo['/api/collections/99'] = {
+    ..._demo['/api/collections/2'] as Map<String, dynamic>,
+    'id': 99,
+    'role': 'editor',
+    'members': [
+      {
+        'id': 7,
+        'display_name': 'Bartholomew Featherstonehaugh',
+        'username': 'bart',
+        'role': 'owner',
+      },
+      {
+        'id': 2,
+        'display_name': 'Maximiliana',
+        'username': 'demo_main',
+        'role': 'editor',
+      },
+    ],
+  };
+  _demo['/api/blocks'] = [
+    {'id': 7, 'display_name': 'Bartholomew Featherstonehaugh', 'username': 'b'},
+    {'id': 8, 'display_name': 'Zo', 'username': ''},
+  ];
+  const long = PersonRef(7, 'Bartholomew Featherstonehaugh');
+
   final screens = <String, Widget Function()>{
     'home': () => const HomeScreen(),
     'a list': () => const CollectionScreen(id: 2),
@@ -140,6 +168,22 @@ void main() {
     'join a list': () => _Opens((c) => showJoinDialog(c)),
     'password': () => _Opens((c) => showPasswordSheet(c)),
     'keep it safe': () => _Opens((c) => showSecureSheet(c)),
+    'a shared list': () => const CollectionScreen(id: 99),
+    'ground rules': () => const TermsGate(),
+    'on hold': () => const SuspendedScreen(),
+    'blocked people': () => const BlockedScreen(),
+    'reporting a person': () => _Opens(
+      (c) => showReport(
+        c,
+        Reported.person,
+        7,
+        what: long.displayName,
+        person: long,
+      ),
+    ),
+    'reporting an answer': () =>
+        _Opens((c) => showReport(c, Reported.answer, 1, what: 'this answer')),
+    'blocking': () => _Opens((c) => blockPerson(c, long)),
   };
 
   const phones = {'small phone': Size(320, 568), 'phone': Size(393, 852)};

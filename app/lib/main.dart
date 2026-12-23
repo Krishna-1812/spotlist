@@ -16,6 +16,7 @@ import 'screens/friends.dart';
 import 'screens/home.dart';
 import 'screens/import.dart';
 import 'screens/onboarding.dart';
+import 'screens/safety.dart';
 import 'share_inbox.dart';
 import 'state.dart';
 import 'theme.dart';
@@ -387,12 +388,26 @@ class _SpotlistAppState extends State<SpotlistApp> with WidgetsBindingObserver {
           ),
           child: ToastHost(
             key: Toasts.host,
-            child: child ?? const SizedBox.shrink(),
+            // over every page, so nothing (a shared link, an invite) gets around it
+            child: Stack(
+              children: [
+                ExcludeSemantics(
+                  excluding: s.mustAgree,
+                  child: ExcludeFocus(
+                    excluding: s.mustAgree,
+                    child: child ?? const SizedBox.shrink(),
+                  ),
+                ),
+                if (s.mustAgree) const Positioned.fill(child: TermsGate()),
+              ],
+            ),
           ),
         ),
       ),
       home: !s.ready
           ? const _Splash()
+          : s.signedIn && s.suspended != null
+          ? const SuspendedScreen()
           : s.signedIn
           ? const HomeScreen()
           : const OnboardingScreen(),

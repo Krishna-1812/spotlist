@@ -64,12 +64,14 @@ class SheetCard extends StatelessWidget {
               ),
               Text(title, style: display(28)),
               const SizedBox(height: 6),
-              Text(
-                subtitle,
-                style: TextStyle(
-                  color: theme.hintColor,
-                  fontWeight: FontWeight.w600,
-                  height: 1.35,
+              WholeWords(
+                child: Text(
+                  subtitle,
+                  style: TextStyle(
+                    color: theme.hintColor,
+                    fontWeight: FontWeight.w600,
+                    height: 1.35,
+                  ),
                 ),
               ),
               const SizedBox(height: 20),

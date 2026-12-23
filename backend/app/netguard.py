@@ -28,7 +28,7 @@ def _public(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
     return ip.is_global and not (ip.is_multicast or ip.is_reserved or ip.is_loopback or ip.is_link_local)
 
 
-def check(url: str, resolve=socket.getaddrinfo) -> None:
+def check(url: str, resolve=None) -> None:
     """Raises BlockedURL unless every address the URL's host resolves to is public."""
     p = urlparse(url)
     if p.scheme not in ("http", "https"):
@@ -53,7 +53,7 @@ def check(url: str, resolve=socket.getaddrinfo) -> None:
             raise BlockedURL(url, "private address")
         return
     try:
-        infos = resolve(host, port or (443 if p.scheme == "https" else 80), proto=socket.IPPROTO_TCP)
+        infos = (resolve or socket.getaddrinfo)(host, port or (443 if p.scheme == "https" else 80), proto=socket.IPPROTO_TCP)
     except (socket.gaierror, UnicodeError, OSError):
         raise BlockedURL(url, "unknown host") from None
     for info in infos:

@@ -61,9 +61,15 @@ def fallback_pick(places: list[dict]) -> tuple[str, str]:
     return (f"{city} {name}" if city else f"Saved {name}" if name != "Spots" else "Saved Spots"), emoji
 
 
+# A list other people are in is a shared thing: only a person decides what goes in it, never this file.
+_PRIVATE = ("NOT EXISTS (SELECT 1 FROM collection_members m WHERE m.collection_id = collections.id "
+            "AND m.user_id != collections.owner_id)")
+
+
 def _owned_lists(c, user_id: int) -> list[dict]:
     rows = c.execute(
-        "SELECT id, title, emoji, auto FROM collections WHERE owner_id = ? ORDER BY auto DESC, created_at DESC LIMIT ?",
+        f"SELECT id, title, emoji, auto FROM collections WHERE owner_id = ? AND {_PRIVATE} "
+        "ORDER BY auto DESC, created_at DESC LIMIT ?",
         (user_id, MAX_LISTS_SHOWN)).fetchall()
     out = []
     for r in rows:
@@ -126,19 +132,19 @@ def file_into(c, user_id: int, pick: dict, place_ids: list[int]) -> int | None:
         return None
     cid = pick.get("id")
     if cid is not None:
-        still = c.execute("SELECT 1 FROM collections WHERE id = ? AND owner_id = ?", (cid, user_id)).fetchone()
+        still = c.execute(f"SELECT 1 FROM collections WHERE id = ? AND owner_id = ? AND {_PRIVATE}", (cid, user_id)).fetchone()
         cid = cid if still else None
     if cid is None:
-        same = c.execute("SELECT id FROM collections WHERE owner_id = ? AND title = ? COLLATE NOCASE",
+        same = c.execute(f"SELECT id FROM collections WHERE owner_id = ? AND title = ? COLLATE NOCASE AND {_PRIVATE}",
                          (user_id, pick["title"])).fetchone()
         if same:
             cid = same["id"]
         else:
             cid = c.execute(
-                "INSERT INTO collections (owner_id, title, emoji, is_public, invite_code, created_at, auto) "
-                "VALUES (?,?,?,?,?,?,?)",
+                "INSERT INTO collections (owner_id, title, emoji, is_public, invite_code, created_at, auto, tone) "
+                "VALUES (?,?,?,?,?,?,?,?)",
                 (user_id, pick["title"], pick["emoji"], 0, secrets.token_urlsafe(8), db.now(),
-                 int(pick.get("auto", True)))).lastrowid
+                 int(pick.get("auto", True)), db.next_tone(c, user_id))).lastrowid
             c.execute("INSERT INTO collection_members VALUES (?,?,?,?)", (cid, user_id, "owner", db.now()))
     for pid in place_ids:
         c.execute("INSERT OR IGNORE INTO collection_items VALUES (?,?,?,?)", (cid, pid, user_id, db.now()))

@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from PIL import Image, ImageOps
 
 from . import db, extract
+from .places import name_key
 
 Image.MAX_IMAGE_PIXELS = 60_000_000  # refuse decompression bombs; real screenshots are far smaller
 
@@ -304,6 +305,37 @@ def store_image(c, user_id: int, raw: bytes) -> str:
     return token
 
 
+COVER_PX = 720
+
+
+def shrink_cover(raw: bytes) -> bytes | None:
+    """A post's cover as a small JPEG, or None when it isn't a picture we can use."""
+    try:
+        im = Image.open(io.BytesIO(raw))
+        if im.width * im.height > 50_000_000 or min(im.size) < 40:  # a bomb, or a tracking dot
+            return None
+        im.draft("RGB", (COVER_PX * 2, COVER_PX * 2))
+        im = ImageOps.exif_transpose(im)
+        if im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info:  # a logo on nothing: white, not black
+            im = im.convert("RGBA")
+            im = Image.alpha_composite(Image.new("RGBA", im.size, "white"), im)
+        im = im.convert("RGB")
+        im.thumbnail((COVER_PX, COVER_PX * 2), Image.LANCZOS)
+        out = io.BytesIO()
+        im.save(out, "JPEG", quality=82, optimize=True, progressive=True)
+        return out.getvalue()
+    except Exception:  # noqa: BLE001 - a cover is a nicety
+        return None
+
+
+def keep_picture(c, user_id: int, jpeg: bytes) -> str:
+    """Store a picture; returns its address on this server."""
+    token = secrets.token_urlsafe(18)
+    c.execute("INSERT INTO media (token, user_id, mime, data, created_at) VALUES (?,?,?,?,?)",
+              (token, user_id, "image/jpeg", jpeg, db.now()))
+    return f"/m/{token}.jpg"
+
+
 def load_image(token: str) -> bytes | None:
     with db.session() as c:
         r = c.execute("SELECT data FROM media WHERE token = ? AND mime LIKE 'image/%'", (token,)).fetchone()
@@ -337,14 +369,14 @@ def started_today(c, user_id: int) -> int:
 def create(c, user_id: int, kind: str, items: list[Item]) -> int:
     """A preview: the items staged, minus links already saved. Older unstarted previews are dropped."""
     for old in c.execute("SELECT id FROM imports WHERE user_id = ? AND status = 'preview'", (user_id,)).fetchall():
-        c.execute("DELETE FROM sources WHERE import_id = ? AND status = 'staged'", (old["id"],))
+        db.drop_sources(c, "import_id = ? AND status = 'staged'", (old["id"],))
         c.execute("DELETE FROM imports WHERE id = ?", (old["id"],))
-    have = {r[0] for r in c.execute("SELECT url FROM sources WHERE user_id = ? AND status IN ('done','processing','queued')",
-                                    (user_id,))}
+    have = {u for r in c.execute("SELECT url, alias FROM sources WHERE user_id = ? AND status IN ('done','processing','queued')",
+                                 (user_id,)) for u in r if u}
     fresh = [it for it in dedupe(items) if it.url not in have or it.hint.get("name")]
     if any(it.hint.get("name") for it in items):  # Maps items: already saved means the same place name
-        names = {r[0].casefold() for r in c.execute("SELECT name FROM places WHERE user_id = ?", (user_id,))}
-        fresh = [it for it in fresh if not it.hint.get("name") or it.hint["name"].casefold() not in names]
+        names = {name_key(r[0]) for r in c.execute("SELECT name FROM places WHERE user_id = ?", (user_id,))} - {""}
+        fresh = [it for it in fresh if not it.hint.get("name") or name_key(it.hint["name"]) not in names]
     already = len(dedupe(items)) - len(fresh)
     iid = c.execute("INSERT INTO imports (user_id, kind, status, already, created_at) VALUES (?,?,?,?,?)",
                     (user_id, kind, "preview", already, db.now())).lastrowid
@@ -356,7 +388,7 @@ def create(c, user_id: int, kind: str, items: list[Item]) -> int:
     return iid
 
 
-def add_screenshot(c, user_id: int, raw: bytes, base_url: str) -> int:
+def add_screenshot(c, user_id: int, raw: bytes) -> int:
     """Queue one screenshot, inside the person's current screenshot import (one per half hour of picking)."""
     token = store_image(c, user_id, raw)
     imp = c.execute("SELECT id FROM imports WHERE user_id = ? AND kind = 'screenshots' AND created_at > ? "
@@ -367,7 +399,7 @@ def add_screenshot(c, user_id: int, raw: bytes, base_url: str) -> int:
     c.execute("INSERT INTO sources (user_id, url, kind, status, created_at, import_id, thumbnail_url, title) "
               "VALUES (?,?,?,?,?,?,?,?)",
               (user_id, f"screenshot:{token}", "screenshot", "staged", db.now(), iid,
-               f"{base_url}/m/{token}.jpg", "Screenshot"))
+               f"/m/{token}.jpg", "Screenshot"))
     start(c, user_id, iid)
     return iid
 
@@ -411,17 +443,20 @@ def out(c, imp, *, detail: bool = False) -> dict:
     }
     d["places"] = c.execute(
         "SELECT COUNT(DISTINCT ps.place_id) FROM place_sources ps JOIN sources s ON s.id = ps.source_id "
+        "JOIN places p ON p.id = ps.place_id AND p.user_id = s.user_id "  # not friends' copies of them
         "WHERE s.import_id = ?", (imp["id"],)).fetchone()[0]
     d["lists"] = [{"title": r["list_hint"], "count": r["n"]} for r in c.execute(
         "SELECT list_hint, COUNT(*) n FROM sources WHERE import_id = ? AND list_hint IS NOT NULL "
         "GROUP BY list_hint ORDER BY n DESC LIMIT 30", (imp["id"],))]
     if detail:
-        d["recent"] = [db.place_row(r) for r in c.execute(
+        d["recent"] = db.own_places(c, c.execute(
             "SELECT p.* FROM places p JOIN place_sources ps ON ps.place_id = p.id JOIN sources s ON s.id = ps.source_id "
-            "WHERE s.import_id = ? GROUP BY p.id ORDER BY MAX(s.completed_at) DESC LIMIT 30", (imp["id"],))]
+            "AND s.user_id = p.user_id WHERE s.import_id = ? GROUP BY p.id ORDER BY MAX(s.completed_at) DESC LIMIT 30",
+            (imp["id"],)).fetchall())
         d["failures"] = [{"id": r["id"], "url": r["url"], "kind": r["kind"], "error": r["error"] or "",
-                          "title": r["title"] or "", "author": r["author"] or "", "thumbnail_url": r["thumbnail_url"] or "",
-                          "list": r["list_hint"] or ""}
+                          "title": r["title"] or "", "author": r["author"] or "",
+                          "thumbnail_url": db.media_url(r["thumbnail_url"]), "list": r["list_hint"] or "",
+                          "missed": json.loads(r["missed"] or "[]"), "retrying": r["retry_at"] is not None}
                          for r in c.execute("SELECT * FROM sources WHERE import_id = ? AND status = 'failed' "
                                             "ORDER BY completed_at DESC LIMIT 200", (imp["id"],))]
     return d
@@ -451,10 +486,12 @@ def pace_instagram() -> None:
 
 
 def claim_next() -> dict | None:
-    """Take the next waiting item, fairly: the person with the fewest items being read right now goes first."""
+    """Take the next waiting item, fairly: the person with the fewest items being read right now goes first.
+    While reading is down, only Maps items go ahead: the others stay in the queue instead of failing one by one."""
+    only = " AND s.kind = 'google_maps'" if extract.ai_problem() else ""
     with _lock, db.session() as c:
         r = c.execute(
-            "SELECT s.id, s.import_id, s.hint FROM sources s WHERE s.status = 'queued' ORDER BY "
+            f"SELECT s.id, s.import_id, s.hint FROM sources s WHERE s.status = 'queued'{only} ORDER BY "
             "(SELECT COUNT(*) FROM sources b WHERE b.user_id = s.user_id AND b.status = 'processing'), s.queued_at, "
             "s.created_at DESC, s.id LIMIT 1").fetchone()
         if not r:

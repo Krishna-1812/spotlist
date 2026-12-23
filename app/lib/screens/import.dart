@@ -38,15 +38,27 @@ class ImportScreen extends StatelessWidget {
       body: Stack(
         children: [
           SafeArea(
+            bottom: false,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                4,
+                20,
+                40 + MediaQuery.paddingOf(context).bottom,
+              ),
               children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: IconButton(
-                    tooltip: 'Back',
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.arrow_back_rounded),
+                Transform.translate(
+                  offset: const Offset(
+                    -16,
+                    0,
+                  ), // where every other screen has it
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: IconButton(
+                      tooltip: 'Back',
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -137,7 +149,7 @@ class ImportScreen extends StatelessWidget {
   }
 }
 
-/// Three tilted cards bobbing over each other: Instagram, Maps, a screenshot, all heading for your map.
+/// Three stamps bobbing over each other: Instagram, Maps, a screenshot, all heading for your map.
 class _HeroStack extends StatelessWidget {
   const _HeroStack();
 
@@ -155,36 +167,26 @@ class _HeroStack extends StatelessWidget {
       top: at.dy,
       child: Floaty(
         lift: lift,
-        child: Transform.rotate(
-          angle: angle,
-          child: Container(
-            width: 112,
-            height: 132,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: g,
-              borderRadius: BorderRadius.circular(26),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.18),
-                  blurRadius: 24,
-                  offset: const Offset(0, 12),
-                ),
-              ],
-            ),
+        child: Stamp(
+          size: 128,
+          tilt: angle,
+          elevation: 5,
+          color: g,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, color: Colors.white, size: 30),
-                const Spacer(),
+                Icon(icon, color: Colors.white, size: 38),
+                const SizedBox(height: 8),
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
                   child: Text(
                     label,
                     maxLines: 1,
+                    textScaler: TextScaler.noScaling,
                     style: display(
-                      15,
+                      14.5,
                       color: Colors.white,
                       weight: FontWeight.w800,
                     ),
@@ -208,24 +210,24 @@ class _HeroStack extends StatelessWidget {
                 _shotTone,
                 Icons.photo_library_rounded,
                 'Screenshots',
-                -0.16,
-                Offset(mid - 170, 26),
+                -9,
+                Offset(mid - 176, 30),
                 5,
               ),
               card(
                 _mapsTone,
                 Icons.place_rounded,
                 'Maps lists',
-                0.14,
-                Offset(mid + 58, 22),
+                8,
+                Offset(mid + 48, 26),
                 7,
               ),
               card(
                 _igTone,
                 Icons.bookmark_rounded,
                 'Saved reels',
-                -0.02,
-                Offset(mid - 56, 2),
+                -2,
+                Offset(mid - 64, 4),
                 9,
               ),
               Positioned(
@@ -235,7 +237,7 @@ class _HeroStack extends StatelessWidget {
                   width: 52,
                   height: 52,
                   decoration: BoxDecoration(
-                    color: brand,
+                    color: brandDeep,
                     shape: BoxShape.circle,
                     border: Border.all(color: Colors.white, width: 3),
                     boxShadow: [
@@ -247,7 +249,7 @@ class _HeroStack extends StatelessWidget {
                     ],
                   ),
                   child: const Icon(
-                    Icons.south_east_rounded,
+                    Icons.south_rounded,
                     color: Colors.white,
                     size: 26,
                   ),
@@ -297,33 +299,38 @@ class _SourceCard extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       scale: 0.98,
-      child: Glass(
+      child: Panel(
         padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
         child: Row(
           children: [
-            Container(
-              width: 54,
-              height: 54,
-              decoration: BoxDecoration(
-                color: g,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Icon(icon, color: Colors.white, size: 27),
+            Stamp(
+              size: 58,
+              tilt: source.index.isEven ? -4 : 3,
+              color: g,
+              frame: Colors.white.withValues(alpha: 0.55),
+              child: Icon(icon, color: Colors.white, size: 26),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: display(17.5, weight: FontWeight.w800)),
+                  WholeWords(
+                    child: Text(
+                      title,
+                      style: display(17.5, weight: FontWeight.w800),
+                    ),
+                  ),
                   const SizedBox(height: 3),
-                  Text(
-                    body,
-                    style: TextStyle(
-                      color: Theme.of(context).hintColor,
-                      fontSize: 13,
-                      height: 1.3,
-                      fontWeight: FontWeight.w500,
+                  WholeWords(
+                    child: Text(
+                      body,
+                      style: TextStyle(
+                        color: Theme.of(context).hintColor,
+                        fontSize: 13,
+                        height: 1.3,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                 ],
@@ -349,16 +356,21 @@ class _PastImport extends StatelessWidget {
     final status = job.running
         ? 'Reading · ${job.read} of ${job.inRun}'
         : job.paused
-        ? '${job.staged} waiting for tomorrow'
+        ? '${job.staged} waiting. Open to continue.'
         : '${job.places} ${job.places == 1 ? 'place' : 'places'} found';
     return Pressable(
       onTap: () => openImportProgress(context, job.id),
       scale: 0.98,
-      child: Glass(
+      child: Panel(
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            Text(job.emoji, style: const TextStyle(fontSize: 26)),
+            paperStamp(
+              job.emoji,
+              size: 46,
+              ink: nameColor(job.label),
+              tilt: stampTilt(job.id, max: 4),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -516,13 +528,11 @@ class _GuideSheetState extends State<_GuideSheet> {
           children: [
             Row(
               children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: g,
-                    borderRadius: BorderRadius.circular(15),
-                  ),
+                Stamp(
+                  size: 54,
+                  tilt: ig ? -4 : 3,
+                  color: g,
+                  frame: Colors.white.withValues(alpha: 0.55),
                   child: Icon(
                     ig ? Icons.bookmark_rounded : Icons.place_rounded,
                     color: Colors.white,
@@ -559,7 +569,7 @@ class _GuideSheetState extends State<_GuideSheet> {
               ),
             const SizedBox(height: 10),
             if (_sent != null)
-              Glass(
+              Panel(
                 padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -662,20 +672,24 @@ class _Step extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
+                WholeWords(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  body,
-                  style: TextStyle(
-                    color: Theme.of(context).hintColor,
-                    fontSize: 13,
-                    height: 1.35,
+                WholeWords(
+                  child: Text(
+                    body,
+                    style: TextStyle(
+                      color: Theme.of(context).hintColor,
+                      fontSize: 13,
+                      height: 1.35,
+                    ),
                   ),
                 ),
               ],
@@ -814,15 +828,15 @@ Future<void> pickScreenshots(BuildContext context) async {
     try {
       job = await s.api.importScreenshot(await x.readAsBytes());
       Haptics.tick();
-    } on ApiException catch (e) {
-      error = e.message;
-      if (e.status == 429 || e.status == 503) break;
+    } catch (e) {
+      error = friendlyError(e);
+      if (e is ApiException && (e.status == 429 || e.status == 503)) break;
     }
     progress.value = i + 1;
   }
   if (!context.mounted) return;
   Navigator.of(context, rootNavigator: true).pop();
-  if (error != null) toast(context, error);
+  if (error != null) toast(context, error, kind: ToastKind.bad);
   if (job != null) {
     s.trackImport(job);
     Haptics.success();
@@ -856,7 +870,7 @@ class _PreviewSheetState extends State<_PreviewSheet> {
     setState(() => busy = false);
     if (job == null) return;
     s.trackImport(job);
-    Haptics.celebrate();
+    job.running ? Haptics.celebrate() : Haptics.success();
     Navigator.pop(context);
     openImportProgress(context, job.id);
   }
@@ -942,18 +956,21 @@ class _PreviewSheetState extends State<_PreviewSheet> {
             ],
             if (!nothing) ...[
               const SizedBox(height: 16),
-              Glass(
+              Panel(
                 padding: const EdgeInsets.all(14),
                 child: Row(
                   children: [
-                    const Icon(Icons.schedule_rounded, color: brand),
+                    Icon(
+                      Icons.schedule_rounded,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         j.total > j.allowance
                             ? (j.allowance == 0
-                                  ? "You've used today's ${j.dailyLimit} imports. Start now and these wait for tomorrow."
-                                  : "We'll bring in $today today (about $minutes min) and the other ${j.total - today} tomorrow.")
+                                  ? "You've brought in today's ${j.dailyLimit} already. Keep these here, then open this import tomorrow and tap Continue."
+                                  : "We'll bring in $today now (about $minutes min). The other ${j.total - today} wait here: open this import tomorrow and tap Continue.")
                             : 'About $minutes min. You can leave the app: it keeps going.',
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
@@ -972,11 +989,13 @@ class _PreviewSheetState extends State<_PreviewSheet> {
             else
               MainButton(
                 label: j.allowance == 0
-                    ? 'Queue for tomorrow'
+                    ? 'Keep for tomorrow'
                     : 'Import $today ${today == 1 ? 'save' : 'saves'}',
-                icon: Icons.download_rounded,
+                icon: j.allowance == 0
+                    ? Icons.schedule_rounded
+                    : Icons.download_rounded,
                 busy: busy,
-                onTap: j.allowance == 0 ? () => Navigator.pop(context) : _start,
+                onTap: _start,
               ),
           ],
         ),
@@ -1042,8 +1061,9 @@ class _ImportProgressScreenState extends State<ImportProgressScreen> {
       }
       if (!j.running && !first) _timer?.cancel();
       if (first && !j.running) _timer?.cancel();
-    } on ApiException catch (e) {
-      if (mounted) setState(() => error = e.message);
+    } catch (e) {
+      // once something is on screen the next tick simply tries again
+      if (mounted && job == null) setState(() => error = friendlyError(e));
     }
   }
 
@@ -1117,6 +1137,16 @@ class _ImportProgressScreenState extends State<ImportProgressScreen> {
                       emoji: '📡',
                       title: "Couldn't load this import",
                       body: error!,
+                      action: SoftHug(
+                        child: SoftButton(
+                          label: 'Try again',
+                          icon: Icons.refresh_rounded,
+                          onTap: () {
+                            setState(() => error = null);
+                            _load(first: true);
+                          },
+                        ),
+                      ),
                     )
                   : const CircularProgressIndicator(color: brand),
             )
@@ -1161,7 +1191,7 @@ class _ImportProgressScreenState extends State<ImportProgressScreen> {
                     _StatTile(
                       value: j.places,
                       label: j.places == 1 ? 'place found' : 'places found',
-                      color: brand,
+                      color: theme.colorScheme.primary,
                     ),
                     const SizedBox(width: 10),
                     _StatTile(
@@ -1197,7 +1227,7 @@ class _ImportProgressScreenState extends State<ImportProgressScreen> {
                   Pressable(
                     scale: 0.98,
                     onTap: () => setState(() => _showFailures = !_showFailures),
-                    child: Glass(
+                    child: Panel(
                       padding: const EdgeInsets.all(14),
                       child: Row(
                         children: [
@@ -1327,7 +1357,7 @@ class _RingState extends State<_Ring> with SingleTickerProviderStateMixin {
             painter: _RingPainter(
               value: v,
               track: track,
-              spin: j.running ? _spin.value : null,
+              spin: j.running && !calm(context) ? _spin.value : null,
             ),
             child: Center(
               child: Column(
@@ -1429,13 +1459,15 @@ class _StatTile extends StatelessWidget {
             text: (n) => '$n',
           ),
           const SizedBox(height: 2),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: Theme.of(context).hintColor,
+          WholeWords(
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: Theme.of(context).hintColor,
+              ),
             ),
           ),
         ],
@@ -1471,21 +1503,7 @@ class _FailureRow extends StatelessWidget {
             child: SizedBox(
               width: 48,
               height: 48,
-              child: f.thumbnailUrl.isNotEmpty
-                  ? Image.network(
-                      f.thumbnailUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) =>
-                          Container(color: hint.withValues(alpha: 0.15)),
-                    )
-                  : Container(
-                      color: hint.withValues(alpha: 0.12),
-                      child: Icon(
-                        Icons.image_not_supported_rounded,
-                        color: hint,
-                        size: 20,
-                      ),
-                    ),
+              child: Cover(f.thumbnailUrl),
             ),
           ),
           const SizedBox(width: 12),
@@ -1511,9 +1529,9 @@ class _FailureRow extends StatelessWidget {
                   ),
                   Text(
                     f.error,
-                    maxLines: 2,
+                    maxLines: 4,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: hint, fontSize: 12, height: 1.3),
+                    style: TextStyle(color: hint, fontSize: 12.5, height: 1.3),
                   ),
                 ],
               ),

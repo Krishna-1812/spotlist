@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../album.dart' show Postmark;
 import '../api.dart';
 import '../haptics.dart';
 import '../models.dart';
@@ -10,6 +11,7 @@ import '../ui.dart';
 import '../widgets.dart';
 import 'collections.dart';
 import 'friends.dart';
+import 'move_pin.dart';
 import 'rate.dart';
 
 Future<void> showPlaceSheet(BuildContext context, int placeId) =>
@@ -43,16 +45,45 @@ class _PlaceDetailState extends State<PlaceDetail> {
   @override
   void initState() {
     super.initState();
+    // what the app already knows shows at once; the rest (sources, lists, friends) fills in behind it
+    place = context
+        .read<AppState>()
+        .places
+        .where((p) => p.id == widget.placeId)
+        .firstOrNull;
     _load();
   }
 
   Future<void> _load() async {
     try {
       final p = await context.read<AppState>().api.place(widget.placeId);
-      if (mounted) setState(() => place = p);
+      if (!mounted) return;
+      setState(() {
+        place = p;
+        error = null;
+      });
     } catch (e) {
       if (mounted) setState(() => error = friendlyError(e));
     }
+  }
+
+  Future<void> _movePin() async {
+    final moved = await movePin(context, place!);
+    if (moved == null || !mounted) return;
+    setState(() => place = moved.withDetailsOf(place!));
+    _load();
+  }
+
+  Future<void> _pinIsRight() async {
+    final p = place!;
+    final u = await guard(
+      context,
+      () => context.read<AppState>().confirmPin(p),
+    );
+    if (u == null || !mounted) return;
+    Haptics.success();
+    setState(() => place = u.withDetailsOf(p));
+    _load();
   }
 
   Future<void> _editNote() async {
@@ -65,7 +96,9 @@ class _PlaceDetailState extends State<PlaceDetail> {
         content: TextField(
           controller: ctl,
           autofocus: true,
-          maxLines: 5,
+          minLines: 3,
+          maxLines: 6,
+          textCapitalization: TextCapitalization.sentences,
           decoration: const InputDecoration(
             hintText: 'Add a note about this place',
           ),
@@ -82,23 +115,46 @@ class _PlaceDetailState extends State<PlaceDetail> {
         ],
       ),
     );
-    if (saved == null || !mounted) return;
+    if (saved == null || !mounted || saved.trim() == p.note) return;
     final u = await guard(
       context,
       () => context.read<AppState>().saveNote(p, saved.trim()),
     );
-    if (u != null) {
+    if (u != null && mounted) {
       Haptics.success();
-      _load();
+      setState(() => place = u.withDetailsOf(place!));
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (error != null) return Center(child: Text(error!));
     final p = place;
-    if (p == null)
-      return const Center(child: CircularProgressIndicator(color: brand));
+    if (p == null) {
+      return ListView(
+        controller: widget.scroll,
+        children: [
+          if (error == null)
+            const Padding(
+              padding: EdgeInsets.only(top: 80),
+              child: Center(child: CircularProgressIndicator(color: brand)),
+            )
+          else
+            EmptyState(
+              emoji: '📡',
+              title: "Couldn't open this place",
+              body: error!,
+              action: SoftButton(
+                label: 'Try again',
+                icon: Icons.refresh_rounded,
+                onTap: () {
+                  setState(() => error = null);
+                  _load();
+                },
+              ),
+            ),
+        ],
+      );
+    }
     final state = context.read<AppState>();
     final theme = Theme.of(context);
     final hint = theme.hintColor;
@@ -108,8 +164,7 @@ class _PlaceDetailState extends State<PlaceDetail> {
     // failure puts it back.
     Future<void> toggle({required bool like}) async {
       final before = place!;
-      final now = _merge(
-        before,
+      final now = before.copyWith(
         liked: like ? !before.liked : null,
         visited: like ? null : !before.visited,
       );
@@ -126,11 +181,14 @@ class _PlaceDetailState extends State<PlaceDetail> {
         context,
         () => like ? state.toggleLiked(before) : state.toggleVisited(before),
       );
-      if (mounted) setState(() => place = u != null ? _merge(u) : before);
+      if (!mounted) return;
+      setState(() => place = u?.withDetailsOf(place!) ?? before);
       // just went: ask how it was while it's fresh (skippable)
-      if (!like && u != null && u.visited && mounted) {
+      if (!like && u != null && u.visited) {
         final rated = await showRateSheet(context, u);
-        if (rated != null && mounted) setState(() => place = _merge(rated));
+        if (rated != null && mounted) {
+          setState(() => place = rated.withDetailsOf(place!));
+        }
       }
     }
 
@@ -138,22 +196,6 @@ class _PlaceDetailState extends State<PlaceDetail> {
       controller: widget.scroll,
       padding: const EdgeInsets.fromLTRB(0, 0, 0, 40),
       children: [
-        if (p.hasLocation)
-          FadeSlideIn(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Pressable(
-                scale: 0.98,
-                onTap: () => openUrl(context, mapsLinkFor(p)),
-                child: MiniMap(
-                  places: [p],
-                  height: 150,
-                  radius: BorderRadius.circular(24),
-                  zoom: 15.5,
-                ),
-              ),
-            ),
-          ),
         FadeSlideIn(
           index: 1,
           child: Padding(
@@ -163,58 +205,53 @@ class _PlaceDetailState extends State<PlaceDetail> {
               children: [
                 Ticket(
                   top: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      18,
-                      20,
-                      p.visited ? 84 : 18,
-                      18,
-                    ),
-                    child: Row(
+                    padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Stamp.type(
-                          context,
-                          type: p.type,
-                          emoji: p.emoji,
-                          size: 66,
+                        PlaceStamp(
+                          p,
+                          size: p.photo.isEmpty ? 92 : 124,
                           tilt: stampTilt(p.id, max: 5),
-                          elevation: 1.5,
+                          elevation: 2,
                         ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                p.typeLabel.toUpperCase(),
-                                style: tagStyle(context, color: tc),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                p.name,
-                                style: display(26, weight: FontWeight.w800),
-                              ),
-                              if (p.rating != null ||
-                                  p.priceHint.isNotEmpty) ...[
-                                const SizedBox(height: 9),
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
-                                  children: [
-                                    if (p.rating != null)
-                                      Pill(
-                                        '${p.rating!.toStringAsFixed(1)}${p.ratingCount != null ? ' · ${_compact(p.ratingCount!)}' : ''}',
-                                        icon: Icons.star_rounded,
-                                        color: const Color(0xFFC9964F),
-                                      ),
-                                    if (p.priceHint.isNotEmpty)
-                                      Pill(p.priceHint, color: leaf),
-                                  ],
-                                ),
-                              ],
-                            ],
+                        const SizedBox(height: 14),
+                        if (p.type != 'other') ...[
+                          Text(
+                            p.typeLabel.toUpperCase(),
+                            semanticsLabel: p.typeLabel,
+                            style: tagStyle(context, color: tc),
+                          ),
+                          const SizedBox(height: 4),
+                        ],
+                        WholeWords(
+                          child: Text(
+                            p.name,
+                            style: display(27, weight: FontWeight.w800),
                           ),
                         ),
+                        if (p.rating != null || p.priceHint.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              if (p.rating != null)
+                                Pill(
+                                  '${p.rating!.toStringAsFixed(1)}${p.ratingCount != null ? ' · ${_compact(p.ratingCount!)}' : ''}',
+                                  icon: Icons.star_rounded,
+                                  color: const Color(0xFFC9964F),
+                                  textColor: theme.colorScheme.onSurface,
+                                ),
+                              if (p.priceHint.isNotEmpty)
+                                Pill(
+                                  p.priceHint,
+                                  color: leaf,
+                                  textColor: theme.colorScheme.onSurface,
+                                ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -231,7 +268,8 @@ class _PlaceDetailState extends State<PlaceDetail> {
                               Expanded(
                                 child: Text(
                                   p.where.toUpperCase(),
-                                  maxLines: 1,
+                                  semanticsLabel: p.where,
+                                  maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: tagStyle(context),
                                 ),
@@ -241,46 +279,49 @@ class _PlaceDetailState extends State<PlaceDetail> {
                         if (p.mine) ...[
                           const SizedBox(height: 16),
                           Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              RoundAction(
-                                icon: p.liked
-                                    ? Icons.favorite_rounded
-                                    : Icons.favorite_border_rounded,
-                                label: p.liked ? 'Liked' : 'Like',
-                                active: p.liked,
-                                activeColor: rose,
-                                idleColor: theme.colorScheme.surface,
-                                feel: null,
-                                onTap: () => toggle(like: true),
-                              ),
-                              RoundAction(
-                                icon: p.visited
-                                    ? Icons.check_circle_rounded
-                                    : Icons.check_circle_outline_rounded,
-                                label: p.visited ? 'Been here' : 'Been?',
-                                active: p.visited,
-                                activeColor: leaf,
-                                idleColor: theme.colorScheme.surface,
-                                feel: null,
-                                onTap: () => toggle(like: false),
-                              ),
-                              RoundAction(
-                                icon: Icons.playlist_add_rounded,
-                                label: 'Add to list',
-                                idleColor: theme.colorScheme.surface,
-                                onTap: () async {
-                                  await showAddToListSheet(context, [p.id]);
-                                  _load();
-                                },
-                              ),
-                              RoundAction(
-                                icon: Icons.directions_rounded,
-                                label: 'Directions',
-                                active: true,
-                                activeColor: const Color(0xFF5A8DB8),
-                                onTap: () => openUrl(context, mapsLinkFor(p)),
-                              ),
+                              for (final action in [
+                                RoundAction(
+                                  icon: p.liked
+                                      ? Icons.favorite_rounded
+                                      : Icons.favorite_border_rounded,
+                                  label: p.liked ? 'Liked' : 'Like',
+                                  active: p.liked,
+                                  activeColor: rose,
+                                  idleColor: theme.colorScheme.surface,
+                                  feel: null,
+                                  onTap: () => toggle(like: true),
+                                ),
+                                RoundAction(
+                                  icon: p.visited
+                                      ? Icons.check_circle_rounded
+                                      : Icons.check_circle_outline_rounded,
+                                  label: p.visited ? 'Been here' : 'Been?',
+                                  active: p.visited,
+                                  activeColor: leaf,
+                                  idleColor: theme.colorScheme.surface,
+                                  feel: null,
+                                  onTap: () => toggle(like: false),
+                                ),
+                                RoundAction(
+                                  icon: Icons.playlist_add_rounded,
+                                  label: 'Add to list',
+                                  idleColor: theme.colorScheme.surface,
+                                  onTap: () async {
+                                    await showAddToListSheet(context, [p.id]);
+                                    if (mounted) _load();
+                                  },
+                                ),
+                                RoundAction(
+                                  icon: Icons.directions_rounded,
+                                  label: 'Directions',
+                                  active: true,
+                                  activeColor: const Color(0xFF4A7CA6),
+                                  onTap: () => openUrl(context, mapsLinkFor(p)),
+                                ),
+                              ])
+                                Expanded(child: action),
                             ],
                           ),
                         ],
@@ -288,10 +329,25 @@ class _PlaceDetailState extends State<PlaceDetail> {
                     ),
                   ),
                 ),
+                // postmarked the day it was saved, until "been here" is stamped in its place
+                if (p.mine && !p.visited)
+                  Positioned(
+                    right: 26,
+                    top: 34,
+                    child: ExcludeSemantics(
+                      child: Postmark(
+                        word: 'SAVED',
+                        at: p.createdAt,
+                        size: 84,
+                        paper: false,
+                        color: hint.withValues(alpha: 0.6),
+                      ),
+                    ),
+                  ),
                 if (p.visited)
                   Positioned(
-                    right: 12,
-                    top: 18,
+                    right: 16,
+                    top: 26,
                     child: RubberStamp(
                       key: ValueKey('been-${p.verdict}'),
                       text: p.verdict == 'loved' ? 'LOVED IT' : 'BEEN HERE',
@@ -304,6 +360,11 @@ class _PlaceDetailState extends State<PlaceDetail> {
             ),
           ),
         ),
+        if (p.mine && p.unsure)
+          FadeSlideIn(
+            index: 2,
+            child: _UnsurePin(onMove: _movePin, onRight: _pinIsRight),
+          ),
         const SizedBox(height: 18),
         if (!p.mine && p.owner != null)
           FadeSlideIn(
@@ -326,32 +387,16 @@ class _PlaceDetailState extends State<PlaceDetail> {
             index: 3,
             child: PlaceScoreCard(
               place: p,
-              onRated: (u) => setState(() => place = _merge(u)),
+              onRated: (u) => setState(() => place = u.withDetailsOf(place!)),
             ),
           ),
         ],
         if (p.summary.isNotEmpty)
           _Card(
             title: 'Why it was saved',
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 3.5,
-                  height: 44,
-                  margin: const EdgeInsets.only(right: 12, top: 2),
-                  decoration: BoxDecoration(
-                    color: brand,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    p.summary,
-                    style: const TextStyle(fontSize: 15.5, height: 1.5),
-                  ),
-                ),
-              ],
+            child: Text(
+              p.summary,
+              style: const TextStyle(fontSize: 15.5, height: 1.5),
             ),
           ),
         if (p.recommended.isNotEmpty)
@@ -420,12 +465,31 @@ class _PlaceDetailState extends State<PlaceDetail> {
               ],
             ),
           ),
-        if (p.address.isNotEmpty || p.website.isNotEmpty || p.phone.isNotEmpty)
+        if (p.hasLocation ||
+            p.address.isNotEmpty ||
+            p.website.isNotEmpty ||
+            p.phone.isNotEmpty ||
+            p.mine)
           _Card(
             title: 'Details',
             padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
             child: Column(
               children: [
+                if (p.hasLocation)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+                    child: Pressable(
+                      scale: 0.98,
+                      label: 'Open in maps',
+                      onTap: () => openUrl(context, mapsLinkFor(p)),
+                      child: MiniMap(
+                        places: [p],
+                        height: 140,
+                        radius: BorderRadius.circular(18),
+                        zoom: 15.5,
+                      ),
+                    ),
+                  ),
                 if (p.address.isNotEmpty)
                   _DetailRow(
                     icon: Icons.place_rounded,
@@ -448,7 +512,17 @@ class _PlaceDetailState extends State<PlaceDetail> {
                     icon: Icons.call_rounded,
                     text: p.phone,
                     color: leaf,
-                    onTap: () => openUrl(context, 'tel:${p.phone}'),
+                    onTap: () => openUrl(
+                      context,
+                      'tel:${p.phone.replaceAll(RegExp(r'[^0-9+]'), '')}',
+                    ),
+                  ),
+                if (p.mine)
+                  _DetailRow(
+                    icon: Icons.edit_location_alt_rounded,
+                    text: 'Wrong spot? Move this pin',
+                    color: hint,
+                    onTap: _movePin,
                   ),
               ],
             ),
@@ -461,21 +535,30 @@ class _PlaceDetailState extends State<PlaceDetail> {
               runSpacing: 8,
               children: [
                 for (final c in p.collections)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
+                  Pressable(
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => CollectionScreen(id: c.id),
+                      ),
                     ),
-                    decoration: BoxDecoration(
-                      color: nameColor('${c.id}${c.title}'),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Text(
-                      '${c.emoji} ${c.title}'.trim(),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13.5,
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      decoration: BoxDecoration(
+                        color: listColor(c.id, c.tone),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        '${c.emoji} ${c.title}'.trim(),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.5,
+                        ),
                       ),
                     ),
                   ),
@@ -505,27 +588,7 @@ class _PlaceDetailState extends State<PlaceDetail> {
                         child: SizedBox(
                           width: 48,
                           height: 60,
-                          child: src.thumbnailUrl.isEmpty
-                              ? Container(
-                                  decoration: const BoxDecoration(color: brand),
-                                  child: const Icon(
-                                    Icons.link_rounded,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : Image.network(
-                                  src.thumbnailUrl,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => Container(
-                                    decoration: const BoxDecoration(
-                                      color: brand,
-                                    ),
-                                    child: const Icon(
-                                      Icons.play_arrow_rounded,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
+                          child: Cover(src.thumbnailUrl),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -534,7 +597,12 @@ class _PlaceDetailState extends State<PlaceDetail> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              src.title.isNotEmpty ? src.title : src.url,
+                              src.title.isNotEmpty
+                                  ? src.title
+                                  : src.url.replaceFirst(
+                                      RegExp(r'^https?://(www\.)?'),
+                                      '',
+                                    ),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -575,12 +643,17 @@ class _PlaceDetailState extends State<PlaceDetail> {
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
             child: Center(
               child: TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: brandDeep),
+                style: TextButton.styleFrom(
+                  foregroundColor: theme.brightness == Brightness.dark
+                      ? const Color(0xFFFF8F8A)
+                      : const Color(0xFFC02F3A),
+                  minimumSize: const Size(48, 48),
+                ),
                 icon: const Icon(Icons.delete_outline_rounded),
                 label: const Text('Remove from my saves'),
                 onPressed: () {
                   Haptics.thud();
-                  state.removePlaceWithUndo(p, ScaffoldMessenger.of(context));
+                  state.removePlaceWithUndo(p);
                   Navigator.pop(context);
                 },
               ),
@@ -593,7 +666,6 @@ class _PlaceDetailState extends State<PlaceDetail> {
   static String _compact(int n) =>
       n >= 1000 ? '${(n / 1000).toStringAsFixed(n >= 10000 ? 0 : 1)}k' : '$n';
 
-  // PATCH returns the bare place; keep the detail-only fields we already have.
   static const _mon = [
     'JAN',
     'FEB',
@@ -614,40 +686,58 @@ class _PlaceDetailState extends State<PlaceDetail> {
         : DateTime.fromMillisecondsSinceEpoch((at * 1000).round());
     return '${d.day} ${_mon[d.month - 1]} ${d.year}';
   }
+}
 
-  Place _merge(Place u, {bool? liked, bool? visited}) {
-    final p = place!;
-    return Place(
-      id: u.id,
-      name: u.name,
-      type: u.type,
-      address: u.address,
-      city: u.city,
-      country: u.country,
-      countryCode: u.countryCode,
-      lat: u.lat,
-      lng: u.lng,
-      rating: u.rating,
-      ratingCount: u.ratingCount,
-      website: u.website,
-      phone: u.phone,
-      mapsUrl: u.mapsUrl,
-      summary: u.summary,
-      note: u.note,
-      openingHours: u.openingHours,
-      recommended: u.recommended,
-      priceHint: u.priceHint,
-      liked: liked ?? u.liked,
-      visited: visited ?? u.visited,
-      verdict: visited == false ? '' : u.verdict,
-      rank: visited == false ? null : u.rank,
-      visitedAt: u.visitedAt,
-      sources: p.sources,
-      collections: p.collections,
-      mine: p.mine,
-      friends: p.friends,
-      owner: p.owner,
-      myCopy: p.myCopy,
+/// "We're not certain this is the right spot": yes, or put it right.
+class _UnsurePin extends StatelessWidget {
+  final VoidCallback onMove, onRight;
+  const _UnsurePin({required this.onMove, required this.onRight});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget answer(String label, VoidCallback onTap) => TextButton(
+      style: TextButton.styleFrom(
+        minimumSize: const Size(48, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        shape: const StadiumBorder(),
+      ),
+      onPressed: onTap,
+      child: Text(label),
+    );
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFC9964F).withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Text('🤔', style: TextStyle(fontSize: 20)),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'This pin is our best guess. Is it in the right spot?',
+                  style: TextStyle(fontWeight: FontWeight.w600, height: 1.35),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              answer('Yes, it is', onRight),
+              answer('Move it', onMove),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -776,7 +866,11 @@ class _FriendsSaveState extends State<_FriendsSave> {
     if (mine == null) return;
     Haptics.celebrate();
     s.refreshPlaces().catchError((_) {});
-    toast(context, '${widget.place.name} is on your map now');
+    toast(
+      context,
+      '${widget.place.name} is on your map now',
+      kind: ToastKind.good,
+    );
     widget.onSaved();
   }
 
@@ -885,9 +979,10 @@ class _FriendsWhoSaved extends StatelessWidget {
           Row(
             children: [
               SizedBox(
-                width: 30.0 + 22 * (friends.length.clamp(1, 4) - 1),
+                width: 34.0 + 22 * (friends.length.clamp(1, 4) - 1),
                 height: 34,
                 child: Stack(
+                  clipBehavior: Clip.none, // the faces' soft shadow
                   children: [
                     for (final (i, f) in friends.take(4).indexed)
                       Positioned(
@@ -918,11 +1013,15 @@ class _FriendsWhoSaved extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
                 child: Row(
                   children: [
-                    Text(
-                      f.person.displayName,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    Expanded(
+                      child: Text(
+                        f.person.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     if (f.liked)
                       const Pill(
                         'Liked',

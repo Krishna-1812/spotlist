@@ -39,6 +39,7 @@ Future<Place?> showRateSheet(BuildContext context, Place place) {
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
+    showDragHandle: false,
     builder: (_) => _RateSheet(place: place),
   );
 }
@@ -129,50 +130,54 @@ class _RateSheetState extends State<_RateSheet> {
     final mq = MediaQuery.of(context);
     return Container(
       margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-      padding: EdgeInsets.fromLTRB(20, 10, 20, 16 + mq.padding.bottom),
+      constraints: BoxConstraints(maxHeight: mq.size.height * 0.9),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(32),
       ),
-      child: AnimatedSize(
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOutCubic,
-        alignment: Alignment.topCenter,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                margin: const EdgeInsets.only(bottom: 16),
-                width: 42,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: theme.hintColor.withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(3),
+      clipBehavior: Clip.antiAlias,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(20, 10, 20, 16 + mq.padding.bottom),
+        child: AnimatedSize(
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  width: 42,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: theme.hintColor.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
                 ),
               ),
-            ),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 280),
-              switchInCurve: Curves.easeOutCubic,
-              transitionBuilder: (w, a) => FadeTransition(
-                opacity: a,
-                child: SlideTransition(
-                  position: Tween(
-                    begin: const Offset(0.08, 0),
-                    end: Offset.zero,
-                  ).animate(a),
-                  child: w,
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 280),
+                switchInCurve: Curves.easeOutCubic,
+                transitionBuilder: (w, a) => FadeTransition(
+                  opacity: a,
+                  child: SlideTransition(
+                    position: Tween(
+                      begin: const Offset(0.08, 0),
+                      end: Offset.zero,
+                    ).animate(a),
+                    child: w,
+                  ),
                 ),
+                child: switch (stage) {
+                  _Stage.verdict => _verdictStep(theme),
+                  _Stage.compare => _compareStep(theme),
+                  _Stage.done => _doneStep(theme),
+                },
               ),
-              child: switch (stage) {
-                _Stage.verdict => _verdictStep(theme),
-                _Stage.compare => _compareStep(theme),
-                _Stage.done => _doneStep(theme),
-              },
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -184,8 +189,8 @@ class _RateSheetState extends State<_RateSheet> {
     children: [
       Row(
         children: [
-          TypeTile.of(widget.place, size: 48),
-          const SizedBox(width: 12),
+          PlaceStamp(widget.place, size: 62, tilt: -5),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,11 +202,13 @@ class _RateSheetState extends State<_RateSheet> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                Text(
-                  widget.place.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: display(24),
+                WholeWords(
+                  child: Text(
+                    widget.place.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: display(24),
+                  ),
                 ),
               ],
             ),
@@ -217,8 +224,11 @@ class _RateSheetState extends State<_RateSheet> {
             child: Pressable(
               onTap: () => _pick(v),
               child: Container(
-                height: 68,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
+                constraints: const BoxConstraints(minHeight: 68),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: v.color.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(22),
@@ -232,12 +242,14 @@ class _RateSheetState extends State<_RateSheet> {
                     Text(v.emoji, style: const TextStyle(fontSize: 32)),
                     const SizedBox(width: 14),
                     Expanded(
-                      child: Text(
-                        v.label,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 18,
-                          color: theme.colorScheme.onSurface,
+                      child: WholeWords(
+                        child: Text(
+                          v.label,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 18,
+                            color: theme.colorScheme.onSurface,
+                          ),
                         ),
                       ),
                     ),
@@ -248,7 +260,9 @@ class _RateSheetState extends State<_RateSheet> {
                           ? '4 to 7'
                           : '0 to 4',
                       style: TextStyle(
-                        color: v.color,
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.7,
+                        ),
                         fontWeight: FontWeight.w800,
                         fontSize: 13,
                       ),
@@ -277,9 +291,18 @@ class _RateSheetState extends State<_RateSheet> {
       children: [
         Text('Which did you like more?', style: display(26)),
         const SizedBox(height: 4),
-        Text(
-          'Both are ${v.short == 'not for me' ? 'in “not for me”' : v.short}. ${asked + 1} of about $rounds ${rounds == 1 ? 'pick' : 'picks'}.',
-          style: TextStyle(color: theme.hintColor, fontWeight: FontWeight.w600),
+        WholeWords(
+          child: Text(
+            '${switch (v.key) {
+              'loved' => 'You loved both',
+              'fine' => 'Both were fine',
+              _ => 'Neither was for you',
+            }}. Pick ${asked + 1} of about ${math.max(rounds, asked + 1)}.',
+            style: TextStyle(
+              color: theme.hintColor,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
         const SizedBox(height: 16),
         _ChoiceCard(
@@ -341,39 +364,73 @@ class _RateSheetState extends State<_RateSheet> {
     return Column(
       key: const ValueKey('done'),
       children: [
-        const SizedBox(height: 6),
-        TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: score),
-          duration: const Duration(milliseconds: 1100),
-          curve: Curves.easeOutCubic,
-          builder: (_, x, _) => Container(
-            width: 132,
-            height: 132,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: c,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.12),
-                  blurRadius: 28,
-                  offset: const Offset(0, 12),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+        const SizedBox(height: 10),
+        Semantics(
+          label: '${score.toStringAsFixed(1)} out of 10',
+          excludeSemantics: true,
+          child: SizedBox(
+            width: 210,
+            height: 168,
+            child: Stack(
+              clipBehavior: Clip.none,
               children: [
-                Text(
-                  x.toStringAsFixed(1),
-                  style: display(44, color: Colors.white),
+                Positioned(
+                  left: 14,
+                  top: 4,
+                  child: PlaceStamp(saved!, size: 142, tilt: -6, elevation: 5),
                 ),
-                Text(
-                  'out of 10',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.9),
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
+                // the score comes down on it like a postmark
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Thump(
+                    order: 1,
+                    child: Transform.rotate(
+                      angle: 0.12,
+                      child: Container(
+                        width: 98,
+                        height: 98,
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: c,
+                          border: Border.all(
+                            color: theme.colorScheme.surface,
+                            width: 4,
+                          ),
+                        ),
+                        child: Container(
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: inkOn(c).withValues(alpha: 0.55),
+                              width: 1.4,
+                            ),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                score.toStringAsFixed(1),
+                                textScaler: TextScaler.noScaling,
+                                style: display(32, color: inkOn(c), height: 1),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'OUT OF 10',
+                                textScaler: TextScaler.noScaling,
+                                style: tagStyle(
+                                  context,
+                                  color: inkOn(c),
+                                  size: 8.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -383,8 +440,9 @@ class _RateSheetState extends State<_RateSheet> {
         const SizedBox(height: 16),
         Text(
           rank == 1 && tier.length > 1 && v.key == 'loved'
-              ? 'Your new favourite! 🏆'
+              ? 'Your new favourite 🏆'
               : '${v.emoji} ${v.label}',
+          textAlign: TextAlign.center,
           style: display(24),
         ),
         const SizedBox(height: 4),
@@ -446,7 +504,7 @@ class _ChoiceCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            TypeTile.of(place, size: 54),
+            PlaceStamp(place, size: 62, tilt: stampTilt(place.id, max: 4)),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -455,20 +513,23 @@ class _ChoiceCard extends StatelessWidget {
                   if (tag != null)
                     Text(
                       tag!.toUpperCase(),
-                      style: TextStyle(
-                        color: color,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 11,
-                        letterSpacing: 0.8,
+                      style: tagStyle(
+                        context,
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.7,
+                        ),
+                        size: 10.5,
                       ),
                     ),
-                  Text(
-                    place.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 17,
+                  WholeWords(
+                    child: Text(
+                      place.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 17,
+                      ),
                     ),
                   ),
                   if (place.city.isNotEmpty)
@@ -571,16 +632,23 @@ class _ScoreBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = scoreColor(score);
     return Container(
-      width: 46,
-      height: 32,
-      alignment: Alignment.center,
+      constraints: const BoxConstraints(minWidth: 46, minHeight: 32),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: c.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(12),
+        color: c,
+        borderRadius: BorderRadius.circular(16),
       ),
-      child: Text(
-        score.toStringAsFixed(1),
-        style: TextStyle(color: c, fontWeight: FontWeight.w900, fontSize: 15),
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Text(
+          score.toStringAsFixed(1),
+          style: TextStyle(
+            color: inkOn(c),
+            fontWeight: FontWeight.w900,
+            fontSize: 15,
+          ),
+        ),
       ),
     );
   }
@@ -620,7 +688,13 @@ class PlaceScoreCard extends StatelessWidget {
             ),
             child: Row(
               children: [
-                const Text('😍 🙂 😕', style: TextStyle(fontSize: 20)),
+                const ExcludeSemantics(
+                  child: Text(
+                    '😍 🙂 😕',
+                    textScaler: TextScaler.noScaling,
+                    style: TextStyle(fontSize: 20),
+                  ),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -670,44 +744,57 @@ class PlaceScoreCard extends StatelessWidget {
             color: c.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(22),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Container(
-                width: 58,
-                height: 58,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: c),
-                child: Text(
-                  score.toStringAsFixed(1),
-                  style: display(21, color: Colors.white),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${v.emoji} ${v.label}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
-                      ),
+              Row(
+                children: [
+                  Container(
+                    width: 58,
+                    height: 58,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: c),
+                    child: Text(
+                      score.toStringAsFixed(1),
+                      textScaler: TextScaler.noScaling,
+                      style: display(21, color: inkOn(c)),
                     ),
-                    Text(
-                      tier.length == 1
-                          ? 'Your score out of 10'
-                          : '#$rank of ${tier.length} ${v.short} · see your ranking',
-                      style: TextStyle(
-                        color: theme.hintColor,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12.5,
-                      ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        WholeWords(
+                          child: Text(
+                            '${v.emoji} ${v.label}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                        WholeWords(
+                          child: Text(
+                            tier.length == 1
+                                ? 'Your score out of 10'
+                                : '#$rank of ${tier.length} ${v.short} · see your ranking',
+                            style: TextStyle(
+                              color: theme.hintColor,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  if (!bigText(context))
+                    TextButton(onPressed: rate, child: const Text('Re-rate')),
+                ],
               ),
-              TextButton(onPressed: rate, child: const Text('Re-rate')),
+              if (bigText(context))
+                TextButton(onPressed: rate, child: const Text('Re-rate')),
             ],
           ),
         ),

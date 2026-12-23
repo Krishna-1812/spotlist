@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../api.dart';
 import '../haptics.dart';
+import '../map_pins.dart';
 import '../models.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -26,7 +27,7 @@ class Avatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final g = nameColor('${person.id}${person.displayName}');
+    final g = personColor(person.id, person.displayName);
     return Container(
       width: size,
       height: size,
@@ -47,6 +48,7 @@ class Avatar extends StatelessWidget {
         alignment: Alignment.center,
         child: Text(
           person.initial,
+          textScaler: TextScaler.noScaling,
           style: display(
             size * 0.44,
             weight: FontWeight.w800,
@@ -91,6 +93,7 @@ Future<void> addFriendFromLink(BuildContext context, String code) async {
   await showModalBottomSheet(
     context: context,
     backgroundColor: Colors.transparent,
+    showDragHandle: false,
     builder: (_) => _NewFriendSheet(friend: r.friend, already: r.already),
   );
 }
@@ -171,6 +174,24 @@ void openFriend(BuildContext context, int id) {
 // ------------------------------------------------------------------ the Friends tab on home
 List<Widget> friendsTab(BuildContext context, AppState s) {
   final info = s.friendsInfo;
+  if (!s.friendsLoaded && (s.offline || s.friendsError != null)) {
+    return [
+      SliverToBoxAdapter(
+        child: EmptyState(
+          emoji: '📡',
+          title: "Couldn't load your friends",
+          body: s.friendsError ?? 'Check your connection, then try again.',
+          action: SoftHug(
+            child: SoftButton(
+              label: 'Try again',
+              icon: Icons.refresh_rounded,
+              onTap: () => s.refreshFriends().catchError((_) {}),
+            ),
+          ),
+        ),
+      ),
+    ];
+  }
   if (!s.friendsLoaded) {
     return const [
       SliverToBoxAdapter(
@@ -390,10 +411,11 @@ class _RequestCardState extends State<_RequestCard> {
       return true;
     });
     if (!mounted) return;
-    setState(() => busy = false);
+    // on a yes the card stays busy until the refreshed list replaces it
+    if (ok != true) setState(() => busy = false);
     if (ok == true) {
       yes ? Haptics.celebrate() : Haptics.tap();
-      await s.refreshFriends();
+      s.refreshFriends().catchError((_) {});
     }
   }
 
@@ -401,6 +423,31 @@ class _RequestCardState extends State<_RequestCard> {
   Widget build(BuildContext context) {
     final f = widget.friend;
     final theme = Theme.of(context);
+    final answers = [
+      if (busy)
+        const Padding(
+          padding: EdgeInsets.all(12),
+          child: SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2.2),
+          ),
+        )
+      else ...[
+        IconButton(
+          tooltip: 'Not now',
+          onPressed: () => _answer(false),
+          icon: Icon(Icons.close_rounded, color: theme.hintColor),
+        ),
+        MainButton(
+          label: 'Accept',
+          expand: false,
+          height: 44,
+          onTap: () => _answer(true),
+        ),
+      ],
+    ];
+    final stacked = bigText(context);
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 5, 16, 5),
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
@@ -409,55 +456,43 @@ class _RequestCardState extends State<_RequestCard> {
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: brand.withValues(alpha: 0.25)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Avatar(f.person, size: 48),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  f.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: display(17),
+          Row(
+            children: [
+              Avatar(f.person, size: 48),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      f.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: display(17),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'wants to swap maps',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: theme.hintColor,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'wants to swap maps',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: theme.hintColor,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (busy)
-            const Padding(
-              padding: EdgeInsets.all(12),
-              child: SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2.2),
               ),
-            )
-          else ...[
-            IconButton(
-              tooltip: 'Not now',
-              onPressed: () => _answer(false),
-              icon: Icon(Icons.close_rounded, color: theme.hintColor),
-            ),
-            MainButton(
-              label: 'Accept',
-              expand: false,
-              height: 40,
-              onTap: () => _answer(true),
-            ),
+              if (!stacked) ...answers,
+            ],
+          ),
+          if (stacked) ...[
+            const SizedBox(height: 8),
+            Row(mainAxisAlignment: MainAxisAlignment.end, children: answers),
           ],
         ],
       ),
@@ -481,9 +516,11 @@ class _PendingRow extends StatelessWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 4),
         leading: Opacity(opacity: 0.75, child: Avatar(friend.person, size: 40)),
-        title: Text(
-          friend.name,
-          style: const TextStyle(fontWeight: FontWeight.w700),
+        title: WholeWords(
+          child: Text(
+            friend.name,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
         ),
         subtitle: Text(
           friend.at == null
@@ -500,7 +537,7 @@ class _PendingRow extends StatelessWidget {
             });
             if (ok == true) {
               Haptics.tap();
-              await s.refreshFriends();
+              s.refreshFriends().catchError((_) {});
             }
           },
           child: const Text('Cancel'),
@@ -526,7 +563,7 @@ class _FriendRow extends StatelessWidget {
     }) => Pressable(
       onTap: onTap,
       child: SizedBox(
-        width: 76,
+        width: math.min(wordsRoom(context, 76), 132),
         child: Column(
           children: [
             top,
@@ -552,7 +589,7 @@ class _FriendRow extends StatelessWidget {
       ),
     );
     return SizedBox(
-      height: 118,
+      height: 84 + wordsRoom(context, 38),
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
@@ -569,9 +606,9 @@ class _FriendRow extends StatelessWidget {
                 ),
                 color: brand.withValues(alpha: 0.08),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.person_add_alt_1_rounded,
-                color: brandDeep,
+                color: theme.colorScheme.primary,
                 size: 24,
               ),
             ),
@@ -659,22 +696,26 @@ class _FeedCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: g.friend.first,
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          TextSpan(text: ' $what$where'),
-                        ],
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
-                        height: 1.3,
+                    child: WholeWords(
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: g.friend.first,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            TextSpan(text: ' $what$where'),
+                          ],
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                          height: 1.3,
+                        ),
                       ),
                     ),
                   ),
@@ -692,44 +733,39 @@ class _FeedCard extends StatelessWidget {
             ),
           ),
           SizedBox(
-            height: 46,
+            height: 92 + wordsRoom(context, 34),
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              clipBehavior: Clip.hardEdge,
+              padding: const EdgeInsets.fromLTRB(14, 2, 6, 12),
               children: [
                 for (final p in g.places)
                   Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.only(right: 12),
                     child: Pressable(
-                      onTap: () {
-                        Haptics.tap();
-                        showPlaceSheet(context, p.id);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(5, 4, 12, 4),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surface,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
+                      label: p.name,
+                      onTap: () => showPlaceSheet(context, p.id),
+                      child: SizedBox(
+                        width: 84,
+                        child: Column(
                           children: [
-                            Stamp.type(
-                              context,
-                              type: p.type,
-                              emoji: p.emoji,
-                              size: 28,
+                            PlaceStamp(
+                              p,
+                              size: 74,
+                              tilt: stampTilt(p.id, max: 3),
+                              elevation: 1.5,
                             ),
-                            const SizedBox(width: 7),
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 170),
+                            const SizedBox(height: 6),
+                            WholeWords(
                               child: Text(
                                 p.name,
-                                maxLines: 1,
+                                maxLines: 2,
+                                textAlign: TextAlign.center,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
-                                  fontSize: 13,
+                                  fontSize: 12.5,
+                                  height: 1.25,
                                 ),
                               ),
                             ),
@@ -739,13 +775,19 @@ class _FeedCard extends StatelessWidget {
                     ),
                   ),
                 if (g.count > g.places.length)
-                  Center(
-                    child: Text(
-                      '+${g.count - g.places.length} more',
-                      style: TextStyle(
-                        color: theme.hintColor,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
+                  Pressable(
+                    onTap: () => openFriend(context, g.friend.id),
+                    child: SizedBox(
+                      width: 72,
+                      child: Center(
+                        child: Text(
+                          '+${g.count - g.places.length} more',
+                          style: TextStyle(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -768,6 +810,7 @@ Future<void> showAddFriends(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
+    showDragHandle: false,
     builder: (_) => _AddFriendsSheet(focusUsername: focusUsername),
   );
 }
@@ -809,9 +852,9 @@ class _AddFriendsSheetState extends State<_AddFriendsSheet> {
       resultGood = true;
       name.clear();
       s.refreshFriends().catchError((_) {});
-    } on ApiException catch (e) {
+    } catch (e) {
       Haptics.error();
-      result = e.message;
+      result = friendlyError(e);
       resultGood = false;
     }
     if (mounted) setState(() => sending = false);
@@ -842,9 +885,14 @@ class _AddFriendsSheetState extends State<_AddFriendsSheet> {
     final code = await guard(context, s.api.resetFriendCode);
     if (code != null && mounted) {
       Haptics.success();
-      await s.refreshFriends();
-      if (mounted)
-        toast(context, 'New link ready. The old one no longer works.');
+      s.refreshFriends().catchError((_) {});
+      if (mounted) {
+        toast(
+          context,
+          'New link ready. The old one no longer works.',
+          kind: ToastKind.good,
+        );
+      }
     }
   }
 
@@ -901,7 +949,7 @@ class _AddFriendsSheetState extends State<_AddFriendsSheet> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: nameColor('${s.me?.id}${s.me?.displayName}'),
+                  color: personColor(s.me?.id, s.me?.displayName ?? ''),
                   borderRadius: BorderRadius.circular(24),
                 ),
                 child: Column(
@@ -970,7 +1018,11 @@ class _AddFriendsSheetState extends State<_AddFriendsSheet> {
                                       ClipboardData(text: link),
                                     );
                                     Haptics.success();
-                                    toast(context, 'Link copied');
+                                    toast(
+                                      context,
+                                      'Link copied',
+                                      kind: ToastKind.good,
+                                    );
                                   },
                           ),
                         ),
@@ -1059,7 +1111,8 @@ class _AddFriendsSheetState extends State<_AddFriendsSheet> {
                 ),
               ],
               const SizedBox(height: 16),
-              Row(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
                 children: [
                   TextButton.icon(
                     onPressed: () {
@@ -1069,7 +1122,6 @@ class _AddFriendsSheetState extends State<_AddFriendsSheet> {
                     icon: const Icon(Icons.visibility_rounded, size: 18),
                     label: const Text('What friends see'),
                   ),
-                  const Spacer(),
                   TextButton(
                     onPressed: () {
                       FocusManager.instance.primaryFocus?.unfocus();
@@ -1102,8 +1154,10 @@ class _WhiteButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Pressable(
     onTap: onTap,
+    label: label,
     child: Container(
-      height: 46,
+      constraints: const BoxConstraints(minHeight: 48),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: ghost ? Colors.white.withValues(alpha: 0.18) : Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -1113,11 +1167,16 @@ class _WhiteButton extends StatelessWidget {
         children: [
           Icon(icon, size: 18, color: ghost ? Colors.white : brandDeep),
           const SizedBox(width: 8),
-          Text(
-            label,
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              color: ghost ? Colors.white : brandDeep,
+          Flexible(
+            child: WholeWords(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: ghost ? Colors.white : brandDeep,
+                ),
+              ),
             ),
           ),
         ],
@@ -1133,6 +1192,7 @@ Future<void> showShareSettings(BuildContext context) {
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
+    showDragHandle: false,
     builder: (_) => const _ShareSettingsSheet(),
   );
 }
@@ -1199,104 +1259,108 @@ class _ShareSettingsSheetState extends State<_ShareSettingsSheet> {
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(32),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('What friends see', style: display(26)),
-          const SizedBox(height: 6),
-          Text(
-            'Only people you\'re friends with. Your notes and screenshots stay private either way.',
-            style: TextStyle(
-              color: theme.hintColor,
-              fontWeight: FontWeight.w600,
-              height: 1.35,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('What friends see', style: display(26)),
+            const SizedBox(height: 6),
+            Text(
+              'Only people you\'re friends with. Your notes and screenshots stay private either way.',
+              style: TextStyle(
+                color: theme.hintColor,
+                fontWeight: FontWeight.w600,
+                height: 1.35,
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
-          for (final (mode, emoji, title, body) in options)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Pressable(
-                onTap: saving == null ? () => _pick(mode) : null,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(22),
-                    color: mode == current
-                        ? brand.withValues(alpha: 0.10)
-                        : theme.colorScheme.surfaceContainerHighest.withValues(
-                            alpha: 0.5,
-                          ),
-                    border: Border.all(
-                      color: mode == current ? brand : Colors.transparent,
-                      width: 2,
+            const SizedBox(height: 16),
+            for (final (mode, emoji, title, body) in options)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Pressable(
+                  selected: mode == current,
+                  onTap: saving == null ? () => _pick(mode) : null,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(22),
+                      color: mode == current
+                          ? brand.withValues(alpha: 0.10)
+                          : theme.colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.5),
+                      border: Border.all(
+                        color: mode == current ? brand : Colors.transparent,
+                        width: 2,
+                      ),
                     ),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 46,
-                        height: 46,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surface,
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                        child: Text(
-                          emoji,
-                          style: const TextStyle(fontSize: 22),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              title,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 15.5,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              body,
-                              style: TextStyle(
-                                color: theme.hintColor,
-                                fontSize: 13,
-                                height: 1.3,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      if (saving == mode)
-                        const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2.2),
-                        )
-                      else
-                        AnimatedScale(
-                          scale: mode == current ? 1 : 0,
-                          duration: const Duration(milliseconds: 260),
-                          curve: Curves.easeOutBack,
-                          child: const Icon(
-                            Icons.check_circle_rounded,
-                            color: brand,
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 46,
+                          height: 46,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surface,
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                          child: Text(
+                            emoji,
+                            style: const TextStyle(fontSize: 22),
                           ),
                         ),
-                    ],
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              WholeWords(
+                                child: Text(
+                                  title,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15.5,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                body,
+                                style: TextStyle(
+                                  color: theme.hintColor,
+                                  fontSize: 13,
+                                  height: 1.3,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        if (saving == mode)
+                          const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2.2),
+                          )
+                        else
+                          AnimatedScale(
+                            scale: mode == current ? 1 : 0,
+                            duration: const Duration(milliseconds: 260),
+                            curve: Curves.easeOutBack,
+                            child: const Icon(
+                              Icons.check_circle_rounded,
+                              color: brand,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1310,13 +1374,21 @@ class FriendScreen extends StatefulWidget {
   State<FriendScreen> createState() => _FriendScreenState();
 }
 
-class _FriendScreenState extends State<FriendScreen> {
+class _FriendScreenState extends State<FriendScreen>
+    with TickerProviderStateMixin {
   FriendMap? data;
   String? error;
   int? listId; // null = everything
   int? selectedId;
   final map = MapController();
+  late final MapFlight _flight = MapFlight(map, this);
   bool _ready = false;
+
+  @override
+  void dispose() {
+    _flight.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -1325,22 +1397,30 @@ class _FriendScreenState extends State<FriendScreen> {
   }
 
   Future<void> _load() async {
+    final first = data == null;
     try {
       final d = await context.read<AppState>().api.friendMap(widget.friendId);
       if (!mounted) return;
       setState(() {
         data = d;
         error = null;
+        if (!d.lists.any((l) => l.id == listId)) listId = null;
       });
-      Haptics.drops(math.min(d.places.length, 6));
-      WidgetsBinding.instance.addPostFrameCallback((_) => _fit());
-    } on ApiException catch (e) {
-      if (mounted)
-        setState(
-          () => error = e.status == 404
-              ? "You're not friends anymore."
-              : e.message,
-        );
+      if (first) {
+        Haptics.drops(math.min(d.places.length, 6));
+        afterFrame(() => _fit(jump: true));
+      }
+    } catch (e) {
+      if (!mounted) return;
+      final gone = e is ApiException && e.status == 404;
+      if (first || gone) {
+        setState(() {
+          data = null;
+          error = gone ? "You're not friends any more." : friendlyError(e);
+        });
+      } else {
+        toast(context, friendlyError(e), kind: ToastKind.bad);
+      }
     }
   }
 
@@ -1352,29 +1432,33 @@ class _FriendScreenState extends State<FriendScreen> {
     return d.places.where((p) => ids.contains(p.id)).toList();
   }
 
-  void _fit() {
-    if (!_ready) return;
+  void _fit({bool jump = false, List<Place>? to}) {
+    if (!_ready || !mounted) return;
     final pts = [
-      for (final p in shown)
-        if (p.lat != null && p.lng != null) LatLng(p.lat!, p.lng!),
+      for (final p in to ?? shown)
+        if (p.hasLocation) LatLng(p.lat!, p.lng!),
     ];
     if (pts.isEmpty) return;
-    if (pts.length == 1) {
-      map.move(pts.first, 14);
-    } else {
-      map.fitCamera(
-        CameraFit.coordinates(
-          coordinates: pts,
-          padding: const EdgeInsets.fromLTRB(56, 150, 56, 50),
-          maxZoom: 15,
-        ),
-      );
+    final still = jump || calm(context);
+    final box = LatLngBounds.fromPoints(pts);
+    if (box.north == box.south && box.east == box.west) {
+      _flight.to(pts.first, to == null ? 14 : 17, jump: still);
+      return;
     }
-    // tiles can sit as a grey grid until the camera moves once (same as the home map)
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    final cam = CameraFit.coordinates(
+      coordinates: pts,
+      padding: const EdgeInsets.fromLTRB(56, 140, 56, 40),
+      maxZoom: 16,
+    ).fit(map.camera);
+    _flight.to(cam.center, cam.zoom, jump: still);
+  }
+
+  void _open(Place p) {
+    setState(() => selectedId = p.id);
+    showPlaceSheet(context, p.id).then((_) {
       if (!mounted) return;
-      final c = map.camera;
-      map.move(c.center, c.zoom + 0.0001);
+      setState(() => selectedId = null);
+      _load();
     });
   }
 
@@ -1383,8 +1467,8 @@ class _FriendScreenState extends State<FriendScreen> {
     final mine = await guard(context, () => s.api.copyPlace(p.id));
     if (mine == null || !mounted) return;
     Haptics.success();
-    await s.refreshPlaces();
-    if (mounted) toast(context, '${p.name} is on your map now');
+    s.refreshPlaces().catchError((_) {});
+    toast(context, '${p.name} is on your map now', kind: ToastKind.good);
     _load();
   }
 
@@ -1418,7 +1502,7 @@ class _FriendScreenState extends State<FriendScreen> {
     });
     if (done == true && mounted) {
       Haptics.thud();
-      await s.refreshFriends();
+      s.refreshFriends().catchError((_) {});
       if (mounted) Navigator.pop(context);
     }
   }
@@ -1437,10 +1521,28 @@ class _FriendScreenState extends State<FriendScreen> {
                   : EmptyState(
                       emoji: '🫥',
                       title: error!,
-                      body: 'Pull back and try again from your Friends tab.',
-                      action: SoftButton(
-                        label: 'Back',
-                        onTap: () => Navigator.pop(context),
+                      body: 'You can go back, or give it another try.',
+                      action: Column(
+                        children: [
+                          SoftHug(
+                            child: SoftButton(
+                              label: 'Try again',
+                              icon: Icons.refresh_rounded,
+                              onTap: () {
+                                setState(() => error = null);
+                                _load();
+                              },
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                            ),
+                            onPressed: () => Navigator.pop(context),
+                            child: const Text('Back'),
+                          ),
+                        ],
                       ),
                     ),
             )
@@ -1449,12 +1551,16 @@ class _FriendScreenState extends State<FriendScreen> {
                 SliverAppBar(
                   pinned: true,
                   expandedHeight: 360,
-                  backgroundColor: theme.colorScheme.surface,
+                  // the buttons' shadows would otherwise stop in a hard line
+                  clipBehavior: Clip.none,
+                  backgroundColor: theme.scaffoldBackgroundColor,
                   surfaceTintColor: Colors.transparent,
+                  title: CollapsedTitle("${d.friend.person.first}'s map"),
                   leading: Padding(
                     padding: const EdgeInsets.all(6),
-                    child: _GlassIcon(
+                    child: _RoundIcon(
                       icon: Icons.arrow_back_rounded,
+                      label: 'Back',
                       onTap: () => Navigator.pop(context),
                     ),
                   ),
@@ -1464,14 +1570,18 @@ class _FriendScreenState extends State<FriendScreen> {
                       child: PopupMenuButton<String>(
                         onSelected: (v) => v == 'remove' ? _unfriend() : null,
                         itemBuilder: (_) => [
-                          PopupMenuItem(
-                            value: 'remove',
-                            child: Text('Remove ${d.friend.person.first}'),
+                          menuItem(
+                            context,
+                            'remove',
+                            Icons.person_remove_rounded,
+                            'Remove ${d.friend.person.first}',
+                            danger: true,
                           ),
                         ],
                         child: const IgnorePointer(
-                          child: _GlassIcon(
+                          child: _RoundIcon(
                             icon: Icons.more_horiz_rounded,
+                            label: 'More',
                             onTap: _noop,
                           ),
                         ),
@@ -1516,37 +1626,17 @@ class _FriendScreenState extends State<FriendScreen> {
                             ),
                             children: [
                               spotTiles(context),
-                              MarkerLayer(
-                                markers: [
-                                  for (final (i, p) in pins.indexed)
-                                    Marker(
-                                      key: ValueKey('fpin-${p.id}'),
-                                      point: LatLng(p.lat!, p.lng!),
-                                      width: SpotPin.width,
-                                      height: SpotPin.height,
-                                      alignment: Alignment.topCenter,
-                                      child: Align(
-                                        alignment: Alignment.bottomCenter,
-                                        child: GestureDetector(
-                                          behavior: HitTestBehavior.opaque,
-                                          onTap: () {
-                                            Haptics.pop();
-                                            setState(() => selectedId = p.id);
-                                            showPlaceSheet(context, p.id).then((
-                                              _,
-                                            ) {
-                                              if (mounted) _load();
-                                            });
-                                          },
-                                          child: SpotPin(
-                                            place: p,
-                                            selected: p.id == selectedId,
-                                            index: i,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
+                              SpotMarkers(
+                                places: pins,
+                                selectedId: selectedId,
+                                onPlace: (p) {
+                                  Haptics.pop();
+                                  _open(p);
+                                },
+                                onPile: (ps) {
+                                  Haptics.pop();
+                                  _fit(to: ps);
+                                },
                               ),
                               Align(
                                 alignment: Alignment.bottomRight,
@@ -1569,7 +1659,7 @@ class _FriendScreenState extends State<FriendScreen> {
                 if (d.lists.isNotEmpty)
                   SliverToBoxAdapter(
                     child: SizedBox(
-                      height: 50,
+                      height: 38 + wordsRoom(context, 18),
                       child: ListView(
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
@@ -1591,9 +1681,7 @@ class _FriendScreenState extends State<FriendScreen> {
                               onTap: () {
                                 Haptics.select();
                                 setState(() => listId = l.id);
-                                WidgetsBinding.instance.addPostFrameCallback(
-                                  (_) => _fit(),
-                                );
+                                afterFrame(() => _fit());
                               },
                             ),
                         ],
@@ -1621,12 +1709,7 @@ class _FriendScreenState extends State<FriendScreen> {
                         index: math.min(i, 12),
                         child: PlaceTile(
                           place: p,
-                          onTap: () {
-                            Haptics.tap();
-                            showPlaceSheet(context, p.id).then((_) {
-                              if (mounted) _load();
-                            });
-                          },
+                          onTap: () => _open(p),
                           trailing: p.alsoMine
                               ? const Pill(
                                   'You too',
@@ -1636,9 +1719,9 @@ class _FriendScreenState extends State<FriendScreen> {
                               : IconButton(
                                   tooltip: 'Save to my map',
                                   onPressed: () => _copy(p),
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.bookmark_add_rounded,
-                                    color: brandDeep,
+                                    color: theme.colorScheme.primary,
                                   ),
                                 ),
                         ),
@@ -1675,12 +1758,14 @@ class _FriendHeader extends StatelessWidget {
             style: display(24, weight: FontWeight.w800),
           ),
           const SizedBox(height: 2),
-          Text(
-            label,
-            style: TextStyle(
-              color: theme.hintColor,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
+          WholeWords(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: theme.hintColor,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -1711,11 +1796,13 @@ class _FriendHeader extends StatelessWidget {
                           style: display(26),
                         ),
                         if (f.username.isNotEmpty)
-                          Text(
-                            '@${f.username}',
-                            style: TextStyle(
-                              color: theme.hintColor,
-                              fontWeight: FontWeight.w600,
+                          WholeWords(
+                            child: Text(
+                              '@${f.username}',
+                              style: TextStyle(
+                                color: theme.hintColor,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                       ],
@@ -1762,24 +1849,27 @@ class _ListChip extends StatelessWidget {
       padding: const EdgeInsets.only(right: 8),
       child: Pressable(
         onTap: onTap,
+        selected: selected,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(horizontal: 14),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected
-                ? brand
+                ? brandDeep
                 : theme.colorScheme.surfaceContainerHighest.withValues(
                     alpha: 0.8,
                   ),
             borderRadius: BorderRadius.circular(19),
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 13.5,
-              color: selected ? Colors.white : null,
+          child: WholeWords(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 13.5,
+                color: selected ? Colors.white : null,
+              ),
             ),
           ),
         ),
@@ -1788,15 +1878,21 @@ class _ListChip extends StatelessWidget {
   }
 }
 
-class _GlassIcon extends StatelessWidget {
+class _RoundIcon extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
-  const _GlassIcon({required this.icon, required this.onTap});
+  final String label;
+  const _RoundIcon({
+    required this.icon,
+    required this.onTap,
+    required this.label,
+  });
 
   @override
   Widget build(BuildContext context) => Pressable(
     onTap: onTap,
-    child: Glass(
+    label: label,
+    child: Panel(
       radius: BorderRadius.circular(22),
       padding: const EdgeInsets.all(8),
       child: Icon(icon, size: 22),

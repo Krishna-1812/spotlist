@@ -78,9 +78,9 @@ class _AuthViewState extends State<AuthView> {
     });
     try {
       await job();
-    } on ApiException catch (e) {
+    } catch (e) {
       Haptics.error();
-      if (mounted) setState(() => error = e.message);
+      if (mounted) setState(() => error = friendlyError(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -98,13 +98,13 @@ class _AuthViewState extends State<AuthView> {
     try {
       final res = await s.continueWithGoogle();
       if (res != null) Haptics.celebrate();
-    } on ApiException catch (e) {
+    } catch (e) {
       Haptics.error();
       if (mounted) {
         if (stage == _Stage.choose) {
-          toast(context, e.message);
+          toast(context, friendlyError(e), kind: ToastKind.bad);
         } else {
-          setState(() => error = e.message);
+          setState(() => error = friendlyError(e));
         }
       }
     } finally {
@@ -693,22 +693,19 @@ class _RoundIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final d = small ? 38.0 : 44.0;
-    return Tooltip(
-      message: tooltip,
-      child: Pressable(
-        onTap: onTap,
-        child: Container(
-          width: d,
-          height: d,
-          decoration: BoxDecoration(
-            color: small
-                ? theme.colorScheme.surfaceContainerHighest
-                : theme.colorScheme.surface.withValues(alpha: 0.85),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(icon, size: small ? 20 : 22),
+    return Pressable(
+      onTap: onTap,
+      label: tooltip,
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: small
+              ? theme.colorScheme.surfaceContainerHighest
+              : theme.colorScheme.surface,
+          shape: BoxShape.circle,
         ),
+        child: Icon(icon, size: small ? 20 : 22),
       ),
     );
   }
@@ -726,8 +723,9 @@ class _QuietLink extends StatelessWidget {
       child: Pressable(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Text.rich(
+            textAlign: TextAlign.center,
             TextSpan(
               text: lead,
               style: TextStyle(
@@ -737,8 +735,8 @@ class _QuietLink extends StatelessWidget {
               children: [
                 TextSpan(
                   text: text,
-                  style: const TextStyle(
-                    color: brandDeep,
+                  style: TextStyle(
+                    color: theme.colorScheme.primary,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -763,13 +761,13 @@ class _Note extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
       decoration: BoxDecoration(
-        color: brand.withValues(alpha: 0.08),
+        color: theme.colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: brandDeep),
+          Icon(icon, size: 18, color: theme.colorScheme.primary),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -798,24 +796,31 @@ class _ModeSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     Widget label(String t, bool on, bool value) => Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: on || onChanged == null ? null : () => onChanged!(value),
-        child: Center(
-          child: AnimatedDefaultTextStyle(
-            duration: const Duration(milliseconds: 200),
-            style: TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w800,
-              color: on ? theme.colorScheme.onSurface : theme.hintColor,
+      child: Semantics(
+        button: true,
+        selected: on,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: on || onChanged == null ? null : () => onChanged!(value),
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 200),
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w800,
+                  color: on ? theme.colorScheme.onSurface : theme.hintColor,
+                ),
+                child: Text(t),
+              ),
             ),
-            child: Text(t),
           ),
         ),
       ),
     );
     return Container(
-      height: 42,
+      height: 48,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,
@@ -901,7 +906,9 @@ class _CodeBoxesState extends State<CodeBoxes> {
         children: [
           Opacity(
             opacity: 0,
+            alwaysIncludeSemantics: true,
             child: TextField(
+              decoration: const InputDecoration(labelText: '6-digit code'),
               controller: widget.controller,
               focusNode: _focus,
               autofocus: widget.autofocus,
@@ -915,42 +922,46 @@ class _CodeBoxesState extends State<CodeBoxes> {
               enableInteractiveSelection: false,
             ),
           ),
-          Row(
-            children: [
-              for (var i = 0; i < 6; i++) ...[
-                if (i == 3) const SizedBox(width: 10),
-                Expanded(
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    height: 56,
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        width: 2,
-                        color: _focus.hasFocus && i == digits.length.clamp(0, 5)
-                            ? brand
-                            : Colors.transparent,
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: AnimatedSwitcher(
+          ExcludeSemantics(
+            child: Row(
+              children: [
+                for (var i = 0; i < 6; i++) ...[
+                  if (i == 3) const SizedBox(width: 10),
+                  Expanded(
+                    child: AnimatedContainer(
                       duration: const Duration(milliseconds: 160),
-                      transitionBuilder: (w, a) =>
-                          ScaleTransition(scale: a, child: w),
-                      child: Text(
-                        i < digits.length ? digits[i] : '',
-                        key: ValueKey(
-                          '$i${i < digits.length ? digits[i] : ''}',
+                      height: 56,
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          width: 2,
+                          color:
+                              _focus.hasFocus && i == digits.length.clamp(0, 5)
+                              ? brand
+                              : Colors.transparent,
                         ),
-                        style: display(24, weight: FontWeight.w800),
+                      ),
+                      alignment: Alignment.center,
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 160),
+                        transitionBuilder: (w, a) =>
+                            ScaleTransition(scale: a, child: w),
+                        child: Text(
+                          i < digits.length ? digits[i] : '',
+                          key: ValueKey(
+                            '$i${i < digits.length ? digits[i] : ''}',
+                          ),
+                          textScaler: TextScaler.noScaling,
+                          style: display(24, weight: FontWeight.w800),
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ],
       ),
@@ -982,7 +993,8 @@ class GoogleButton extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         opacity: onTap == null && !busy ? 0.5 : 1,
         child: Container(
-          height: 56,
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
           decoration: BoxDecoration(
             color: dark ? const Color(0xFF131314) : Colors.white,
             borderRadius: BorderRadius.circular(56),
@@ -1010,13 +1022,17 @@ class GoogleButton extends StatelessWidget {
               else ...[
                 const GoogleMark(size: 20),
                 const SizedBox(width: 12),
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: fg,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                    letterSpacing: -0.1,
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: fg,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                      letterSpacing: -0.1,
+                    ),
                   ),
                 ),
               ],
@@ -1071,7 +1087,7 @@ class _GPainter extends CustomPainter {
 }
 
 // ------------------------------------------------------------------ the deck
-/// The page's backdrop: a faint dot grid that thins out toward the card.
+/// The page's backdrop: a faint, even dot grid, like squared paper.
 class _AuthBackdrop extends StatelessWidget {
   const _AuthBackdrop();
   @override
@@ -1097,11 +1113,8 @@ class _DotGridPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     const gap = 22.0;
     final base = dark ? Colors.white : ink;
-    final paint = Paint();
-    for (var y = gap / 2; y < size.height * 0.62; y += gap) {
-      // full strength at the top, gone by the time the card starts
-      final fade = (1 - y / (size.height * 0.62)).clamp(0.0, 1.0);
-      paint.color = base.withValues(alpha: (dark ? 0.10 : 0.08) * fade);
+    final paint = Paint()..color = base.withValues(alpha: dark ? 0.07 : 0.06);
+    for (var y = gap / 2; y < size.height; y += gap) {
       for (var x = gap / 2; x < size.width; x += gap) {
         canvas.drawCircle(Offset(x, y), 1.1, paint);
       }
@@ -1462,7 +1475,7 @@ class _SpotCard extends StatelessWidget {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: brand,
+                        color: brandDeep,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
@@ -1522,6 +1535,7 @@ Future<void> showSecureSheet(BuildContext context) => showModalBottomSheet(
   context: context,
   isScrollControlled: true,
   backgroundColor: Colors.transparent,
+  showDragHandle: false,
   builder: (_) => const _SecureSheet(),
 );
 
@@ -1549,9 +1563,11 @@ class _SecureSheetState extends State<_SecureSheet> {
       Haptics.celebrate();
       Navigator.pop(context);
       toast(context, 'Google added. Continue with Google on any phone.');
-    } on ApiException catch (e) {
+    } catch (e) {
       Haptics.error();
-      if (mounted) toast(context, e.message);
+      if (mounted) {
+        toast(context, friendlyError(e), kind: ToastKind.bad);
+      }
     } finally {
       if (mounted) setState(() => googleBusy = false);
     }
@@ -1606,6 +1622,7 @@ Future<void> showConfirmEmailSheet(BuildContext context) =>
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      showDragHandle: false,
       builder: (_) => const _ConfirmEmailSheet(),
     );
 
@@ -1617,7 +1634,7 @@ class _ConfirmEmailSheet extends StatefulWidget {
 
 class _ConfirmEmailSheetState extends State<_ConfirmEmailSheet> {
   final _code = TextEditingController();
-  bool busy = false, sent = false;
+  bool busy = false, sent = false, resending = false;
   String? error;
 
   @override
@@ -1636,12 +1653,20 @@ class _ConfirmEmailSheetState extends State<_ConfirmEmailSheet> {
     super.dispose();
   }
 
-  Future<void> _send() async {
+  Future<void> _send({bool again = false}) async {
+    if (again) setState(() => resending = true);
     try {
       await context.read<AppState>().api.sendEmailCode();
-      if (mounted) setState(() => sent = true);
-    } on ApiException catch (e) {
-      if (mounted) setState(() => error = e.message);
+      if (!mounted) return;
+      setState(() {
+        sent = true;
+        error = null;
+      });
+      if (again) toast(context, 'A new code is on its way');
+    } catch (e) {
+      if (mounted) setState(() => error = friendlyError(e));
+    } finally {
+      if (mounted) setState(() => resending = false);
     }
   }
 
@@ -1657,10 +1682,10 @@ class _ConfirmEmailSheetState extends State<_ConfirmEmailSheet> {
       Haptics.success();
       if (!mounted) return;
       Navigator.pop(context);
-      toast(context, 'Email confirmed');
-    } on ApiException catch (e) {
+      toast(context, 'Email confirmed', kind: ToastKind.good);
+    } catch (e) {
       Haptics.error();
-      if (mounted) setState(() => error = e.message);
+      if (mounted) setState(() => error = friendlyError(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -1673,7 +1698,9 @@ class _ConfirmEmailSheetState extends State<_ConfirmEmailSheet> {
       title: 'Confirm your email',
       subtitle: sent
           ? 'We sent a 6-digit code to $email.'
-          : 'Sending a code to $email...',
+          : error != null
+          ? "The code to $email didn't go out."
+          : 'Sending a code to $email…',
       children: [
         CodeBoxes(controller: _code, autofocus: true),
         errorLine(error),
@@ -1688,13 +1715,7 @@ class _ConfirmEmailSheetState extends State<_ConfirmEmailSheet> {
         _QuietLink(
           lead: 'Nothing yet? ',
           text: 'Send a new code',
-          onTap: busy
-              ? null
-              : () {
-                  Haptics.select();
-                  _send();
-                  toast(context, 'A new code is on its way');
-                },
+          onTap: busy || resending ? null : () => _send(again: true),
         ),
       ],
     );

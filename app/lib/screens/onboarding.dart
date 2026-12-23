@@ -84,43 +84,48 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       padding: const EdgeInsets.fromLTRB(28, 8, 28, 8),
       child: LayoutBuilder(
         builder: (context, box) {
-          final h = (box.maxHeight - 230).clamp(
-            150.0,
-            WelcomeScene.size.height,
+          final scale = MediaQuery.textScalerOf(context);
+          // two lines of title on every page, so the picture stays put as you swipe
+          final titleRoom = scale.scale(36) * 1.08 * 2;
+          final words = titleRoom + scale.scale(16) * 1.5 * 4 + 60;
+          final h = (box.maxHeight - words).clamp(
+            130.0,
+            WelcomeScene.size.height + 20,
           );
-          return Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              SizedBox(
-                width: box.maxWidth,
-                height: h,
-                child: FittedBox(child: WelcomeScene(index: i)),
+          return SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    width: box.maxWidth,
+                    height: h,
+                    child: FittedBox(child: WelcomeScene(index: i)),
+                  ),
+                  const SizedBox(height: 30),
+                  Container(
+                    constraints: BoxConstraints(minHeight: titleRoom),
+                    alignment: Alignment.bottomCenter,
+                    child: Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: display(36, weight: FontWeight.w800),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    body,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: Theme.of(context).hintColor,
+                      height: 1.5,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 30),
-              // room for two lines on every page, so the picture stays put as you swipe
-              Container(
-                constraints: BoxConstraints(
-                  minHeight:
-                      MediaQuery.textScalerOf(context).scale(36) * 1.08 * 2,
-                ),
-                alignment: Alignment.bottomCenter,
-                child: Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: display(36, weight: FontWeight.w800),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                body,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16,
-                  color: Theme.of(context).hintColor,
-                  height: 1.5,
-                ),
-              ),
-            ],
+            ),
           );
         },
       ),
@@ -161,11 +166,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         ),
                       ),
                       const SizedBox(width: 10),
-                      Text(
-                        'Spotlist',
-                        style: display(23, weight: FontWeight.w800),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: WholeWords(
+                            child: Text(
+                              'Spotlist',
+                              style: display(23, weight: FontWeight.w800),
+                            ),
+                          ),
+                        ),
                       ),
-                      const Spacer(),
                       TextButton(
                         onPressed: () => _openAuth(signIn: true),
                         child: const Text(

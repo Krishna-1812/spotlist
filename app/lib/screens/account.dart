@@ -16,6 +16,7 @@ Future<bool> showPasswordSheet(BuildContext context) async =>
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      showDragHandle: false,
       builder: (_) => const _PasswordSheet(),
     ) ==
     true;
@@ -25,6 +26,7 @@ class SheetCard extends StatelessWidget {
   final String title, subtitle;
   final List<Widget> children;
   const SheetCard({
+    super.key,
     required this.title,
     required this.subtitle,
     required this.children,
@@ -143,9 +145,17 @@ Widget errorLine(String? error) => AnimatedSize(
       ? const SizedBox(width: double.infinity)
       : Padding(
           padding: const EdgeInsets.only(top: 12),
-          child: Text(
-            error,
-            style: const TextStyle(color: danger, fontWeight: FontWeight.w700),
+          child: Builder(
+            builder: (context) => Semantics(
+              liveRegion: true,
+              child: Text(
+                error,
+                style: TextStyle(
+                  color: dangerInk(context),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           ),
         ),
 );
@@ -246,9 +256,9 @@ class _PasswordSheetState extends State<_PasswordSheet> {
             ? 'Password changed. Any other phones were signed out.'
             : 'Password set. Sign in with $handle on any phone.',
       );
-    } on ApiException catch (e) {
+    } catch (e) {
       Haptics.error();
-      if (mounted) setState(() => error = e.message);
+      if (mounted) setState(() => error = friendlyError(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }

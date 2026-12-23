@@ -70,6 +70,7 @@ class ChatTurn {
 /// The open chat lasts while the app is open, so leaving Ask and coming back keeps it. Every chat is also
 /// saved on the server and can be reopened from the history.
 class _Session {
+  int owner = -1; // the sign-in this chat belongs to
   int? id;
   String title = '';
   final turns = <ChatTurn>[];
@@ -145,11 +146,19 @@ class _AskScreenState extends State<AskScreen> {
   void initState() {
     super.initState();
     _input.addListener(() => setState(() {}));
+    // someone else signed in on this phone: the last person's chat is not theirs to see
+    final signIn = context.read<AppState>().session;
+    if (_session.owner != signIn) {
+      _session
+        ..clear()
+        ..owner = signIn;
+      _localPictures.clear();
+    }
     _setUpVoiceOut();
     final q = widget.question?.trim() ?? '';
     if (q.isNotEmpty) {
       _session.clear();
-      WidgetsBinding.instance.addPostFrameCallback((_) => _send(q));
+      afterFrame(() => _send(q));
     } else if (_turns.isNotEmpty) {
       _jumpToBottom();
     }
@@ -205,7 +214,7 @@ class _AskScreenState extends State<AskScreen> {
   }
 
   void _toBottom() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    afterFrame(() {
       if (!_scroll.hasClients) return;
       _scroll.animateTo(
         _scroll.position.maxScrollExtent,
@@ -218,12 +227,12 @@ class _AskScreenState extends State<AskScreen> {
   // the list builds lazily, so its end is only an estimate until the last
   // items are laid out: keep jumping until the end stops moving
   void _jumpToBottom([int tries = 6]) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    afterFrame(() {
       if (!mounted || !_scroll.hasClients) return;
       final end = _scroll.position.maxScrollExtent;
       _scroll.jumpTo(end);
       if (tries <= 1) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+      afterFrame(() {
         if (!mounted || !_scroll.hasClients) return;
         if (_scroll.position.maxScrollExtent != end) _jumpToBottom(tries - 1);
       });
@@ -418,7 +427,7 @@ class _AskScreenState extends State<AskScreen> {
       });
       _jumpToBottom();
     } catch (e) {
-      if (mounted) toast(context, friendlyError(e));
+      if (mounted) toast(context, friendlyError(e), kind: ToastKind.bad);
     } finally {
       if (mounted) setState(() => _loadingChat = false);
     }
@@ -543,7 +552,7 @@ class _AskScreenState extends State<AskScreen> {
       if (!mounted) return;
       Haptics.error();
       setState(() => p.error = friendlyError(e));
-      toast(context, p.error);
+      toast(context, p.error, kind: ToastKind.bad);
     }
   }
 
@@ -679,7 +688,7 @@ class _AskScreenState extends State<AskScreen> {
   void _copy(ChatTurn t) {
     Haptics.tick();
     Clipboard.setData(ClipboardData(text: plainAnswer(t.text)));
-    toast(context, 'Copied');
+    toast(context, 'Copied', kind: ToastKind.good);
   }
 
   Future<void> _share(ChatTurn t, BuildContext from) async {
@@ -714,8 +723,12 @@ class _AskScreenState extends State<AskScreen> {
     });
     if (made == null || !mounted) return;
     Haptics.success();
-    toast(context, 'Made "$title" with ${t.places.length} places');
-    s.refreshCollections();
+    toast(
+      context,
+      'Made "$title" with ${t.places.length} places',
+      kind: ToastKind.good,
+    );
+    s.refreshCollections().catchError((_) {});
   }
 
   void _open(int id) {
@@ -744,7 +757,18 @@ class _AskScreenState extends State<AskScreen> {
                       tag: 'chatfile${f.id}',
                       child: local != null
                           ? Image.memory(local)
-                          : Image.network(api.full(f.url)),
+                          : Image.network(
+                              api.full(f.url),
+                              loadingBuilder: (_, child, p) => p == null
+                                  ? child
+                                  : const CircularProgressIndicator(
+                                      color: Colors.white,
+                                    ),
+                              errorBuilder: (_, _, _) => const Text(
+                                "Couldn't load this picture.",
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            ),
                     ),
                   ),
                 ),
@@ -886,12 +910,22 @@ class _AskScreenState extends State<AskScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    titled ? _session.title : 'Ask Spotlist',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: display(titled ? 18 : 22, weight: FontWeight.w800),
-                  ),
+                  if (titled)
+                    Text(
+                      _session.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: display(18, weight: FontWeight.w800),
+                    )
+                  else
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Ask Spotlist',
+                        style: display(22, weight: FontWeight.w800),
+                      ),
+                    ),
                   if (titled)
                     Text(
                       'Ask Spotlist · saved',
@@ -934,7 +968,7 @@ class _AskScreenState extends State<AskScreen> {
             child: paperStamp(
               '🧭',
               size: 92,
-              ink: brand,
+              ink: brandDeep,
               tilt: -6,
               elevation: 4,
             ),
@@ -945,14 +979,16 @@ class _AskScreenState extends State<AskScreen> {
           child: Text(
             'ASK YOUR MAP',
             textAlign: TextAlign.center,
-            style: tagStyle(context, color: brand),
+            style: tagStyle(context, color: theme.colorScheme.primary),
           ),
         ),
         const SizedBox(height: 8),
         FadeSlideIn(
           index: 1,
           child: Text(
-            'Ask anything about\nyour saves',
+            bigText(context)
+                ? 'Ask anything about your saves'
+                : 'Ask anything about\nyour saves',
             textAlign: TextAlign.center,
             style: display(30, weight: FontWeight.w800),
           ),
@@ -975,40 +1011,43 @@ class _AskScreenState extends State<AskScreen> {
         const SizedBox(height: 22),
         FadeSlideIn(
           index: 3,
-          child: Row(
-            children: [
-              Expanded(
-                child: _WayTile(
-                  icon: Icons.mic_rounded,
-                  title: 'Say it',
-                  sub: 'Ask out loud',
-                  tone: brand,
-                  onTap: _startVoice,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _WayTile(
+                    icon: Icons.mic_rounded,
+                    title: 'Say it',
+                    sub: 'Ask out loud',
+                    tone: brandDeep,
+                    onTap: _startVoice,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _WayTile(
-                  icon: Icons.photo_library_rounded,
-                  title: 'Show it',
-                  sub: 'Photo or PDF',
-                  tone: const Color(0xFFD7735A),
-                  onTap: _attach,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _WayTile(
+                    icon: Icons.photo_library_rounded,
+                    title: 'Show it',
+                    sub: 'Photo or PDF',
+                    tone: const Color(0xFFD7735A),
+                    onTap: _attach,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _WayTile(
-                  icon: Icons.history_rounded,
-                  title: 'Pick up',
-                  sub: _recent.isEmpty
-                      ? 'Your chats'
-                      : '${_recent.length} saved chat${_recent.length == 1 ? '' : 's'}',
-                  tone: const Color(0xFF7D7BB8),
-                  onTap: _history,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _WayTile(
+                    icon: Icons.history_rounded,
+                    title: 'Pick up',
+                    sub: _recent.isEmpty
+                        ? 'Your chats'
+                        : '${_recent.length} saved chat${_recent.length == 1 ? '' : 's'}',
+                    tone: const Color(0xFF7D7BB8),
+                    onTap: _history,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 24),
@@ -1034,14 +1073,14 @@ class _AskScreenState extends State<AskScreen> {
               padding: const EdgeInsets.only(bottom: 9),
               child: Pressable(
                 onTap: () => _send(q),
-                child: Glass(
+                child: Panel(
                   radius: BorderRadius.circular(18),
                   padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.chat_bubble_outline_rounded,
-                        color: brand,
+                        color: theme.colorScheme.primary,
                         size: 18,
                       ),
                       const SizedBox(width: 12),
@@ -1084,11 +1123,7 @@ class _AskScreenState extends State<AskScreen> {
                   ),
                 ),
                 const Spacer(),
-                TextButton(
-                  onPressed: _history,
-                  style: TextButton.styleFrom(foregroundColor: brand),
-                  child: const Text('See all'),
-                ),
+                TextButton(onPressed: _history, child: const Text('See all')),
               ],
             ),
           ),
@@ -1168,7 +1203,7 @@ class _AskScreenState extends State<AskScreen> {
             if (t.places.isNotEmpty) ...[
               const SizedBox(height: 10),
               SizedBox(
-                height: 92,
+                height: 52 + wordsRoom(context, 40),
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.only(left: 36),
@@ -1248,7 +1283,8 @@ class _AskScreenState extends State<AskScreen> {
             child: Pressable(
               onTap: () => _makeList(t),
               child: Container(
-                padding: const EdgeInsets.fromLTRB(9, 6, 12, 6),
+                constraints: const BoxConstraints(minHeight: 40),
+                padding: const EdgeInsets.fromLTRB(11, 6, 14, 6),
                 decoration: BoxDecoration(
                   color: brand.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(20),
@@ -1256,18 +1292,16 @@ class _AskScreenState extends State<AskScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.playlist_add_rounded,
                       size: 17,
-                      color: brandDeep,
+                      color: theme.colorScheme.primary,
                     ),
                     const SizedBox(width: 4),
                     Text(
                       'Make a list',
                       style: TextStyle(
-                        color: theme.brightness == Brightness.dark
-                            ? aqua
-                            : brandDeep,
+                        color: theme.colorScheme.primary,
                         fontWeight: FontWeight.w800,
                         fontSize: 13,
                       ),
@@ -1317,7 +1351,7 @@ class _AskScreenState extends State<AskScreen> {
                     vertical: 11,
                   ),
                   decoration: BoxDecoration(
-                    color: brand,
+                    color: brandDeep,
                     borderRadius: const BorderRadius.only(
                       topLeft: Radius.circular(22),
                       topRight: Radius.circular(22),
@@ -1393,7 +1427,7 @@ class _AskScreenState extends State<AskScreen> {
               icon: const Icon(Icons.refresh_rounded, size: 18),
               label: const Text('Try again'),
               style: TextButton.styleFrom(
-                foregroundColor: brand,
+                minimumSize: const Size(48, 44),
                 padding: EdgeInsets.zero,
               ),
             ),
@@ -1414,13 +1448,19 @@ class _AskScreenState extends State<AskScreen> {
           const _Dots(),
           if (t.status.isNotEmpty) ...[
             const SizedBox(width: 10),
-            const Icon(Icons.travel_explore_rounded, size: 16, color: brand),
+            Icon(
+              Icons.travel_explore_rounded,
+              size: 16,
+              color: theme.colorScheme.primary,
+            ),
             const SizedBox(width: 6),
-            Text(
-              '${t.status}…',
-              style: TextStyle(
-                color: theme.hintColor,
-                fontWeight: FontWeight.w600,
+            Flexible(
+              child: Text(
+                '${t.status}…',
+                style: TextStyle(
+                  color: theme.hintColor,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -1462,7 +1502,7 @@ class _AskScreenState extends State<AskScreen> {
           width: 14,
           height: 14,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: inkOn(actionColor(context)),
             borderRadius: BorderRadius.circular(3.5),
           ),
         ),
@@ -1483,7 +1523,7 @@ class _AskScreenState extends State<AskScreen> {
               )
             : Icon(
                 Icons.arrow_upward_rounded,
-                color: canSend ? Colors.white : theme.hintColor,
+                color: canSend ? inkOn(actionColor(context)) : theme.hintColor,
               ),
       );
     } else {
@@ -1492,7 +1532,7 @@ class _AskScreenState extends State<AskScreen> {
         tooltip: 'Ask out loud',
         onTap: _startVoice,
         filled: true,
-        child: const Icon(Icons.mic_rounded, color: Colors.white),
+        child: Icon(Icons.mic_rounded, color: inkOn(actionColor(context))),
       );
     }
     return Padding(
@@ -1529,7 +1569,7 @@ class _AskScreenState extends State<AskScreen> {
                     ),
                   ),
           ),
-          Glass(
+          Panel(
             radius: BorderRadius.circular(30),
             padding: const EdgeInsets.fromLTRB(5, 5, 5, 5),
             child: Row(
@@ -1592,7 +1632,7 @@ class _AskScreenState extends State<AskScreen> {
         12,
         10 + (keyboard > 0 ? 0 : MediaQuery.of(context).padding.bottom),
       ),
-      child: Glass(
+      child: Panel(
         radius: BorderRadius.circular(30),
         padding: const EdgeInsets.fromLTRB(18, 16, 14, 14),
         child: Column(
@@ -1655,7 +1695,7 @@ class _AskScreenState extends State<AskScreen> {
                   child: Icon(
                     Icons.arrow_upward_rounded,
                     color: _heard.trim().isNotEmpty
-                        ? Colors.white
+                        ? inkOn(actionColor(context))
                         : theme.hintColor,
                   ),
                 ),
@@ -1723,14 +1763,16 @@ class _TopButton extends StatelessWidget {
     final on = Theme.of(context).colorScheme.onSurface;
     return Tooltip(
       message: tooltip,
+      excludeFromSemantics: true,
       child: Pressable(
         onTap: onTap,
+        label: tooltip,
         child: AnimatedOpacity(
           duration: const Duration(milliseconds: 200),
           opacity: onTap == null ? 0.35 : 1,
           child: Container(
-            width: 42,
-            height: 42,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: on.withValues(alpha: 0.06),
@@ -1761,15 +1803,17 @@ class _RoundButton extends StatelessWidget {
     final on = Theme.of(context).colorScheme.onSurface;
     return Tooltip(
       message: tooltip,
+      excludeFromSemantics: true,
       child: Pressable(
         onTap: onTap,
+        label: tooltip,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           width: 46,
           height: 46,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: filled ? brand : on.withValues(alpha: 0.07),
+            color: filled ? actionColor(context) : on.withValues(alpha: 0.07),
             shape: BoxShape.circle,
             boxShadow: filled
                 ? [
@@ -1804,7 +1848,7 @@ class _WayTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Pressable(
     onTap: onTap,
-    child: Glass(
+    child: Panel(
       radius: BorderRadius.circular(20),
       padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
       child: Column(
@@ -1818,7 +1862,9 @@ class _WayTile extends StatelessWidget {
             child: Icon(icon, color: Colors.white, size: 20),
           ),
           const SizedBox(height: 10),
-          Text(title, style: display(16, weight: FontWeight.w800)),
+          WholeWords(
+            child: Text(title, style: display(16, weight: FontWeight.w800)),
+          ),
           const SizedBox(height: 2),
           // shrink rather than cut off on narrow phones ("Photo or P…" on a 360 dp Android)
           FittedBox(
@@ -1856,12 +1902,14 @@ class _ActionIcon extends StatelessWidget {
     final hint = Theme.of(context).hintColor;
     return Tooltip(
       message: tooltip,
+      excludeFromSemantics: true,
       child: Pressable(
         onTap: onTap,
+        label: tooltip,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          width: 34,
-          height: 34,
+          width: 40,
+          height: 40,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: active ? brand.withValues(alpha: 0.15) : Colors.transparent,
@@ -1870,7 +1918,7 @@ class _ActionIcon extends StatelessWidget {
             icon,
             size: 18,
             color: active
-                ? brand
+                ? Theme.of(context).colorScheme.primary
                 : (onTap == null ? hint.withValues(alpha: 0.4) : hint),
           ),
         ),
@@ -1889,6 +1937,7 @@ class _FollowChip extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       child: Container(
+        constraints: const BoxConstraints(minHeight: 42),
         padding: const EdgeInsets.fromLTRB(11, 8, 14, 8),
         decoration: BoxDecoration(
           color: dark
@@ -1902,10 +1951,10 @@ class _FollowChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.subdirectory_arrow_right_rounded,
               size: 16,
-              color: brand,
+              color: Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(width: 5),
             Flexible(
@@ -1947,15 +1996,17 @@ class _PendingTile extends StatelessWidget {
                   size: 22,
                 ),
                 const Spacer(),
-                Text(
-                  p.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10.5,
-                    height: 1.15,
-                    fontWeight: FontWeight.w700,
+                WholeWords(
+                  child: Text(
+                    p.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10.5,
+                      height: 1.15,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
@@ -2000,13 +2051,15 @@ class _PendingTile extends StatelessWidget {
             ),
           ),
           Positioned(
-            right: 0,
-            top: 0,
+            right: -8,
+            top: -8,
             child: Pressable(
               onTap: onRemove,
+              label: 'Remove ${p.name}',
               child: Container(
                 width: 24,
                 height: 24,
+                margin: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.75),
                   shape: BoxShape.circle,
@@ -2177,7 +2230,12 @@ class _AttachSheet extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: display(17, weight: FontWeight.w800)),
+                  WholeWords(
+                    child: Text(
+                      title,
+                      style: display(17, weight: FontWeight.w800),
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     sub,
@@ -2200,7 +2258,7 @@ class _AttachSheet extends StatelessWidget {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        child: Glass(
+        child: Panel(
           radius: BorderRadius.circular(28),
           padding: const EdgeInsets.fromLTRB(20, 12, 16, 14),
           child: Column(
@@ -2372,6 +2430,7 @@ class _WaveformState extends State<_Waveform>
       bars: _bars,
       phase: _c.value,
       reduce: MediaQuery.of(context).disableAnimations,
+      color: Theme.of(context).colorScheme.primary,
     ),
   );
 }
@@ -2380,14 +2439,20 @@ class _WavePainter extends CustomPainter {
   final List<double> bars;
   final double phase;
   final bool reduce;
-  _WavePainter({required this.bars, required this.phase, required this.reduce});
+  final Color color;
+  _WavePainter({
+    required this.bars,
+    required this.phase,
+    required this.reduce,
+    required this.color,
+  });
   @override
   void paint(Canvas canvas, Size size) {
     final n = bars.length;
     final gap = size.width / n;
     final w = math.min(4.0, gap * 0.55);
     final mid = size.height / 2;
-    final paint = Paint()..color = brand;
+    final paint = Paint();
     for (var i = 0; i < n; i++) {
       final breathe = reduce
           ? 0.0
@@ -2400,7 +2465,7 @@ class _WavePainter extends CustomPainter {
           Rect.fromLTWH(x, mid - h / 2, w, h),
           Radius.circular(w / 2),
         ),
-        paint..color = Colors.white.withValues(alpha: 0.4 + 0.6 * (i / n)),
+        paint..color = color.withValues(alpha: 0.35 + 0.65 * (i / n)),
       );
     }
   }
@@ -2428,7 +2493,7 @@ class _ChatRow extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       onLongPress: onLongPress,
-      child: Glass(
+      child: Panel(
         radius: BorderRadius.circular(18),
         padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
         child: Row(
@@ -2612,7 +2677,7 @@ class _HistorySheetState extends State<_HistorySheet> {
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          child: Glass(
+          child: Panel(
             radius: BorderRadius.circular(26),
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Column(
@@ -2641,8 +2706,11 @@ class _HistorySheetState extends State<_HistorySheet> {
                   onTap: () => Navigator.pop(ctx, 'pin'),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.delete_rounded, color: danger),
-                  title: const Text('Delete', style: TextStyle(color: danger)),
+                  leading: Icon(Icons.delete_rounded, color: dangerInk(ctx)),
+                  title: Text(
+                    'Delete',
+                    style: TextStyle(color: dangerInk(ctx)),
+                  ),
                   onTap: () => Navigator.pop(ctx, 'delete'),
                 ),
               ],
@@ -2680,7 +2748,10 @@ class _HistorySheetState extends State<_HistorySheet> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: danger),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFC02F3A),
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Delete'),
           ),
@@ -2719,7 +2790,10 @@ class _HistorySheetState extends State<_HistorySheet> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: danger),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFC02F3A),
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Delete all'),
           ),
@@ -2781,7 +2855,7 @@ class _HistorySheetState extends State<_HistorySheet> {
                   alignment: Alignment.centerRight,
                   padding: const EdgeInsets.only(right: 22),
                   decoration: BoxDecoration(
-                    color: danger,
+                    color: const Color(0xFFC02F3A),
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: const Row(
@@ -2868,7 +2942,7 @@ class _HistorySheetState extends State<_HistorySheet> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                Glass(
+                Panel(
                   radius: BorderRadius.circular(18),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   child: TextField(
@@ -3036,15 +3110,19 @@ class _PlaceChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.place_rounded, size: 15, color: brandDeep),
+            Icon(
+              Icons.place_rounded,
+              size: 15,
+              color: Theme.of(context).colorScheme.primary,
+            ),
             const SizedBox(width: 3),
             Flexible(
               child: Text(
                 name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: brandDeep,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
                   fontWeight: FontWeight.w800,
                   fontSize: 14.5,
                 ),
@@ -3065,33 +3143,29 @@ class _PlaceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Pressable(
     onTap: onTap,
-    child: Glass(
+    child: Panel(
       radius: BorderRadius.circular(20),
       padding: const EdgeInsets.all(10),
       child: SizedBox(
         width: 210,
         child: Row(
           children: [
-            Stamp.type(
-              context,
-              type: place.type,
-              emoji: place.emoji,
-              size: 52,
-              tilt: stampTilt(place.id, max: 4),
-            ),
+            PlaceStamp(place, size: 54, tilt: stampTilt(place.id, max: 4)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    place.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      height: 1.2,
+                  WholeWords(
+                    child: Text(
+                      place.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        height: 1.2,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -3113,7 +3187,7 @@ class _PlaceCard extends StatelessWidget {
                         const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          place.where,
+                          place.line,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -3134,7 +3208,7 @@ class _PlaceCard extends StatelessWidget {
   );
 }
 
-/// The Ask Spotlist mark: a mint orb with a spark. It turns slowly while an answer is coming.
+/// The Ask Spotlist mark: a mint compass. Its needle turns while an answer is coming.
 class AskSpark extends StatefulWidget {
   final double size;
   final bool glow, spinning;
@@ -3190,7 +3264,7 @@ class _AskSparkState extends State<AskSpark>
           height: s,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: brand,
+            color: brandDeep,
             boxShadow: widget.glow
                 ? [
                     BoxShadow(
@@ -3203,7 +3277,7 @@ class _AskSparkState extends State<AskSpark>
           ),
           // the compass needle turns while an answer is on its way
           child: Transform.rotate(
-            angle: widget.spinning ? t : 0,
+            angle: widget.spinning && !calm(context) ? t : 0,
             child: Icon(
               Icons.explore_rounded,
               color: Colors.white,

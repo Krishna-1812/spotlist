@@ -13,6 +13,7 @@ import '../ui.dart';
 import '../widgets.dart';
 import 'collections.dart';
 import 'place_sheet.dart';
+import 'search.dart';
 
 enum _Step { input, processing, done, failed }
 
@@ -64,7 +65,7 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
     super.initState();
     if (widget.initialText != null && widget.initialText!.trim().isNotEmpty) {
       _fill(widget.initialText!);
-      WidgetsBinding.instance.addPostFrameCallback((_) => _submit());
+      afterFrame(() => _submit());
     }
   }
 
@@ -108,7 +109,12 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
   }
 
   Future<void> _submit() async {
-    if (_url.text.trim().isEmpty) return;
+    if (_url.text.trim().isEmpty) {
+      Haptics.warning();
+      setState(() => error = 'Paste a link first.');
+      _urlFocus.requestFocus();
+      return;
+    }
     FocusScope.of(context).unfocus();
     final s = context.read<AppState>();
     setState(() {
@@ -142,11 +148,11 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
         step = src.failed ? _Step.failed : _Step.done;
         if (src.failed && src.kind == 'instagram') showCaption = true;
       });
-    } on ApiException catch (e) {
+    } catch (e) {
       Haptics.error();
       if (mounted) {
         setState(() {
-          error = e.message;
+          error = friendlyError(e);
           step = _Step.input;
         });
       }
@@ -167,11 +173,12 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
                   child: Row(
                     children: [
                       Pressable(
+                        label: 'Close',
                         onTap: () => Navigator.maybePop(
                           context,
                           step == _Step.done ? result : null,
                         ),
-                        child: Glass(
+                        child: Panel(
                           radius: BorderRadius.circular(24),
                           child: SizedBox(
                             width: 44,
@@ -220,11 +227,11 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
     final theme = Theme.of(context);
     final failed = step == _Step.failed ? result : null;
     const sources = [
-      ('📸', 'Reels'),
-      ('🎵', 'TikTok'),
-      ('▶️', 'YouTube'),
-      ('🗺️', 'Maps'),
-      ('📰', 'Articles'),
+      (Icons.movie_rounded, Color(0xFFC2577F), 'Reels'),
+      (Icons.music_note_rounded, Color(0xFF7D7AB8), 'TikTok'),
+      (Icons.smart_display_rounded, Color(0xFFD9694F), 'YouTube'),
+      (Icons.place_rounded, Color(0xFF2FA66F), 'Maps'),
+      (Icons.article_rounded, Color(0xFFC9974A), 'Articles'),
     ];
     return ListView(
       key: const ValueKey('input'),
@@ -255,7 +262,7 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final (e, l) in sources)
+              for (final (icon, tint, l) in sources)
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 11,
@@ -266,12 +273,21 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: theme.colorScheme.outlineVariant),
                   ),
-                  child: Text(
-                    '$e  $l',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: 17, color: tint),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          l,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
             ],
@@ -284,20 +300,29 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
               margin: const EdgeInsets.only(bottom: 16),
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: brand.withValues(alpha: 0.10),
+                color: failed.retrying
+                    ? brand.withValues(alpha: 0.12)
+                    : const Color(0xFFC9964F).withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: brand.withValues(alpha: 0.25)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('🧐', style: TextStyle(fontSize: 26)),
+                  Text(
+                    failed.retrying ? '⏳' : '🧐',
+                    style: const TextStyle(fontSize: 26),
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text("Couldn't pin this one", style: display(18)),
+                        Text(
+                          failed.retrying
+                              ? "We'll keep trying"
+                              : "Couldn't pin this one",
+                          style: display(18),
+                        ),
                         const SizedBox(height: 4),
                         Text(
                           failed.error.isEmpty
@@ -305,6 +330,10 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
                               : failed.error,
                           style: const TextStyle(height: 1.4),
                         ),
+                        if (failed.missed.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          _Missed(names: failed.missed),
+                        ],
                       ],
                     ),
                   ),
@@ -340,6 +369,7 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
                   decoration: InputDecoration(
                     hintText: 'Paste a link here',
                     errorText: error,
+                    errorMaxLines: 5, // the reason is no use cut short
                     prefixIcon: const Icon(Icons.link_rounded),
                     suffixIcon: Padding(
                       padding: const EdgeInsets.only(right: 6),
@@ -399,6 +429,16 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
           ),
         ),
         const SizedBox(height: 30),
+        _ToSortOut(
+          except: failed?.id,
+          onRetry: (l) {
+            setState(() {
+              _url.text = l.url;
+              _caption.clear();
+            });
+            _submit();
+          },
+        ),
         FadeSlideIn(
           index: 5,
           child: Container(
@@ -423,7 +463,7 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
                 for (final (i, t) in const [
                   'Open a reel, video or place in its app',
                   'Tap Share',
-                  'Pick Spotlist. It lands here on its own.',
+                  'Pick Spotlist. The places land on your map.',
                 ].indexed)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 9),
@@ -433,12 +473,13 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
                           width: 24,
                           height: 24,
                           decoration: const BoxDecoration(
-                            color: brand,
+                            color: brandDeep,
                             shape: BoxShape.circle,
                           ),
                           alignment: Alignment.center,
                           child: Text(
                             '${i + 1}',
+                            textScaler: TextScaler.noScaling,
                             style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w800,
@@ -478,6 +519,8 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
     final reachedWeb = stage == 'web' || checked.containsKey('web');
     final sorting = stage == 'sorting';
     final digging = reachedComments || reachedWeb;
+    // a map link has no caption to read
+    final maps = l?.kind == 'google_maps' || _isMapsLink(_url.text);
     String captionDone() {
       final f = checked['caption']?.found ?? 0;
       if (f > 0) return f == 1 ? 'Found 1 place' : 'Found $f places';
@@ -498,7 +541,7 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
       key: const ValueKey('processing'),
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
       children: [
-        const Center(child: _Orb()),
+        const Center(child: _Reading()),
         const SizedBox(height: 18),
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 300),
@@ -513,6 +556,8 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
         Text(
           digging
               ? "This post doesn't say where it is, so we're checking where creators usually share it."
+              : maps
+              ? 'Pinning the exact spot it points to.'
               : 'Reading the post and pinning everything it mentions.',
           textAlign: TextAlign.center,
           style: TextStyle(color: hint, height: 1.45, fontSize: 15),
@@ -525,12 +570,14 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
           FadeSlideIn(child: _PostPreview(source: l)),
         const SizedBox(height: 6),
         _StepRow(
-          icon: Icons.notes_rounded,
-          title: 'Reading the caption',
-          state: checked.containsKey('caption')
+          icon: maps ? Icons.place_rounded : Icons.notes_rounded,
+          title: maps ? 'Opening the map link' : 'Reading the caption',
+          state: checked.containsKey('caption') || sorting
               ? _StepState.done
               : _StepState.active,
-          detail: checked.containsKey('caption')
+          detail: maps
+              ? (sorting ? 'Found the place' : 'Looking up the spot')
+              : checked.containsKey('caption')
               ? captionDone()
               : 'Looking for names, areas and addresses',
           last: !reachedComments && !reachedWeb && !sorting,
@@ -610,8 +657,11 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
         ListView(
           padding: const EdgeInsets.fromLTRB(0, 4, 0, 120),
           children: [
-            Center(child: _Badge(already: r.alreadySaved)),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
+            Center(
+              child: _Landed(places: r.places, already: r.alreadySaved),
+            ),
+            const SizedBox(height: 20),
             FadeSlideIn(
               index: 1,
               child: Text(
@@ -648,6 +698,16 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
               FadeSlideIn(
                 index: 3,
                 child: Center(child: _FiledIn(list: r.list!)),
+              ),
+            ],
+            if (r.missed.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              FadeSlideIn(
+                index: 3,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _Missed(names: r.missed),
+                ),
               ),
             ],
             const SizedBox(height: 18),
@@ -700,10 +760,14 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
           right: 0,
           bottom: 0,
           child: Container(
-            // Content scrolls up under the buttons, so fade the page colour in behind them.
-            padding: const EdgeInsets.fromLTRB(16, 36, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             decoration: BoxDecoration(
               color: Theme.of(context).scaffoldBackgroundColor,
+              border: Border(
+                top: BorderSide(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+              ),
             ),
             child: Row(
               children: [
@@ -743,7 +807,7 @@ class _FiledIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final g = nameColor('${list.id}${list.title}');
+    final g = listColor(list.id, list.tone);
     return Pressable(
       onTap: () {
         Haptics.tap();
@@ -819,18 +883,38 @@ class _FiledIn extends StatelessWidget {
   }
 }
 
-/// The "reading" animation: a flat mint disc that breathes inside a turning arc, a pin bobbing at its heart.
-class _Orb extends StatefulWidget {
-  const _Orb();
+/// The "reading" animation: stamps for each kind of place are dealt onto a pile one after another, the way the post
+/// is being gone through.
+class _Reading extends StatefulWidget {
+  const _Reading();
   @override
-  State<_Orb> createState() => _OrbState();
+  State<_Reading> createState() => _ReadingState();
 }
 
-class _OrbState extends State<_Orb> with SingleTickerProviderStateMixin {
+class _ReadingState extends State<_Reading>
+    with SingleTickerProviderStateMixin {
+  static const _kinds = [
+    'food',
+    'bar',
+    'nature',
+    'cafe',
+    'attraction',
+    'shopping',
+  ];
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 3),
-  )..repeat();
+    duration: Duration(milliseconds: 950 * _kinds.length),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (calm(context)) {
+      _c.stop();
+    } else if (!_c.isAnimating) {
+      _c.repeat();
+    }
+  }
 
   @override
   void dispose() {
@@ -838,96 +922,204 @@ class _OrbState extends State<_Orb> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
+  Widget _stamp(int turn, double tilt) {
+    final k = _kinds[turn % _kinds.length];
+    return Stamp(
+      size: 108,
+      tilt: tilt,
+      elevation: 4,
+      color: stampPaper,
+      frame: Colors.transparent,
+      child: Padding(
+        padding: const EdgeInsets.all(13),
+        child: ColoredBox(
+          color: typeColor(k),
+          child: Center(
+            child: Text(
+              placeEmoji[k]!,
+              textScaler: TextScaler.noScaling,
+              style: const TextStyle(fontSize: 42),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 170,
-    height: 170,
-    child: AnimatedBuilder(
-      animation: _c,
-      builder: (_, _) {
-        final t = _c.value;
-        final breathe = 0.5 - 0.5 * math.cos(t * 2 * math.pi);
-        return Stack(
-          alignment: Alignment.center,
-          children: [
-            for (var k = 0; k < 2; k++)
-              Builder(
-                builder: (_) {
-                  final p = (t + k * 0.5) % 1;
-                  return Container(
-                    width: 90 + 80 * p,
-                    height: 90 + 80 * p,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: brand.withValues(alpha: 0.35 * (1 - p)),
-                        width: 2,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            Transform.rotate(
-              angle: t * 2 * math.pi,
-              child: const SizedBox(
-                width: 122,
-                height: 122,
-                child: CircularProgressIndicator(
-                  value: 0.28,
-                  strokeWidth: 3,
-                  strokeCap: StrokeCap.round,
-                  color: brand,
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: SizedBox(
+      width: 220,
+      height: 160,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, _) {
+          final at = _c.value * _kinds.length;
+          final n = at.floor() + _kinds.length;
+          final t = at - at.floor();
+          // the new stamp swings in from the right, then rests
+          final fly = Curves.easeOutBack.transform((t / 0.5).clamp(0.0, 1.0));
+          double lean(int i) => stampTilt(i * 7 + 3, max: 9);
+          return Stack(
+            alignment: Alignment.center,
+            clipBehavior: Clip.none,
+            children: [
+              for (var back = 3; back >= 1; back--)
+                Opacity(
+                  // the oldest slips away as the next one lands
+                  opacity: back == 3 ? (1 - t * 2).clamp(0.0, 1.0) : 1,
+                  child: _stamp(n - back, lean(n - back)),
+                ),
+              Transform.translate(
+                offset: Offset(150 * (1 - fly), -46 * (1 - fly)),
+                child: Opacity(
+                  opacity: (t * 5).clamp(0.0, 1.0),
+                  child: Transform.rotate(
+                    angle: 0.5 * (1 - fly),
+                    child: _stamp(n, lean(n)),
+                  ),
                 ),
               ),
-            ),
-            Container(
-              width: 104 + 6 * breathe,
-              height: 104 + 6 * breathe,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: brand),
-            ),
-            Transform.translate(
-              offset: Offset(0, -5 * math.sin(t * 2 * math.pi * 2)),
-              child: const Text('📍', style: TextStyle(fontSize: 44)),
-            ),
-          ],
-        );
-      },
+            ],
+          );
+        },
+      ),
     ),
   );
 }
 
-/// A check (or a bookmark, when it was already saved) that pops in on a flat mint disc.
-class _Badge extends StatelessWidget {
+/// The saved places stamped down onto the page one after another, or a bookmark when they were already there.
+class _Landed extends StatelessWidget {
+  final List<Place> places;
   final bool already;
-  const _Badge({required this.already});
+  const _Landed({required this.places, required this.already});
 
   @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: 1),
-    duration: const Duration(milliseconds: 900),
-    curve: Curves.elasticOut,
-    builder: (_, t, child) => Transform.scale(scale: t, child: child),
-    child: Container(
-      width: 96,
-      height: 96,
+  Widget build(BuildContext context) {
+    final shown = places.take(3).toList();
+    if (shown.isEmpty) {
+      return Stamp(
+        size: 96,
+        tilt: -5,
+        elevation: 3,
+        color: actionColor(context),
+        child: Icon(
+          already ? Icons.bookmark_added_rounded : Icons.check_rounded,
+          size: 46,
+          color: inkOn(actionColor(context)),
+        ),
+      );
+    }
+    final size = shown.length == 1 ? 128.0 : 104.0;
+    final step = size * 0.74;
+    return SizedBox(
+      width: size + step * (shown.length - 1),
+      height: size + 14,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          for (final (i, p) in shown.indexed)
+            Positioned(
+              left: i * step,
+              top: i.isOdd ? 12 : 2,
+              child: Thump(
+                order: i,
+                child: Stamp(
+                  size: size,
+                  tilt: const [-5.0, 4.0, -3.0][i],
+                  elevation: 4,
+                  color: stampPaper,
+                  frame: Colors.transparent,
+                  child: Padding(
+                    padding: EdgeInsets.all(size * 0.12),
+                    child: PlaceFace(p, emoji: size * 0.4),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Places the post names that couldn't be put on the map, with a way to add them by hand.
+class _Missed extends StatelessWidget {
+  final List<String> names;
+  const _Missed({required this.names});
+
+  @override
+  Widget build(BuildContext context) {
+    final n = names.length;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: already ? const Color(0xFF7D7BB8) : brand,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.12),
-            blurRadius: 28,
-            offset: const Offset(0, 10),
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            n == 1
+                ? "1 more place we couldn't pin"
+                : "$n more places we couldn't pin",
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            'The post names ${n == 1 ? 'it' : 'them'}, but the map has no sure match. Search by name to add ${n == 1 ? 'it' : 'them'} yourself.',
+            style: TextStyle(
+              color: Theme.of(context).hintColor,
+              fontSize: 13,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final name in names)
+                Pressable(
+                  label: 'Search for $name',
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => SearchScreen(initial: name),
+                    ),
+                  ),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 13,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface,
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.search_rounded, size: 17),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            name,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
           ),
         ],
       ),
-      child: Icon(
-        already ? Icons.bookmark_added_rounded : Icons.check_rounded,
-        color: Colors.white,
-        size: 50,
-      ),
-    ),
-  );
+    );
+  }
 }
 
 /// One burst of confetti in the mint colours, for a fresh save.
@@ -977,10 +1169,13 @@ class _ConfettiState extends State<_Confetti>
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _c,
-    builder: (_, _) => CustomPaint(painter: _ConfettiPainter(_c.value, _bits)),
-  );
+  Widget build(BuildContext context) => calm(context)
+      ? const SizedBox.shrink()
+      : AnimatedBuilder(
+          animation: _c,
+          builder: (_, _) =>
+              CustomPaint(painter: _ConfettiPainter(_c.value, _bits)),
+        );
 }
 
 class _ConfettiPainter extends CustomPainter {
@@ -1198,22 +1393,7 @@ class _PostPreview extends StatelessWidget {
             child: SizedBox(
               width: 68,
               height: 90,
-              child: s.thumbnailUrl.isEmpty
-                  ? Container(
-                      color: brand.withValues(alpha: 0.12),
-                      child: const Icon(Icons.play_arrow_rounded, color: brand),
-                    )
-                  : Image.network(
-                      s.thumbnailUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        color: brand.withValues(alpha: 0.12),
-                        child: const Icon(
-                          Icons.play_arrow_rounded,
-                          color: brand,
-                        ),
-                      ),
-                    ),
+              child: Cover(s.thumbnailUrl),
             ),
           ),
           const SizedBox(width: 12),
@@ -1250,3 +1430,147 @@ class _PostPreview extends StatelessWidget {
     );
   }
 }
+
+/// Links from before that never became a place: one tap tries again, the cross forgets it.
+class _ToSortOut extends StatefulWidget {
+  const _ToSortOut({required this.onRetry, this.except});
+  final ValueChanged<LinkSource> onRetry;
+  final int? except; // the one the screen is already talking about
+
+  @override
+  State<_ToSortOut> createState() => _ToSortOutState();
+}
+
+class _ToSortOutState extends State<_ToSortOut> {
+  static const _few = 3;
+  bool all = false;
+
+  String _name(LinkSource l) {
+    if (l.author.isNotEmpty) return "@${l.author}'s post";
+    if (l.title.isNotEmpty) return l.title;
+    final host = Uri.tryParse(l.url)?.host.replaceFirst('www.', '') ?? '';
+    return host.isEmpty ? 'A link' : 'A link from $host';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final stuck = context
+        .watch<AppState>()
+        .stuckLinks
+        .where((l) => l.id != widget.except)
+        .toList();
+    final shown = all ? stuck : stuck.take(_few).toList();
+    return AnimatedSize(
+      duration: calm(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: stuck.isEmpty
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: const EdgeInsets.only(bottom: 26),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Links to sort out', style: display(18)),
+                  const SizedBox(height: 10),
+                  for (final l in shown)
+                    Padding(
+                      key: ValueKey(l.id),
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surface,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: theme.colorScheme.outlineVariant,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Text(
+                              l.retrying ? '⏳' : '🧐',
+                              textScaler: TextScaler.noScaling,
+                              style: const TextStyle(fontSize: 22),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _name(l),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14.5,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    l.retrying
+                                        ? 'Spotlist keeps trying this one'
+                                        : l.error.isEmpty
+                                        ? "Couldn't find a place in it"
+                                        : l.error,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: theme.hintColor,
+                                      fontSize: 12.5,
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Try again',
+                              icon: Icon(
+                                Icons.refresh_rounded,
+                                size: 21,
+                                color: actionColor(context),
+                              ),
+                              onPressed: () => widget.onRetry(l),
+                            ),
+                            IconButton(
+                              tooltip: 'Forget this link',
+                              icon: Icon(
+                                Icons.close_rounded,
+                                size: 20,
+                                color: theme.hintColor,
+                              ),
+                              onPressed: () async {
+                                Haptics.select();
+                                try {
+                                  await context.read<AppState>().dropLink(l);
+                                } catch (e) {
+                                  if (context.mounted) {
+                                    toast(context, friendlyError(e));
+                                  }
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (stuck.length > shown.length)
+                    TextButton(
+                      onPressed: () => setState(() => all = true),
+                      child: Text('Show ${stuck.length - shown.length} more'),
+                    ),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+bool _isMapsLink(String url) => RegExp(
+  r'maps\.app\.goo\.gl|goo\.gl/maps|google\.[a-z.]+/maps|maps\.google\.',
+).hasMatch(url);

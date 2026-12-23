@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../haptics.dart';
+import '../models.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../ui.dart';
@@ -57,7 +58,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFE5484D),
+              backgroundColor: const Color(0xFFC02F3A),
+              foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Delete'),
@@ -91,7 +93,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             FadeSlideIn(
               // a passport page: who you are on top, the tally below the tear line
               child: Ticket(
-                color: brand,
+                color: brandDeep,
                 top: Padding(
                   padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
                   child: Column(
@@ -120,7 +122,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                             alignment: Alignment.center,
                             child: Text(
-                              name.isEmpty ? '?' : name[0].toUpperCase(),
+                              initialOf(name),
+                              textScaler: TextScaler.noScaling,
                               style: display(
                                 28,
                                 color: Colors.white,
@@ -133,22 +136,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  name,
-                                  style: display(
-                                    24,
-                                    color: Colors.white,
-                                    weight: FontWeight.w800,
+                                WholeWords(
+                                  child: Text(
+                                    name,
+                                    style: display(
+                                      24,
+                                      color: Colors.white,
+                                      weight: FontWeight.w800,
+                                    ),
                                   ),
                                 ),
                                 if (me.username.isNotEmpty)
-                                  Text(
-                                    '@${me.username}',
-                                    style: TextStyle(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.85,
+                                  WholeWords(
+                                    child: Text(
+                                      '@${me.username}',
+                                      style: TextStyle(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.85,
+                                        ),
+                                        fontWeight: FontWeight.w600,
                                       ),
-                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                               ],
@@ -162,6 +169,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 bottom: Padding(
                   padding: const EdgeInsets.fromLTRB(8, 14, 8, 16),
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _Stat('${me.saves}', me.saves == 1 ? 'save' : 'saves'),
                       _Stat('${me.cities}', me.cities == 1 ? 'city' : 'cities'),
@@ -181,20 +189,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           SegmentedButton<ThemeMode>(
             showSelectedIcon: false,
-            segments: const [
+            segments: [
               ButtonSegment(
                 value: ThemeMode.system,
-                label: Text('Auto'),
+                label: WholeWords(child: Text('Auto')),
                 icon: Icon(Icons.brightness_auto_rounded),
               ),
               ButtonSegment(
                 value: ThemeMode.light,
-                label: Text('Day'),
+                label: WholeWords(child: Text('Day')),
                 icon: Icon(Icons.light_mode_rounded),
               ),
               ButtonSegment(
                 value: ThemeMode.dark,
-                label: Text('Night'),
+                label: WholeWords(child: Text('Night')),
                 icon: Icon(Icons.dark_mode_rounded),
               ),
             ],
@@ -215,7 +223,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     'Feel taps, pins landing and saves through your phone',
                 trailing: Switch.adaptive(
                   value: s.haptics,
-                  activeTrackColor: brand,
+                  activeTrackColor: brandDeep,
                   onChanged: (v) => s.setHaptics(v),
                 ),
               ),
@@ -277,7 +285,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     'Spotlist files each new save into a list like "Bengaluru Street Food" or "Himalayan Treks"',
                 trailing: Switch.adaptive(
                   value: s.me?.autoLists ?? true,
-                  activeTrackColor: brand,
+                  activeTrackColor: brandDeep,
                   onChanged: (v) {
                     Haptics.select();
                     guard(context, () => s.setAutoLists(v).then((_) => true));
@@ -341,10 +349,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     final h = await guard(context, () => s.api.health());
                     if (h != null && context.mounted) {
                       Haptics.success();
-                      toast(
-                        context,
-                        'Connected · reading ${h['ai'] == true ? 'on' : 'off'} · places ${h['places_provider']}',
-                      );
+                      toast(context, switch (h['ai_problem']) {
+                        'credit' =>
+                          'Connected, but link reading is out of credit',
+                        'auth' =>
+                          'Connected, but the link reading key was refused',
+                        _ =>
+                          h['ai'] == true
+                              ? 'Connected. Everything is working.'
+                              : 'Connected, but link reading is off',
+                      });
                     }
                   },
                 ),
@@ -441,7 +455,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   icon: Icons.mark_email_unread_rounded,
                   color: const Color(0xFFC9964F),
                   title: 'Confirm your email',
-                  subtitle: 'So you can reset your password if you forget it',
+                  subtitle: 'So we know a reset code would reach you',
                   onTap: () => showConfirmEmailSheet(context),
                 ),
               _Row(
@@ -474,14 +488,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         if (!protected)
                           TextButton(
                             onPressed: () => Navigator.pop(ctx, 'out'),
-                            style: TextButton.styleFrom(
-                              foregroundColor: brandDeep,
-                            ),
                             child: const Text('Sign out anyway'),
                           ),
                         FilledButton(
                           style: FilledButton.styleFrom(
-                            backgroundColor: protected ? brandDeep : brand,
+                            backgroundColor: brandDeep,
+                            foregroundColor: Colors.white,
                           ),
                           onPressed: () => Navigator.pop(
                             ctx,
@@ -499,8 +511,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   if (ok == 'out' && context.mounted) {
                     Haptics.thud();
                     await s.signOut();
-                    if (context.mounted)
+                    if (context.mounted) {
                       Navigator.of(context).popUntil((r) => r.isFirst);
+                    }
                   }
                 },
               ),
@@ -546,7 +559,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: _tapVersion,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      vertical: 4,
+                      vertical: 10,
                       horizontal: 24,
                     ),
                     child: Text(
@@ -581,17 +594,20 @@ class _Stat extends StatelessWidget {
   Widget build(BuildContext context) => Expanded(
     child: Column(
       children: [
-        Text(
-          value,
+        CountUp(
+          value: int.tryParse(value) ?? 0,
+          text: (v) => '$v',
           style: display(24, color: Colors.white, weight: FontWeight.w800),
         ),
         const SizedBox(height: 2),
-        Text(
-          label,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.85),
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
+        WholeWords(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.85),
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ],

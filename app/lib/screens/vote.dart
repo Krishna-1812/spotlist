@@ -78,6 +78,7 @@ Future<void> startVote(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
+    showDragHandle: false,
     builder: (_) => _NewVoteSheet(from: from, listName: listName),
   );
   if (poll == null || !context.mounted) return;
@@ -113,7 +114,7 @@ class _NewVoteSheetState extends State<_NewVoteSheet> {
     // a small list comes pre-ticked; a big one starts empty
     final p = widget.from;
     if (p != null && p.length <= maxPicks) picked.addAll(p.map((e) => e.id));
-    WidgetsBinding.instance.addPostFrameCallback((_) => _retitle());
+    afterFrame(() => _retitle());
   }
 
   @override
@@ -164,20 +165,14 @@ class _NewVoteSheetState extends State<_NewVoteSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final q = query.text.trim().toLowerCase();
-    final shown =
-        pool
-            .where(
-              (p) =>
-                  q.isEmpty ||
-                  p.name.toLowerCase().contains(q) ||
-                  p.city.toLowerCase().contains(q),
-            )
-            .toList()
-          ..sort(
-            (a, b) =>
-                (picked.contains(b.id) ? 1 : 0) -
-                (picked.contains(a.id) ? 1 : 0),
-          );
+    final shown = pool
+        .where(
+          (p) =>
+              q.isEmpty ||
+              p.name.toLowerCase().contains(q) ||
+              p.city.toLowerCase().contains(q),
+        )
+        .toList();
     final mq = MediaQuery.of(context);
     return Padding(
       padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
@@ -206,20 +201,13 @@ class _NewVoteSheetState extends State<_NewVoteSheet> {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: nameColor('vote'),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Text(
-                          '🗳️',
-                          style: TextStyle(fontSize: 22),
-                        ),
+                      paperStamp(
+                        '🗳️',
+                        size: 52,
+                        ink: nameColor('vote'),
+                        tilt: -5,
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 14),
                       Expanded(
                         child: Text('Let friends pick', style: display(26)),
                       ),
@@ -238,6 +226,9 @@ class _NewVoteSheetState extends State<_NewVoteSheet> {
                   TextField(
                     controller: title,
                     maxLength: 80,
+                    minLines: 1,
+                    maxLines: 2,
+                    textInputAction: TextInputAction.done,
                     textCapitalization: TextCapitalization.sentences,
                     onChanged: (_) => titleTouched = true,
                     style: const TextStyle(
@@ -292,6 +283,7 @@ class _NewVoteSheetState extends State<_NewVoteSheet> {
                         final p = shown[i];
                         final on = picked.contains(p.id);
                         return PlaceTile(
+                          key: ValueKey('pick${p.id}'),
                           place: p,
                           onTap: () => _toggle(p),
                           trailing: AnimatedContainer(
@@ -299,8 +291,8 @@ class _NewVoteSheetState extends State<_NewVoteSheet> {
                             width: 28,
                             height: 28,
                             decoration: BoxDecoration(
-                              color: on ? brand : null,
-                              borderRadius: BorderRadius.circular(9),
+                              color: on ? brandDeep : null,
+                              borderRadius: BorderRadius.circular(14),
                               border: on
                                   ? null
                                   : Border.all(
@@ -359,7 +351,9 @@ class _VoteScreenState extends State<VoteScreen> {
   String? error;
   Timer? timer;
   Set<int> mine = {};
-  bool myDirty = false, saving = false, closing = false;
+  bool myDirty = false, closing = false;
+  Timer? _send;
+  int _sent = 0;
   final shareKey = GlobalKey();
 
   @override
@@ -374,50 +368,79 @@ class _VoteScreenState extends State<VoteScreen> {
   @override
   void dispose() {
     timer?.cancel();
+    if (_send?.isActive ?? false) {
+      _send!.cancel();
+      // left before the last tick went out: it still counts
+      _app.api
+          .votePoll(widget.pollId, mine.toList())
+          .then((_) => _app.refreshPolls())
+          .catchError((_) {});
+    }
     super.dispose();
+  }
+
+  late final AppState _app = context.read<AppState>();
+
+  void _tick(PollOption o) {
+    Haptics.tick();
+    setState(() {
+      mine.contains(o.idx) ? mine.remove(o.idx) : mine.add(o.idx);
+      myDirty = true;
+    });
+    _send?.cancel();
+    _send = Timer(const Duration(milliseconds: 550), _saveMine);
   }
 
   Future<void> _load({bool first = false}) async {
     try {
-      final p = await context.read<AppState>().api.poll(widget.pollId);
+      final p = await _app.api.poll(widget.pollId);
       if (!mounted) return;
       final before = poll;
       setState(() {
+        error = null;
         poll = p;
         if (!myDirty) mine = p.myPicks.toSet();
       });
       // a new voter arriving gets a little knock
-      if (before != null && p.voters > before.voters)
+      if (before != null && p.voters > before.voters) {
         Haptics.drops(math.min(p.voters - before.voters, 3));
+      }
       if (first && widget.justMade) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
+        afterFrame(() {
           final c = shareKey.currentContext;
           if (c != null && mounted) shareVote(c, p);
         });
       }
-    } on ApiException catch (e) {
-      if (mounted)
-        setState(
-          () => error = e.status == 404 ? 'This vote was deleted.' : e.message,
-        );
+    } catch (e) {
+      if (!mounted) return;
+      final gone = e is ApiException && e.status == 404;
+      // a missed refresh is quiet: the next one is four seconds away
+      if (poll != null && !gone) return;
+      if (gone) timer?.cancel();
+      setState(() {
+        poll = null;
+        error = gone ? 'This vote was deleted.' : friendlyError(e);
+      });
     }
   }
 
   Future<void> _saveMine() async {
-    setState(() => saving = true);
+    final turn = ++_sent;
     final p = await guard(
       context,
-      () => context.read<AppState>().api.votePoll(widget.pollId, mine.toList()),
+      () => _app.api.votePoll(widget.pollId, mine.toList()),
     );
-    if (!mounted) return;
+    if (!mounted || turn != _sent || (_send?.isActive ?? false)) return;
     setState(() {
-      saving = false;
+      myDirty = false;
       if (p != null) {
         poll = p;
-        myDirty = false;
+      } else {
+        mine = poll?.myPicks.toSet() ?? {}; // it didn't go through
       }
     });
-    if (p != null) Haptics.success();
+    // the card under Lists counts it too
+    if (p != null) _app.refreshPolls().catchError((_) {});
   }
 
   Future<void> _close() async {
@@ -439,7 +462,7 @@ class _VoteScreenState extends State<VoteScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Close & announce'),
+            child: const Text('Close the vote'),
           ),
         ],
       ),
@@ -489,7 +512,7 @@ class _VoteScreenState extends State<VoteScreen> {
     );
     if (done == true && mounted) {
       Haptics.thud();
-      await s.refreshPolls();
+      s.refreshPolls().catchError((_) {});
       if (mounted) Navigator.pop(context);
     }
   }
@@ -507,8 +530,14 @@ class _VoteScreenState extends State<VoteScreen> {
           if (p != null)
             PopupMenuButton<String>(
               onSelected: (v) => v == 'delete' ? _delete() : null,
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'delete', child: Text('Delete vote')),
+              itemBuilder: (_) => [
+                menuItem(
+                  context,
+                  'delete',
+                  Icons.delete_rounded,
+                  'Delete vote',
+                  danger: true,
+                ),
               ],
             ),
         ],
@@ -520,7 +549,19 @@ class _VoteScreenState extends State<VoteScreen> {
                   : EmptyState(
                       emoji: '🗳️',
                       title: error!,
-                      body: 'Start a new one from any list.',
+                      body: 'You can start a new one from any list.',
+                      action: error == 'This vote was deleted.'
+                          ? null
+                          : SoftHug(
+                              child: SoftButton(
+                                label: 'Try again',
+                                icon: Icons.refresh_rounded,
+                                onTap: () {
+                                  setState(() => error = null);
+                                  _load();
+                                },
+                              ),
+                            ),
                     ),
             )
           : ListView(
@@ -572,7 +613,12 @@ class _VoteScreenState extends State<VoteScreen> {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      Text(p.title, style: display(30, color: Colors.white)),
+                      WholeWords(
+                        child: Text(
+                          p.title,
+                          style: display(30, color: Colors.white),
+                        ),
+                      ),
                       if (p.names.isNotEmpty) ...[
                         const SizedBox(height: 8),
                         Text(
@@ -634,35 +680,48 @@ class _VoteScreenState extends State<VoteScreen> {
                     leading: p.leader == o.idx && o.votes > 0,
                     picked: mine.contains(o.idx),
                     closed: p.closed,
-                    onTap: () {
-                      setState(() {
-                        mine.contains(o.idx)
-                            ? mine.remove(o.idx)
-                            : mine.add(o.idx);
-                        myDirty = true;
-                      });
-                      Haptics.tick();
-                    },
+                    onTap: () => _tick(o),
                   ),
                 if (!p.closed) ...[
-                  AnimatedSize(
-                    duration: const Duration(milliseconds: 220),
-                    child: myDirty
-                        ? Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: MainButton(
-                              label: 'Save my votes',
-                              icon: Icons.check_rounded,
-                              height: 50,
-                              busy: saving,
-                              onTap: _saveMine,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 2, 4, 14),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      child: Row(
+                        key: ValueKey('$myDirty${mine.isEmpty}'),
+                        children: [
+                          Icon(
+                            myDirty
+                                ? Icons.more_horiz_rounded
+                                : mine.isEmpty
+                                ? Icons.touch_app_rounded
+                                : Icons.check_circle_rounded,
+                            size: 17,
+                            color: mine.isEmpty || myDirty
+                                ? theme.hintColor
+                                : theme.colorScheme.primary,
+                          ),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              myDirty
+                                  ? 'Saving your votes'
+                                  : mine.isEmpty
+                                  ? "You haven't voted yet"
+                                  : 'Your votes are in',
+                              style: TextStyle(
+                                color: theme.hintColor,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
                             ),
-                          )
-                        : const SizedBox(width: double.infinity),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 10),
                   SoftButton(
-                    label: closing ? 'Closing…' : 'Close & announce the winner',
+                    label: closing ? 'Closing…' : 'Close the vote',
                     icon: Icons.flag_rounded,
                     height: 50,
                     onTap: closing ? null : _close,
@@ -707,7 +766,17 @@ class _LiveDotState extends State<_LiveDot>
   late final AnimationController c = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1400),
-  )..repeat();
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (calm(context)) {
+      c.value = 1; // a plain dot
+    } else if (!c.isAnimating) {
+      c.repeat();
+    }
+  }
 
   @override
   void dispose() {
@@ -767,22 +836,28 @@ class _WhitePill extends StatelessWidget {
   Widget build(BuildContext context) => Pressable(
     onTap: onTap,
     child: Container(
-      height: 48,
+      constraints: const BoxConstraints(minHeight: 48),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(icon, color: color, size: 20),
           const SizedBox(width: 8),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.w800,
-              fontSize: 15.5,
+          Flexible(
+            child: WholeWords(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: color,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15.5,
+                ),
+              ),
             ),
           ),
         ],
@@ -814,6 +889,7 @@ class _OptionRow extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 9),
       child: Pressable(
         onTap: closed ? null : onTap,
+        selected: closed ? null : picked,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           clipBehavior: Clip.antiAlias,
@@ -823,7 +899,7 @@ class _OptionRow extends StatelessWidget {
             ),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: picked ? brand : Colors.transparent,
+              color: picked ? theme.colorScheme.primary : Colors.transparent,
               width: 2,
             ),
           ),
@@ -850,18 +926,12 @@ class _OptionRow extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
                 child: Row(
                   children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: typeColor(o.type),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Text(
-                        o.emoji,
-                        style: const TextStyle(fontSize: 21),
-                      ),
+                    Stamp.type(
+                      context,
+                      type: o.type,
+                      emoji: o.emoji,
+                      size: 50,
+                      tilt: stampTilt(o.idx * 5 + 2, max: 4),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -871,13 +941,15 @@ class _OptionRow extends StatelessWidget {
                           Row(
                             children: [
                               Flexible(
-                                child: Text(
-                                  o.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 15.5,
+                                child: WholeWords(
+                                  child: Text(
+                                    o.name,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 15.5,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -924,8 +996,8 @@ class _OptionRow extends StatelessWidget {
                         width: 26,
                         height: 26,
                         decoration: BoxDecoration(
-                          color: picked ? brand : null,
-                          borderRadius: BorderRadius.circular(8),
+                          color: picked ? brandDeep : null,
+                          borderRadius: BorderRadius.circular(13),
                           border: picked
                               ? null
                               : Border.all(
@@ -979,15 +1051,13 @@ class _WinnerCard extends StatelessWidget {
         children: [
           Floaty(
             lift: 5,
-            child: Container(
-              width: 64,
-              height: 64,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: typeColor(option.type),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(option.emoji, style: const TextStyle(fontSize: 32)),
+            child: Stamp.type(
+              context,
+              type: option.type,
+              emoji: option.emoji,
+              size: 78,
+              tilt: -5,
+              elevation: 3,
             ),
           ),
           const SizedBox(width: 14),
@@ -998,16 +1068,18 @@ class _WinnerCard extends StatelessWidget {
                 Text(
                   "We're going to",
                   style: TextStyle(
-                    color: brandDeep,
+                    color: theme.colorScheme.primary,
                     fontWeight: FontWeight.w800,
                     fontSize: 13,
                   ),
                 ),
-                Text(
-                  option.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: display(24),
+                WholeWords(
+                  child: Text(
+                    option.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: display(24),
+                  ),
                 ),
                 Text(
                   '${option.votes} of $voters ${voters == 1 ? 'vote' : 'votes'}${option.city.isEmpty ? '' : ' · ${option.city}'}',
@@ -1040,7 +1112,7 @@ class VotesStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SizedBox(
-      height: 112,
+      height: 74 + wordsRoom(context, 58),
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -1063,9 +1135,15 @@ class VotesStrip extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('🗳️', style: TextStyle(fontSize: 24)),
+                  const Text(
+                    '🗳️',
+                    textScaler: TextScaler.noScaling,
+                    style: TextStyle(fontSize: 24),
+                  ),
                   Text(
                     'Where should we go?',
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 13.5,
@@ -1086,7 +1164,7 @@ class VotesStrip extends StatelessWidget {
                 );
               },
               child: Container(
-                width: 190,
+                width: math.min(wordsRoom(context, 190), 270),
                 margin: const EdgeInsets.only(right: 10),
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -1101,6 +1179,7 @@ class VotesStrip extends StatelessWidget {
                       children: [
                         Text(
                           p.closed ? '🎉' : '🗳️',
+                          textScaler: TextScaler.noScaling,
                           style: const TextStyle(fontSize: 18),
                         ),
                         const Spacer(),
@@ -1114,24 +1193,27 @@ class VotesStrip extends StatelessWidget {
                         ),
                       ],
                     ),
-                    Text(
-                      p.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
+                    WholeWords(
+                      child: Text(
+                        p.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14.5,
+                          height: 1.15,
+                        ),
                       ),
                     ),
                     Text(
                       p.closed
                           ? (p.winning == null
                                 ? 'No winner'
-                                : '→ ${p.winning!.name}')
+                                : 'Going to ${p.winning!.name}')
                           : (p.leading == null
                                 ? '${p.options.length} places'
-                                : '👑 ${p.leading!.name}'),
+                                : 'Ahead: ${p.leading!.name}'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

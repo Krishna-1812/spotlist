@@ -1,6 +1,6 @@
 # Spotlist handoff
 
-Last updated 2026-12-14. Read this, then `README.md` (run, deploy and iPhone steps) and `SIGN_IN_SETUP.md` (what is
+Last updated 2026-12-23. Read this, then `README.md` (run, deploy and iPhone steps) and `SIGN_IN_SETUP.md` (what is
 needed to switch on Google sign-in and emailed codes). This file holds everything that isn't written in the code:
 where things live, the rules the owner set, what is finished, what isn't, and the traps already hit.
 
@@ -41,7 +41,8 @@ Only commit or push when the owner asks. Never put a token in a remote URL.
 
 Backend modules worth knowing: `extract.py` (reads a link, asks Claude), `locate.py` + `places.py` (map lookup,
 OpenStreetMap Nominatim), `autolist.py` (files saves into lists), `friends.py`, `polls.py` (group votes),
-`ratings.py` (been/loved/rank), `importer.py` (bring in old saves), `chat.py` (Ask), `invite.py` (invite page and
+`reader.py` (the queue that reads links, retries the ones that failed for a passing reason, and picks up what a restart
+interrupted), `upkeep.py` (tidying at start-up), `ratings.py` (been/loved/rank), `importer.py` (bring in old saves), `chat.py` (Ask), `invite.py` (invite page and
 share card image), `account.py` + `identity.py` (passwords, sessions, Google, email codes), `backup.py` (daily DB
 copies), `legal.py` (the public /privacy page).
 
@@ -71,7 +72,9 @@ folder. `railway ssh` isn't set up (no SSH key), so fix data through the API, no
 
 Server variables set on Railway: `ANTHROPIC_API_KEY`, `APIFY_TOKEN`, `SPOTLIST_CONTACT_EMAIL`. Optional ones (all
 read in `backend/app/*.py`): spend limits `SPOTLIST_DIG_DAILY` (15/person), `SPOTLIST_DIG_DAILY_ALL` (300),
-`SPOTLIST_LINKS_DAILY` (100), `SPOTLIST_CHAT_DAILY` (60/person), `SPOTLIST_CHAT_DAILY_ALL` (1500); model
+`SPOTLIST_LINKS_DAILY` (100), `SPOTLIST_LINKS_DAILY_ALL` (1500), `SPOTLIST_CHAT_DAILY` (60/person),
+`SPOTLIST_CHAT_DAILY_ALL` (1500); reading speed `SPOTLIST_READERS` (6 at once) and `SPOTLIST_READS_AT_ONCE` (2 per
+person); model
 `SPOTLIST_MODEL` (default `claude-opus-5-5`), `SPOTLIST_EFFORT` / `SPOTLIST_CHAT_EFFORT` (default low); Google
 sign-in `SPOTLIST_GOOGLE_WEB_CLIENT_ID`, `..._IOS_...`, `..._ANDROID_...`; email codes `RESEND_API_KEY` or
 `SPOTLIST_SMTP_*` + `SPOTLIST_MAIL_FROM`; `SPOTLIST_SECRET`, `SPOTLIST_OPERATOR`. `GOOGLE_PLACES_API_KEY` is only in
@@ -102,17 +105,18 @@ export JAVA_HOME=$HOME/spotlist/.toolchain/jdk/Contents/Home ANDROID_HOME=$HOME/
 
 | Task | Command |
 |---|---|
-| Server tests (132) | `cd ~/spotlist/backend && uv run pytest -q` |
+| Server tests (294) | `cd ~/spotlist/backend && uv run pytest -q` |
 | Server locally | `cd ~/spotlist/backend && uv run uvicorn app.main:app --host 0.0.0.0 --port 8787 --env-file .env --reload` |
-| App checks | `cd ~/spotlist/app && flutter analyze` (baseline: 69 infos, 0 warnings/errors) and `flutter test` (12 pass) |
+| App checks | `cd ~/spotlist/app && flutter analyze` (baseline: 65 infos, 0 warnings/errors) and `flutter test` (211 pass) |
 | iPhone simulator build (~2 min) | `flutter build ios --simulator --debug --dart-define=SPOTLIST_SERVER=https://server-production-124c3b40.up.railway.app` then launch `app/build/ios/iphonesimulator/Runner.app` |
 | Android release APK (~4 min) | `flutter build apk --release --dart-define=SPOTLIST_SERVER=https://server-production-124c3b40.up.railway.app` |
 | Install on emulator | `$ANDROID_HOME/platform-tools/adb install -r build/app/outputs/flutter-apk/app-release.apk`, launch with `adb shell monkey -p app.spotlist.spotlist -c android.intent.category.LAUNCHER 1`, screenshot with `adb exec-out screencap -p > shot.png` |
 
 Devices: iOS simulator "iPhone 17" (UDID `558287C2-2379-458E-8FD0-0B8BDD917F33`, iOS 27), Android emulator AVD
 `glide` (start: `$ANDROID_HOME/emulator/emulator -avd glide -no-boot-anim -gpu host -no-audio`). The emulator has the
-release-signed app, so debug APKs won't install over it: test with `--release`. App id `app.spotlist.spotlist`,
-version `1.0.0+4` (keep `appVersionLabel` in `lib/ui.dart` in step with `pubspec.yaml`).
+release-signed app, so debug APKs won't install over it: test with `--release`. It also has a screen lock now, so
+for a quick check make a blank AVD of your own instead (config.ini pointing at the same system image). App id `app.spotlist.spotlist`,
+version `1.1.0+5` (keep `appVersionLabel` in `lib/ui.dart` in step with `pubspec.yaml`).
 
 Simulator driving tips: the debug build sits on the splash screen for ~20 s after launch; the first tap after a
 launch or screen change is often dropped (tap again, duration 0.2); screenshot or pause between typing and tapping
@@ -153,6 +157,20 @@ flow; the test fakes the share plugin and location there.
 
 ## 6. What is built (all live unless marked)
 
+**Built on 2026-12-22. The server part went live on 2026-12-23; the phones need the new app to show the rest. Not
+committed yet: the live code exists only on the owner's Mac until it is.**
+- Saves: links are read in a queue that survives restarts; a failure that passes (busy, out of credit) says so and
+  retries itself; places a post names but the map can't find are listed (`missed`) so you can search for them; an
+  unsure pin asks "Is this the right spot?" (`unsure`), and a pin can be moved (`POST /api/places/{id}/relocate`).
+- Pictures: a save keeps its post's cover (`photo`), shown on stamps, map pins and the album. Each cover adds about
+  50 to 90 KB to the database, and so to each of the 7 daily copies.
+- Shared lists: refresh themselves every 15 s, show who added what (`added_by`), and the owner can take someone out
+  (`DELETE /api/collections/{id}/members/{uid}`) or stop an old invite (`POST /api/collections/{id}/invite/reset`).
+- Lists: each keeps its own colour (`collections.tone`, handed out by `db.next_tone`), used on the card in the app and
+  on the share picture.
+- Offline: the app opens with the last copy of everything, and comes back by itself.
+- `/api/health` has `ai_problem` when Claude refuses (no credit, bad key).
+
 - Saving: links from Instagram, TikTok, YouTube, articles, Google Maps. Instagram comment reading via Apify (sends
   `"isNewestComments": false`, because the default is newest-first and skips the creator's old "location" replies).
   A link already saved returns the saved result without paying again.
@@ -181,8 +199,14 @@ flow; the test fakes the share plugin and location there.
   PASSPORT", a friend's map ticket and Ask's compass stamp all use this language.
 - Fonts bundled: Bricolage Grotesque (display) + Plus Jakarta Sans. Colours: mint brand, muted "postage ink" type
   colours (`typeColors`, `nameColor()` in `theme.dart`), `danger` for errors (never mint, which reads as success).
-- Maps: OpenStreetMap tiles under ONE ColorFiltered around the whole TileLayer (per-tile filtering broke mini maps).
-- Not yet restyled to the stamp look: sign-in, Import, vote and recap screens.
+- Maps: drawn on the phone by MapLibre (`flutter_map_maplibre`) from OpenFreeMap, which is free, needs no key and has
+  no usage limit. Our colours are in `lib/map_style.dart`, pins in `lib/map_pins.dart`. Tests skip the map engine.
+- Share pictures (invite, vote, friend, recap) are flat postcards in the same colours (`backend/app/invite.py`).
+- "More" menus use `menuItem()` in `ui.dart`; anything that removes something is red.
+- Large text: `ReaderScaler` (`theme.dart`) lets small text double and headings grow a third as much; `WholeWords`
+  (`ui.dart`) shrinks a label just enough that no word is cut in two. `test/screens_fit_test.dart` opens 27 screens on
+  2 phones at 3 text sizes and fails on anything that spills or is cut. A new screen belongs in its list.
+- Not restyled: the hidden recap.
 
 ## 8. The owner's rules (follow every time)
 
@@ -205,19 +229,30 @@ flow; the test fakes the share plugin and location there.
 ## 9. Open items
 
 - **Production readiness:** `PRODUCTION_READINESS.md` (audit of 2026-12-14) lists what was checked, fixed and is
-  still left. Its server fixes (SSRF guard, Maps pin fallback) are live only once the server is deployed.
+  still left.
+- **Anthropic key**: the old one ran out of credit; the owner put a new one on Railway on 2026-12-22 and it works. The
+  copy in `backend/.env` on the Mac was still the old one that evening, so local reading fails until it's replaced.
+- **Real reading, measured 2026-12-22** with the new code and the new key: 6 real posts named 29 places; 25 were
+  pinned (7 of them marked unsure) and 4 listed as not found. A five-place video takes about 23 s alone, nearly all of
+  it OpenStreetMap's one question a second, shared by everybody: a paid place search is what makes this fast. TikTok
+  can't be tested from the owner's Mac, which can't connect to it: try it on the live server.
+- **Commit and push the 2026-12-22 work** when the owner says so, then put the new app on the phones. The server has
+  been live since 2026-12-23 01:50 IST (deployment 85af827e). Before that, the upgrade was rehearsed on a database made by
+  the old version: nothing lost, the old app still gets every field it reads, and the old server still runs on it.
+- **Nobody has saved a link on the live server since the deploy**: share one from a phone and watch the logs.
 - **Voice input on a real iPhone** is untested (the simulator's audio crashes on the second mic tap; simulator-only).
-- **iPhone install on the owner's phone**: waits on adding their Apple ID in Xcode and plugging the phone in
-  (README "iPhone" section). Free-ID installs expire after 7 days.
+- **iPhone install on the owner's phone**: version 1.1.0 (5) installed on 2026-12-23, expires 2026-12-30 07:22 IST.
+  Free-ID installs last 7 days. To renew: the phone plugged in and unlocked, then the README command. If it says
+  "No Accounts" or "No profiles", the command line can't see Xcode's sign-in: in Xcode, sign in under Settings > Apple
+  Accounts, choose the iPhone at the top, press Run, and stop it once two files appear in
+  `~/Library/Developer/Xcode/UserData/Provisioning Profiles`. The command works after that. (Run alone makes a debug
+  build, which doesn't open from the Home Screen.) The phone may ask to trust the developer again.
 - **Google sign-in and email codes**: waiting on the owner (see `SIGN_IN_SETUP.md`). Apple's App Store would also
   require Sign in with Apple.
-- **Stamp look** for sign-in, Import, vote and recap screens (offered, not requested yet).
-- Parks and Bars lists can get the same dusty-rose colour (a `nameColor` collision).
 - Not verified: WhatsApp rendering the invite preview; a fresh reel save showing "Filed in" on production; the
   Instagram export import against a real export.
 - Turn on Railway's own volume backups (the app's copies live on the same disk).
-- Before opening to strangers: paid map tiles and place search (OpenStreetMap's free servers are for light use),
-  possibly Postgres instead of SQLite.
+- Before opening to strangers: paid place search (OpenStreetMap's free search is for light use), possibly Postgres instead of SQLite.
 - Railway warns that `railway.json` (config as code) stops being read on 2027-01-01: migrate with
   `railway config migrate` before then.
 
@@ -234,6 +269,9 @@ flow; the test fakes the share plugin and location there.
   image_picker (lint off for release). Don't remove them.
 - Pillow draws colour emoji only from the bundled CBDT `NotoColorEmoji.ttf` (`backend/app/assets`).
 - Railway rewrites `X-Real-IP`, so the server trusts it for rate limits.
+- An idle Flutter app draws no frames, so `addPostFrameCallback` alone waits until someone touches the screen (a link
+  shared into the open app did nothing). Use `afterFrame()` in `ui.dart`, which asks for the frame too.
+- The four Home tabs share one scrolling panel: `_toTop()` whenever the tab changes.
 - Friends "same place" match radius is 300 m (150 m missed real duplicates).
 - Removing a place is instant with a 5 s Undo; pending removals sit in `_pendingRemoval` (`state.dart`).
 - iOS 27 drops the share sheet unless `share_plus` gets a `sharePositionOrigin`.

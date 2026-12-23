@@ -1,7 +1,7 @@
 # Production readiness audit
 
 Done 2026-12-14 from a cloud session (no Mac, no real phones). Verdict: **ready for the friends test it is in now,
-once the server fixes below are deployed. Not yet ready for strangers or the app stores**; section 4 lists what's left.
+with the server fixes below live since 2026-12-23. Not yet ready for strangers or the app stores**; section 4 lists what's left.
 
 ## 1. What was checked
 
@@ -24,7 +24,7 @@ account. It runs against a throwaway server, never the live one.
 1. **Server could be made to read private addresses (SSRF).** A shared link such as `http://localhost:8080/` or a
    `*.railway.internal` name made the link reader fetch it, redirects included. `backend/app/netguard.py` now refuses
    anything that isn't a public address on port 80 or 443, checked again on every redirect. 25 tests.
-   **Only live once the server is deployed.**
+   **Live since 2026-12-15.**
 2. **Android allowed unencrypted http to any server.** Now only to `10.0.2.2`, `localhost` and `127.0.0.1` (a server
    on the developer's computer). iPhone already blocked it.
 3. **Android status bar was invisible on the welcome and sign-in screens** (white on the light background). The app now
@@ -33,7 +33,7 @@ account. It runs against a throwaway server, never the live one.
 5. **A Google Maps link failed to save whenever map search was slow.** Found by the Android device test:
    OpenStreetMap timed out and the save failed with "We couldn't read this link", although the link already holds the
    name and pin. A failed search now counts as "nothing found", so the save uses the link's own pin. **Server change:
-   live once deployed.**
+   live since 2026-12-15.**
 6. **"Continue with Google" was shown although Google sign-in isn't set up**; tapping it only said "opens soon".
    It (and Settings' "Add Google") now appears only once the server has the Google client IDs (SIGN_IN_SETUP.md).
 7. **Checked and fine:** passwords (scrypt, limited guesses), per-phone sessions, reset codes (5 tries, 15 minutes),
@@ -57,13 +57,16 @@ Both pass the full device test, start to finish (CI run on commit 98ba1e0, 2026-
 
 Screenshots of every step: the `ci-screens-android` and `ci-screens-ios` branches (`flow/` folder).
 
-**Small glitch seen on both, not fixed:** after "See on map", the Home panel settles with its greeting
-("Good afternoon") cut in half at the top edge. Cosmetic; it lives in Home's draggable panel.
+**Small glitch seen on both, fixed on 2026-12-22:** after "See on map", the Home panel settled with its greeting cut in
+half at the top edge.
+
+**Since then (2026-12-22, on the server since 2026-12-23):** every bug reproduced in a second full check was fixed. Server tests: 294 pass. App
+tests: 211 pass, including every screen at three text sizes on two phones. Checked by hand on the iPhone simulator, and
+on a blank Android 15 emulator (Home, map, sharing a link in, Back, lists). HANDOFF.md section 6 lists what changed.
 
 ## 4. Left before production (strangers or the app stores)
 
 **Must do**
-- **Deploy the server** (HANDOFF.md section 3) so the SSRF fix is live.
 - **Test on real phones.** Nothing here ran on a real Android phone or iPhone. Still unchecked: share-to-Spotlist
   from Instagram and TikTok, the iPhone share extension, voice input, camera and photo picking, location, a link that keeps
   saving after you leave the app, slow or no network.
@@ -71,8 +74,8 @@ Screenshots of every step: the `ci-screens-android` and `ci-screens-ios` branche
   Sentry has a free tier for both Flutter and Python.
 - **Backups off the server's disk.** The daily copies sit on the same Railway volume as the database. Turn on Railway's
   volume backups or copy them elsewhere.
-- **Paid map tiles and place search.** OpenStreetMap's free servers are for light use only; real traffic breaks their
-  rules and gets blocked.
+- **Paid place search.** OpenStreetMap's free search is for light use only; real traffic breaks its rules and gets
+  blocked. The map itself now comes from OpenFreeMap, which has no such limit.
 - **Release signing for stores:** Google Play needs the release key (keep the backup) and a Play listing; the App
   Store needs the paid Apple Developer account, and Sign in with Apple if Google sign-in is switched on.
 

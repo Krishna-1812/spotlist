@@ -5,6 +5,8 @@ import tempfile
 os.environ.setdefault("SPOTLIST_DB", os.path.join(tempfile.mkdtemp(), "test.db"))
 
 import json
+import pathlib
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -163,6 +165,29 @@ def test_list_colours_match_the_app():
     # Values from the app's nameColor() run in Dart (UTF-16 code units, emoji included).
     for seed, i in [("3Bangalore eats", 0), ("9Himalayan Treks", 1), ("12Café ☕ crawl 🍜", 3), ("1x", 6)]:
         assert invite.TONES.index(invite.name_tone(seed)) == i
+
+
+def test_somebodys_lists_all_look_different(client):
+    h = auth(client, "Painter")
+    other = auth(client, "Neighbour")
+    made = []
+    for i in range(8):
+        made.append(client.post("/api/collections", json={"title": f"List {i}"}, headers=h).json())
+        client.post("/api/collections", json={"title": f"Theirs {i}"}, headers=other)
+    assert len({m["tone"] for m in made}) == 8
+
+    # renaming keeps the colour, and a deleted list's colour goes to the next new one
+    r = client.patch(f"/api/collections/{made[3]['id']}", json={"title": "New name"}, headers=h).json()
+    assert r["tone"] == made[3]["tone"]
+    client.delete(f"/api/collections/{made[5]['id']}", headers=h)
+    again = client.post("/api/collections", json={"title": "Fresh"}, headers=h).json()
+    assert again["tone"] == made[5]["tone"]
+
+    # lists from before colours were kept get one at the next start
+    with db.session() as c:
+        c.execute("UPDATE collections SET tone = NULL")
+    db.init()
+    assert len({m["tone"] for m in client.get("/api/collections", headers=h).json()}) == 8
 
 
 # ---------------------------------------------------------------- Ask Spotlist
@@ -452,3 +477,18 @@ def test_a_stopped_answer_is_kept_as_far_as_it_got(client, monkeypatch):
     msgs = client.get(f"/api/chats/{cid}", headers=h).json()["messages"]
     assert msgs[-1]["role"] == "assistant" and msgs[-1]["stopped"] is True
     assert msgs[-1]["text"] == "".join(e["text"] for e in got).strip()
+
+
+def test_preview_pictures_use_the_apps_own_colours():
+    theme = pathlib.Path(__file__).parents[2] / "app" / "lib" / "theme.dart"
+    if not theme.exists():
+        pytest.skip("the app isn't checked out next to the server")
+    body = theme.read_text().split("const _tones = [", 1)[1].split("];", 1)[0]
+    assert invite.TONES == ["#" + c for c in re.findall(r"Color\(0xFF([0-9A-F]{6})\)", body)]
+
+
+def test_no_picture_or_page_uses_a_gradient_or_glow():
+    app = pathlib.Path(invite.__file__).parent
+    for f in app.glob("*.py"):
+        text = f.read_text().lower()
+        assert "gradient(" not in text and "glow" not in text and "image.bilinear" not in text, f.name

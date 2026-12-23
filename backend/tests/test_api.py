@@ -64,7 +64,7 @@ def test_parse_google_maps_place_url():
 
 def test_parse_google_maps_query_url():
     pin = extract.parse_google_maps("https://maps.google.com/?q=Cubbon+Park,+Bengaluru", client=None)
-    assert pin.name == "Cubbon Park, Bengaluru"
+    assert (pin.name, pin.address) == ("Cubbon Park", "Bengaluru")
 
 
 def test_instagram_caption_parsing(monkeypatch):
@@ -604,7 +604,7 @@ def test_daily_link_limit(client, monkeypatch):
 def test_deep_search_limit_for_everyone_together(client, monkeypatch):
     monkeypatch.setenv("APIFY_TOKEN", "apify_api_test")
     with db.session() as c:  # other tests share this database: allow exactly one more lookup in total
-        used = c.execute("SELECT COUNT(*) FROM sources WHERE dug_at > ?", (db.now() - main.DAY,)).fetchone()[0]
+        used = c.execute("SELECT COUNT(*) FROM rate_events WHERE kind = 'dig' AND key = 'everyone'").fetchone()[0]
     monkeypatch.setattr(main, "DIG_DAILY_ALL", used + 1)
     hidden_reel(monkeypatch)
     calls = []

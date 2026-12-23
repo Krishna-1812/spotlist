@@ -305,7 +305,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 color: brand,
                 title: 'Share from any app',
                 subtitle:
-                    'In Instagram, TikTok, YouTube or Google Maps tap Share, then Spotlist.',
+                    'In Instagram, TikTok, YouTube or Google Maps tap Share, then Spotlist. It saves while you carry on.',
               ),
             ],
           ),

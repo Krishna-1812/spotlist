@@ -463,7 +463,7 @@ class _AddLinkScreenState extends State<AddLinkScreen> {
                 for (final (i, t) in const [
                   'Open a reel, video or place in its app',
                   'Tap Share',
-                  'Pick Spotlist. The places land on your map.',
+                  'Pick Spotlist, and carry on. The places land on your map.',
                 ].indexed)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 9),

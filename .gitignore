@@ -33,3 +33,7 @@ DerivedData/
 *.iml
 .DS_Store
 shot*.png
+
+# The upload file for Google Play: built, never committed
+*.aab
+*.apk

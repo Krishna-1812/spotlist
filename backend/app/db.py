@@ -100,6 +100,24 @@ CREATE TABLE IF NOT EXISTS friendships ( -- one row per pair, a < b
   accepted_at REAL,
   PRIMARY KEY (a, b)
 );
+CREATE TABLE IF NOT EXISTS blocks (      -- user_id doesn't want anything to do with blocked_id (safety.py)
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at REAL NOT NULL,
+  PRIMARY KEY (user_id, blocked_id)
+);
+CREATE TABLE IF NOT EXISTS reports (     -- something or someone reported, with a small copy of it as it was
+  id INTEGER PRIMARY KEY,
+  reporter_id INTEGER REFERENCES users(id) ON DELETE SET NULL,  -- NULL: from the web page, or their account is gone
+  kind TEXT NOT NULL,                    -- person | place | list | vote | answer
+  target_id INTEGER NOT NULL,            -- its id in the table of that kind; it may be gone by now
+  person_id INTEGER REFERENCES users(id) ON DELETE SET NULL,    -- whose it is; NULL for an answer
+  reason TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  snapshot TEXT NOT NULL,                -- JSON
+  created_at REAL NOT NULL,
+  handled_at REAL, action TEXT, handled_by INTEGER
+);
 CREATE TABLE IF NOT EXISTS polls (
   id INTEGER PRIMARY KEY,
   code TEXT NOT NULL UNIQUE,
@@ -254,6 +272,9 @@ _ADDED_COLUMNS = [
     ("places", "unsure", "INTEGER NOT NULL DEFAULT 0"),      # the pin is our best guess and wants a look
     ("chat_files", "bad", "INTEGER NOT NULL DEFAULT 0"),     # couldn't be read: never sent along again
     ("collections", "tone", "INTEGER"),    # which of the eight list colours it wears (see next_tone)
+    ("users", "terms_version", "TEXT"),    # the version of the terms they agreed to (safety.TERMS_VERSION)
+    ("users", "terms_at", "REAL"),         # and when
+    ("users", "suspended_at", "REAL"),     # set when a report ended in a suspension: nothing works until it is lifted
     ("places", "provider_checked_at", "REAL"),  # when a Google place's pin was last renewed (kept 30 days at most)
 ]
 
@@ -274,6 +295,9 @@ _INDEXES = [
     "CREATE INDEX IF NOT EXISTS sources_retry ON sources(retry_at) WHERE retry_at IS NOT NULL",
     "CREATE INDEX IF NOT EXISTS media_user ON media(user_id)",
     "CREATE INDEX IF NOT EXISTS rate_events_at ON rate_events(at)",
+    "CREATE INDEX IF NOT EXISTS blocks_other ON blocks(blocked_id)",
+    "CREATE INDEX IF NOT EXISTS reports_open ON reports(handled_at, created_at)",
+    "CREATE INDEX IF NOT EXISTS reports_person ON reports(person_id)",
 ]
 
 

@@ -63,7 +63,7 @@ class Comment:
 
 
 def comments_available() -> bool:
-    return bool(os.environ.get("APIFY_TOKEN", "").strip())
+    return bool(os.environ.get("APIFY_TOKEN", "").strip()) and not extract.official_only()
 
 
 def canonical_instagram_url(url: str) -> str:

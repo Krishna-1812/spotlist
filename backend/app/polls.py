@@ -19,7 +19,7 @@ import secrets
 from PIL import Image, ImageDraw, ImageFilter
 
 from . import db
-from .invite import (DESIGN, TYPE_EMOJI, W, H, _ellipsize, _emoji, _font, _flat, _rgb, _shell, _text_only, _wrap,
+from .invite import (DESIGN, TYPE_EMOJI, W, H, _ellipsize, _emoji, _font, _flat, _rgb, _shell, _text_only, _wrap, report_link,
                      name_tone)
 
 MIN_OPTIONS, MAX_OPTIONS = 2, 8
@@ -52,7 +52,8 @@ def create(c, owner_id: int, title: str, places: list) -> dict:
 def by_code(c, code: str):
     if not CODE_RE.match(code or ""):
         return None
-    return c.execute("SELECT * FROM polls WHERE code = ?", (code,)).fetchone()
+    return c.execute("SELECT p.* FROM polls p JOIN users u ON u.id = p.owner_id "
+                     "WHERE p.code = ? AND u.suspended_at IS NULL", (code,)).fetchone()
 
 
 def _maybe_expire(c, poll):
@@ -292,8 +293,10 @@ def page(d: dict | None, base: str) -> str:
     <input id="name" maxlength="30" autocomplete="given-name" placeholder="So your friends know who voted">
     <button id="send" class="btn" type="button">Send my votes</button>
     <p id="msg" role="status"></p>
+    <p class="foot">By voting you agree to Spotlist's <a href="/terms">terms</a>. Everyone with this link sees the name you type.</p>
   </div>
   <p class="foot" id="foot"></p>
+  {report_link("v", d["code"])}
 </main>
 <style>
 #opts {{ list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 10px; }}

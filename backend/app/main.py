@@ -20,8 +20,8 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import MutableHeaders
 
-from . import (account, autolist, backup, chat, db, extract, friends, identity, importer, invite, legal, locate,
-               maptiles, netguard, places, polls, ratings, reader)
+from . import (account, admin, autolist, backup, chat, db, extract, friends, identity, importer, invite, legal, locate,
+               maptiles, netguard, places, polls, ratings, reader, safety)
 
 # No public description of the API: the app is its only user.
 app = FastAPI(title="Spotlist API", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
@@ -101,7 +101,13 @@ def _bearer(authorization: str) -> str:
     return authorization.removeprefix("Bearer ").strip()
 
 
-def current_user(authorization: str = Header(default="")) -> sqlite3.Row:
+def _suspended() -> HTTPException:
+    return HTTPException(403, safety.SUSPENDED + (f" If you think that's a mistake, write to {CONTACT_EMAIL}."
+                                                  if CONTACT_EMAIL else ""))
+
+
+def anyone_signed_in(authorization: str = Header(default="")) -> sqlite3.Row:
+    """Suspended people too: they can still delete their account."""
     token = _bearer(authorization)
     if not token:
         raise HTTPException(401, "Sign in first")
@@ -109,6 +115,12 @@ def current_user(authorization: str = Header(default="")) -> sqlite3.Row:
         u = account.user_for_token(c, token)
     if not u:
         raise HTTPException(401, "You were signed out. Sign in again to carry on.")
+    return u
+
+
+def current_user(u=Depends(anyone_signed_in)) -> sqlite3.Row:
+    if u["suspended_at"]:
+        raise _suspended()
     return u
 
 
@@ -121,7 +133,8 @@ def user_out(u: sqlite3.Row, with_token: bool = False) -> dict:
          "has_password": bool(u["password_hash"]) if "password_hash" in keys else False,
          "email": u["email"] if "email" in keys else None,
          "email_verified": bool(u["email_verified"]) if "email_verified" in keys else False,
-         "google": bool(u["google_sub"]) if "google_sub" in keys else False}
+         "google": bool(u["google_sub"]) if "google_sub" in keys else False,
+         "terms_ok": safety.accepted(u)}  # older app versions don't read it and carry on as before
     if with_token:
         d["token"] = u["token"]
     return d
@@ -145,8 +158,14 @@ def _new_user(c, display_name: str, **cols) -> sqlite3.Row:
     return c.execute("SELECT * FROM users WHERE id = ?", (cur.lastrowid,)).fetchone()
 
 
+def _agreed(yes: bool) -> dict:
+    """The columns that record someone agreeing to the terms as they join."""
+    return {"terms_version": safety.TERMS_VERSION, "terms_at": db.now()} if yes else {}
+
+
 class RegisterIn(BaseModel):
     display_name: str = Field(min_length=1, max_length=60)
+    accept_terms: bool = False  # they ticked the box; app versions before 1.3 don't send it
 
 
 @app.post("/api/auth/register")
@@ -154,7 +173,7 @@ def register(body: RegisterIn, request: Request):
     """An account that lives on this phone only, until they add an email, a password or Google."""
     with db.session() as c:
         _signup_allowed(c, request)
-        u = _new_user(c, body.display_name)
+        u = _new_user(c, body.display_name, **_agreed(body.accept_terms))
     return user_out(u, with_token=True)
 
 
@@ -169,6 +188,7 @@ class SignupIn(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=1, max_length=account.MAX_PASSWORD)
     device: str = Field(default="", max_length=80)
+    accept_terms: bool = False
 
 
 def _send_code_soon(background: BackgroundTasks, email: str, purpose: str, code: str) -> None:
@@ -193,7 +213,8 @@ def signup(body: SignupIn, request: Request, background: BackgroundTasks):
         if c.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone():
             raise HTTPException(409, "That email already has an account. Sign in instead.")
         _signup_allowed(c, request)
-        u = _new_user(c, body.display_name, email=email, password_hash=account.hash_password(body.password))
+        u = _new_user(c, body.display_name, email=email, password_hash=account.hash_password(body.password),
+                      **_agreed(body.accept_terms))
         token = account.new_session(c, u["id"], body.device)
         if identity.mail_enabled():
             code = identity.new_code(c, email, "verify")
@@ -231,12 +252,15 @@ class LoginIn(BaseModel):
 def login(body: LoginIn, request: Request):
     with db.session() as c:
         u = _check_login(c, body.username, body.password, request)
+        if u["suspended_at"]:
+            raise _suspended()
         token = account.new_session(c, u["id"], body.device)
     return {**user_out(u), "token": token}
 
 
 class GoogleIn(BaseModel):
     id_token: str = Field(min_length=20, max_length=4096)
+    accept_terms: bool = False
     device: str = Field(default="", max_length=80)
 
 
@@ -285,8 +309,11 @@ def google_sign_in(body: GoogleIn, request: Request, authorization: str = Header
         created = False
         if not u:
             _signup_allowed(c, request)
-            u = _new_user(c, name, google_sub=sub, email=email, email_verified=1 if email else 0)
+            u = _new_user(c, name, google_sub=sub, email=email, email_verified=1 if email else 0,
+                          **_agreed(body.accept_terms))
             created = True
+        if u["suspended_at"]:
+            raise _suspended()
         session = account.new_session(c, u["id"], body.device)
     return {**user_out(u), "token": session, "created": created, "password_off": password_off}
 
@@ -345,6 +372,9 @@ def reset_password(body: ResetIn):
         c.execute("UPDATE users SET password_hash = ?, email_verified = 1, token = ? WHERE id = ?",
                   (account.hash_password(body.password), secrets.token_urlsafe(32), u["id"]))
         c.execute("DELETE FROM sessions WHERE user_id = ?", (u["id"],))
+        if u["suspended_at"]:
+            c.commit()  # the new password stands, so they can still delete their account on the web page
+            raise _suspended()
         token = account.new_session(c, u["id"], body.device)
         u = c.execute("SELECT * FROM users WHERE id = ?", (u["id"],)).fetchone()
     return {**user_out(u), "token": token}
@@ -414,7 +444,7 @@ def set_password(body: PasswordIn, request: Request, background: BackgroundTasks
                 raise HTTPException(403, "Your current password isn't right")
         username, email = u["username"], u["email"]
         if body.username and body.username != username:
-            if c.execute("SELECT 1 FROM users WHERE username = ? AND id != ?", (body.username, u["id"])).fetchone():
+            if safety.reserved(body.username) or c.execute("SELECT 1 FROM users WHERE username = ? AND id != ?", (body.username, u["id"])).fetchone():
                 raise HTTPException(409, "That username is taken")
             username = body.username
         if body.email and not email:
@@ -446,8 +476,16 @@ def me(u=Depends(current_user)):
     return {**user_out(u), "stats": {k: stats[k] or 0 for k in ("n", "cities", "countries", "visited")}}
 
 
+@app.post("/api/me/terms")
+def accept_terms(u=Depends(current_user)):
+    """They read the terms as they are now and agreed."""
+    with db.session() as c:
+        safety.accept(c, u["id"])
+        return user_out(c.execute("SELECT * FROM users WHERE id = ?", (u["id"],)).fetchone())
+
+
 @app.delete("/api/me", status_code=204)
-def delete_me(u=Depends(current_user)):
+def delete_me(u=Depends(anyone_signed_in)):
     """Deletes the account and everything in it: saves, lists, screenshots, votes, friendships.
     Places this person added to someone else's shared list stay there, as that list's owner's own."""
     with db.session() as c:
@@ -492,7 +530,7 @@ def update_me(body: MeIn, u=Depends(current_user)):
     with db.session() as c:
         if body.username is not None:
             taken = c.execute("SELECT 1 FROM users WHERE username = ? AND id != ?", (body.username, u["id"])).fetchone()
-            if taken:
+            if taken or (body.username != u["username"] and safety.reserved(body.username)):
                 raise HTTPException(409, "That username is taken")
             c.execute("UPDATE users SET username = ? WHERE id = ?", (body.username, u["id"]))
         if body.display_name is not None:
@@ -508,7 +546,8 @@ def update_me(body: MeIn, u=Depends(current_user)):
 @app.get("/api/usernames/{name}")
 def username_available(name: str):
     with db.session() as c:
-        return {"available": c.execute("SELECT 1 FROM users WHERE username = ?", (name.lower(),)).fetchone() is None}
+        return {"available": not safety.reserved(name) and
+                c.execute("SELECT 1 FROM users WHERE username = ?", (name.lower(),)).fetchone() is None}
 
 
 # ------------------------------------------------------------------ links -> places
@@ -638,6 +677,8 @@ def share_link(body: LinkIn, request: Request, x_share_key: str = Header(default
         row = c.execute("SELECT * FROM share_keys WHERE key_hash = ?",
                         (_key_hash(x_share_key),)).fetchone() if len(x_share_key.strip()) >= 16 else None
         u = account.user_for_token(c, row["token"]) if row else None
+        if u and u["suspended_at"]:
+            raise _suspended()
         if not u or u["id"] != row["user_id"]:
             if row:
                 c.execute("DELETE FROM share_keys WHERE key_hash = ?", (row["key_hash"],))
@@ -1421,6 +1462,10 @@ def _member_role(c, cid: int, uid: int) -> str | None:
     return r["role"] if r else None
 
 
+# Whose names and places the viewer doesn't get in a list they share: people they blocked, and suspended people.
+HIDDEN = "SELECT blocked_id FROM blocks WHERE user_id = ? UNION SELECT id FROM users WHERE suspended_at IS NOT NULL"
+
+
 def _collection_out(c, col: sqlite3.Row, uid: int, with_items: bool = False) -> dict:
     d = dict(col)
     d["is_public"] = bool(d["is_public"])
@@ -1429,10 +1474,12 @@ def _collection_out(c, col: sqlite3.Row, uid: int, with_items: bool = False) -> 
     d["role"] = _member_role(c, col["id"], uid)
     if d["role"] != "owner":
         d.pop("invite_code", None)
-    d["count"] = c.execute("SELECT COUNT(*) FROM collection_items WHERE collection_id = ?", (col["id"],)).fetchone()[0]
     d["members"] = [dict(r) for r in c.execute(
         "SELECT u.id, u.display_name, u.username, cm.role FROM collection_members cm JOIN users u ON u.id = cm.user_id "
-        "WHERE cm.collection_id = ? ORDER BY cm.joined_at", (col["id"],))]
+        f"WHERE cm.collection_id = ? AND u.id NOT IN ({HIDDEN}) ORDER BY cm.joined_at", (col["id"], uid))]
+    d["count"] = c.execute(
+        "SELECT COUNT(*) FROM collection_items ci JOIN places p ON p.id = ci.place_id WHERE ci.collection_id = ? "
+        f"AND p.user_id NOT IN ({HIDDEN})", (col["id"], uid)).fetchone()[0]
     d["cities"] = [r[0] for r in c.execute(
         "SELECT p.city FROM collection_items ci JOIN places p ON p.id = ci.place_id WHERE ci.collection_id = ? "
         "AND p.city != '' GROUP BY p.city ORDER BY COUNT(*) DESC LIMIT 3", (col["id"],))]
@@ -1442,7 +1489,8 @@ def _collection_out(c, col: sqlite3.Row, uid: int, with_items: bool = False) -> 
     if with_items:
         rows = c.execute(
             "SELECT p.*, ci.added_by FROM collection_items ci JOIN places p ON p.id = ci.place_id "
-            "WHERE ci.collection_id = ? ORDER BY ci.created_at DESC", (col["id"],)).fetchall()
+            f"WHERE ci.collection_id = ? AND p.user_id NOT IN ({HIDDEN}) ORDER BY ci.created_at DESC",
+            (col["id"], uid)).fetchall()
         mine = {p["id"]: p for p in db.own_places(c, [r for r in rows if r["user_id"] == uid])}
         theirs = {p["id"]: p for p in friends.public_places(c, [r for r in rows if r["user_id"] != uid])}
         d["items"] = [{**(mine.get(r["id"]) or theirs[r["id"]]), "added_by": r["added_by"]} for r in rows]
@@ -1542,8 +1590,10 @@ def remove_item(cid: int, pid: int, u=Depends(current_user)):
 def join_collection(code: str, u=Depends(current_user)):
     with db.session() as c:
         col = c.execute("SELECT * FROM collections WHERE invite_code = ?", (code,)).fetchone()
-        if not col:
+        if not col or safety.blocks(c, col["owner_id"], u["id"]):  # being blocked looks like a link that ran out
             raise HTTPException(404, "This invite link isn't valid anymore")
+        if safety.blocks(c, u["id"], col["owner_id"]):
+            raise HTTPException(409, "You blocked the person whose list this is. Unblock them in Settings first.")
         c.execute("INSERT OR IGNORE INTO collection_members VALUES (?,?,?,?)", (col["id"], u["id"], "editor", db.now()))
         return _collection_out(c, col, u["id"])
 
@@ -1778,10 +1828,12 @@ def request_friend(body: FriendRequestIn, u=Depends(current_user)):
     name = body.username.strip().lstrip("@").lower()
     with db.session() as c:
         other = c.execute("SELECT * FROM users WHERE username = ?", (name,)).fetchone()
-        if not other:
+        if not other or other["suspended_at"] or safety.blocks(c, other["id"], u["id"]):
             raise HTTPException(404, f"No one on Spotlist is called @{name}. Check the spelling, or send them your link.")
         if other["id"] == u["id"]:
             raise HTTPException(409, "That's you!")
+        if safety.blocks(c, u["id"], other["id"]):
+            raise HTTPException(409, f"You blocked @{name}. Unblock them in Settings first.")
         try:
             st = friends.request(c, u["id"], other["id"])
         except ValueError as e:
@@ -1800,10 +1852,12 @@ def add_friend_by_code(code: str, u=Depends(current_user)):
     """Opening someone's add-me link: holding their link is their say-so, so you're friends straight away."""
     with db.session() as c:
         other = friends.by_code(c, code)
-        if not other:
+        if not other or safety.blocks(c, other["id"], u["id"]):
             raise HTTPException(404, "That friend link isn't valid anymore. Ask your friend to send it again.")
         if other["id"] == u["id"]:
             raise HTTPException(409, "That's your own link. Send it to a friend instead.")
+        if safety.blocks(c, u["id"], other["id"]):
+            raise HTTPException(409, f"You blocked {other['display_name']}. Unblock them in Settings first.")
         was = friends.status(c, u["id"], other["id"])
         friends.befriend(c, u["id"], other["id"])
         return {"status": "friends", "already": was == "friends", "person": friends.person(c, other, u["id"])}
@@ -1827,6 +1881,91 @@ def remove_friend(uid: int, u=Depends(current_user)):
     """Unfriend, decline a request, or take back one you sent."""
     with db.session() as c:
         friends.remove(c, u["id"], uid)
+
+
+# ------------------------------------------------------------------ blocking and reporting (safety.py)
+@app.get("/api/blocks")
+def list_blocks(u=Depends(current_user)):
+    with db.session() as c:
+        return safety.blocked_people(c, u["id"])
+
+
+@app.put("/api/blocks/{uid}", status_code=204)
+def block_person(uid: int, u=Depends(current_user)):
+    with db.session() as c:
+        if uid == u["id"]:
+            raise HTTPException(409, "That's you!")
+        if not safety.known(c, u["id"], uid):
+            raise HTTPException(404, "Not found")
+        safety.block(c, u["id"], uid)
+
+
+@app.delete("/api/blocks/{uid}", status_code=204)
+def unblock_person(uid: int, u=Depends(current_user)):
+    with db.session() as c:
+        safety.unblock(c, u["id"], uid)
+
+
+class ReportIn(BaseModel):
+    kind: Literal["person", "place", "list", "vote", "answer"]
+    id: int
+    reason: str = Field(max_length=20)
+    note: str = Field(default="", max_length=1000)
+
+
+def _reportable(c, u: sqlite3.Row, kind: str, rid: int) -> sqlite3.Row:
+    """The thing being reported, as long as this person can see it."""
+    row = None
+    if kind == "person":
+        if rid != u["id"] and safety.known(c, u["id"], rid):
+            row = c.execute("SELECT * FROM users WHERE id = ?", (rid,)).fetchone()
+    elif kind == "place":
+        row = _can_see_place(c, u["id"], rid)
+        if row and row["user_id"] == u["id"]:
+            raise HTTPException(409, "That's your own save. You can delete it instead.")
+    elif kind == "list":
+        row = _get_collection(c, rid, u["id"], "view")
+        if row["owner_id"] == u["id"]:
+            raise HTTPException(409, "That's your own list. You can delete it instead.")
+    elif kind == "vote":
+        row = _my_poll(c, rid, u)
+    elif kind == "answer":
+        row = c.execute("SELECT m.* FROM chat_messages m JOIN chats ch ON ch.id = m.chat_id "
+                        "WHERE m.id = ? AND m.role = 'assistant' AND ch.user_id = ?", (rid, u["id"])).fetchone()
+    if not row:
+        raise HTTPException(404, "Not found")
+    return row
+
+
+def _tell_admins(background: BackgroundTasks) -> None:
+    """A line by email that a report is waiting, when email is set up. Nothing about who or what is in it."""
+    log.info("a report came in")
+    if not (CONTACT_EMAIL and identity.mail_enabled()):
+        return
+
+    def go():
+        try:
+            identity.send_mail(CONTACT_EMAIL, "A new report on Spotlist",
+                               "Someone reported something on Spotlist. Open the /admin page to look at it.")
+        except Exception as e:
+            log.warning("couldn't email about a report: %s", type(e).__name__)
+    background.add_task(go)
+
+
+@app.post("/api/reports", status_code=201)
+def report(body: ReportIn, background: BackgroundTasks, u=Depends(current_user)):
+    if body.reason not in safety.REASONS:
+        raise HTTPException(422, "Pick what's wrong first.")
+    who = account.subject("report", str(u["id"]))
+    with db.session() as c:
+        if account.over_limit(c, "report_user", who):
+            raise HTTPException(429, "That's a lot of reports for one day. Write to us instead, and tell us what's going on.")
+        row = _reportable(c, u, body.kind, body.id)
+        account.record(c, "report_user", who)
+        safety.add_report(c, u["id"], body.kind, row, body.reason, body.note.strip())
+        safety.prune(c)
+    _tell_admins(background)
+    return {"ok": True}
 
 
 @app.get("/api/friends/{uid}/places")
@@ -1887,8 +2026,20 @@ def copy_place(pid: int, u=Depends(current_user)):
 
 @app.get("/privacy", response_class=HTMLResponse)
 def privacy_page():
-    page = legal.privacy(CONTACT_EMAIL, OPERATOR, places.provider_name() == "google")
+    page = legal.privacy(CONTACT_EMAIL, OPERATOR, places.provider_name() == "google",
+                         bool(os.environ.get("GOOGLE_MAPS_TILES_KEY", "").strip()))
     return HTMLResponse(page, headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.get("/terms", response_class=HTMLResponse)
+def terms_page():
+    google = places.provider_name() == "google" or bool(os.environ.get("GOOGLE_MAPS_TILES_KEY", "").strip())
+    return HTMLResponse(legal.terms(CONTACT_EMAIL, OPERATOR, google), headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.get("/child-safety", response_class=HTMLResponse)
+def child_safety_page():
+    return HTMLResponse(legal.child_safety(CONTACT_EMAIL, OPERATOR), headers={"Cache-Control": "public, max-age=3600"})
 
 
 # The page app stores link to for deleting an account without the app. Plain form posts, no cookies.
@@ -1900,13 +2051,18 @@ def delete_account_page():
     return HTMLResponse(legal.delete_form(email=CONTACT_EMAIL), headers=_NO_STORE)
 
 
-@app.post("/account/delete", response_class=HTMLResponse)
-async def delete_account_web(request: Request):
+async def _form(request: Request) -> dict[str, str]:
+    """The fields of a plain web form."""
     from urllib.parse import parse_qs
     raw = await request.body()
-    if len(raw) > 4096:
+    if len(raw) > 8192:
         raise HTTPException(413, "Too long")
-    form = {k: v[0] for k, v in parse_qs(raw.decode("utf-8", "replace")).items()}
+    return {k: v[0] for k, v in parse_qs(raw.decode("utf-8", "replace")).items()}
+
+
+@app.post("/account/delete", response_class=HTMLResponse)
+async def delete_account_web(request: Request):
+    form = await _form(request)
     username, password = form.get("username", "")[:254], form.get("password", "")[:account.MAX_PASSWORD]
 
     def check_and_delete() -> None:  # checking a password is slow on purpose: not on the thread that answers everyone
@@ -1920,6 +2076,131 @@ async def delete_account_web(request: Request):
                             headers=_NO_STORE)
     log.info("account deleted from the web page")
     return HTMLResponse(legal.delete_done(), headers=_NO_STORE)
+
+
+# Reporting something from its web page, for people without the app. What: v a vote, i a list, f a person.
+def _linked(c, what: str, code: str) -> tuple[str, sqlite3.Row] | None:
+    if what == "v":
+        row = polls.by_code(c, code)
+        return ("vote", row) if row else None
+    if what == "i":
+        row = c.execute("SELECT * FROM collections WHERE invite_code = ?", (code,)).fetchone()
+        return ("list", row) if row else None
+    if what == "f":
+        row = friends.by_code(c, code)
+        return ("person", row) if row else None
+    return None
+
+
+@app.get("/report/{what}/{code}", response_class=HTMLResponse)
+def report_page(what: str, code: str):
+    with db.session() as c:
+        found = _linked(c, what, code)
+    return HTMLResponse(legal.report_form(what, code, found[0]) if found else legal.report_gone(),
+                        status_code=200 if found else 404, headers=_NO_STORE)
+
+
+@app.post("/report/{what}/{code}", response_class=HTMLResponse)
+def report_web(what: str, code: str, request: Request, background: BackgroundTasks, form: dict = Depends(_form)):
+    reason, note = form.get("reason", ""), form.get("note", "").strip()[:1000]
+    ip = account.subject("ip", account.client_ip(request))
+    with db.session() as c:
+        found = _linked(c, what, code)
+        if not found:
+            return HTMLResponse(legal.report_gone(), status_code=404, headers=_NO_STORE)
+        error = "Pick what's wrong first." if reason not in safety.REASONS else \
+            "That's a lot of reports from one place. Try again in an hour." if account.over_limit(c, "report_ip", ip) else ""
+        if error:
+            return HTMLResponse(legal.report_form(what, code, found[0], error, reason, note),
+                                status_code=400 if reason not in safety.REASONS else 429, headers=_NO_STORE)
+        account.record(c, "report_ip", ip)
+        safety.add_report(c, None, found[0], found[1], reason, note)
+        safety.prune(c)
+    _tell_admins(background)
+    return HTMLResponse(legal.report_done(), headers=_NO_STORE)
+
+
+# ------------------------------------------------------------------ the page for acting on reports (admin.py)
+def _admin_reply(page: str, status: int = 200) -> HTMLResponse:
+    return HTMLResponse(page, status_code=status, headers=admin.HEADERS)
+
+
+@app.get("/admin", response_class=HTMLResponse)
+def admin_page(request: Request):
+    cookie = request.cookies.get(admin.COOKIE, "")
+    with db.session() as c:
+        if not admin.who(c, cookie):
+            return _admin_reply(admin.login_page())
+        safety.prune(c)
+        return _admin_reply(admin.reports_page(c, cookie))
+
+
+@app.post("/admin/signin", response_class=HTMLResponse)
+def admin_sign_in(request: Request, form: dict = Depends(_form)):
+    username, password = form.get("username", "")[:254], form.get("password", "")[:account.MAX_PASSWORD]
+    try:
+        with db.session() as c:
+            u = _check_login(c, username, password, request)
+            if u["suspended_at"] or not safety.is_admin(u):
+                raise HTTPException(403, "This account can't open the reports.")
+            cookie = admin.ticket(u)
+    except HTTPException as e:
+        return _admin_reply(admin.login_page(e.detail, username), e.status_code)
+    r = Response(status_code=303, headers={**admin.HEADERS, "Location": "/admin"})
+    r.set_cookie(admin.COOKIE, cookie, max_age=admin.LASTS, path="/admin", httponly=True, samesite="strict",
+                 secure=request.url.scheme == "https")
+    return r
+
+
+def _admin_form(request: Request, form: dict = Depends(_form)) -> tuple[dict[str, str], str]:
+    """The form, once it is sure an admin sent it from our own page."""
+    cookie = request.cookies.get(admin.COOKIE, "")
+    with db.session() as c:
+        if not admin.who(c, cookie) or not secrets.compare_digest(form.get("key", ""), admin.form_key(cookie)):
+            raise HTTPException(403, "Sign in again to carry on.")
+    return form, cookie
+
+
+@app.post("/admin/act", response_class=HTMLResponse)
+def admin_act(sent: tuple = Depends(_admin_form)):
+    form, cookie = sent
+    do = form.get("do", "")
+    with db.session() as c:
+        me = admin.who(c, cookie)
+        r = c.execute("SELECT * FROM reports WHERE id = ? AND handled_at IS NULL",
+                      (int(form["report"]) if form.get("report", "").isdigit() else 0,)).fetchone()
+        note = ""
+        if not r:
+            note = "That report was already settled."
+        elif do == "dismiss":
+            safety.settle(c, r["id"], do, me["id"])
+            note = "Settled. Nothing was changed."
+        elif do == "remove":
+            note = "Removed." if safety.take_down(c, r) else "It was already gone."
+            safety.settle(c, r["id"], do, me["id"])
+        elif do == "suspend" and r["person_id"] == me["id"]:
+            note = "That's you."
+        elif do == "suspend" and r["person_id"]:
+            safety.suspend(c, r["person_id"])
+            safety.settle(c, r["id"], do, me["id"])
+            note = "Suspended. They can't use Spotlist, and nobody sees their things."
+        return _admin_reply(admin.reports_page(c, cookie, note))
+
+
+@app.post("/admin/lift", response_class=HTMLResponse)
+def admin_lift(sent: tuple = Depends(_admin_form)):
+    form, cookie = sent
+    with db.session() as c:
+        if form.get("person", "").isdigit():
+            safety.lift(c, int(form["person"]))
+        return _admin_reply(admin.reports_page(c, cookie, "They can use Spotlist again."))
+
+
+@app.post("/admin/signout")
+def admin_sign_out(sent: tuple = Depends(_admin_form)):
+    r = Response(status_code=303, headers={**admin.HEADERS, "Location": "/admin"})
+    r.delete_cookie(admin.COOKIE, path="/admin")
+    return r
 
 
 @app.get("/f/{code}", response_class=HTMLResponse)

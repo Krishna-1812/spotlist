@@ -32,6 +32,8 @@ LIMITS = {
     "code_email": (5, 3600.0),      # emailed codes to one address in an hour
     "code_ip": (20, 3600.0),        # emailed codes asked for from one address in an hour
     "share_key_ip": (20, 3600.0),   # unknown share keys from one address in an hour
+    "report_user": (30, 86400.0),   # reports sent by one person in a day
+    "report_ip": (10, 3600.0),      # reports sent from the web page from one address in an hour
     "live_user": (300, 86400.0),    # live place details (a paid Google call) per person per day
 }
 

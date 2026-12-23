@@ -144,7 +144,7 @@ def test_delete_account_on_the_web(client):
 
 def test_privacy_page_names_who_gets_what(client, monkeypatch):
     text = client.get("/privacy").text
-    for must in ("Anthropic", "Apify", "Nominatim", "OpenStreetMap", "Railway", "/account/delete", "under 13",
+    for must in ("Anthropic", "Apify", "Nominatim", "OpenStreetMap", "Railway", "/account/delete", "18 and over",
                  "your saves with their notes"):
         assert must in text, must
     assert "never your name or your other saves" not in text  # the old promise Ask Spotlist broke

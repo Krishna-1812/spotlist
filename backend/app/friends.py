@@ -50,9 +50,10 @@ def friend_ids(c, me: int) -> list[int]:
 
 
 # What a friend may see of a place: its owner shares everything, or shares lists and the place is in a visible one.
-VISIBLE = """(o.share_mode = 'all' OR (o.share_mode = 'lists' AND EXISTS (
+# Nothing of somebody who is suspended.
+VISIBLE = """(o.suspended_at IS NULL AND (o.share_mode = 'all' OR (o.share_mode = 'lists' AND EXISTS (
     SELECT 1 FROM collection_items ci JOIN collections col ON col.id = ci.collection_id
-    WHERE ci.place_id = p.id AND col.owner_id = p.user_id AND col.friends_visible = 1)))"""
+    WHERE ci.place_id = p.id AND col.owner_id = p.user_id AND col.friends_visible = 1))))"""
 
 
 def visible_places(c, viewer: int, owner: int | None = None, since: float | None = None) -> list[sqlite3.Row]:
@@ -128,7 +129,7 @@ def reset_code(c, uid: int) -> str:
 def by_code(c, code: str) -> sqlite3.Row | None:
     if not re.fullmatch(r"[A-Za-z0-9]{4,20}", code or ""):
         return None
-    return c.execute("SELECT * FROM users WHERE friend_code = ?", (code,)).fetchone()
+    return c.execute("SELECT * FROM users WHERE friend_code = ? AND suspended_at IS NULL", (code,)).fetchone()
 
 
 def befriend(c, a: int, b: int) -> None:

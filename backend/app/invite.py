@@ -43,7 +43,9 @@ def load(code: str) -> dict | None:
         col = c.execute("SELECT * FROM collections WHERE invite_code = ?", (code,)).fetchone()
         if not col:
             return None
-        owner = c.execute("SELECT display_name FROM users WHERE id = ?", (col["owner_id"],)).fetchone()
+        owner = c.execute("SELECT display_name, suspended_at FROM users WHERE id = ?", (col["owner_id"],)).fetchone()
+        if owner and owner["suspended_at"]:
+            return None
         items = c.execute(
             "SELECT p.name, p.type, p.city, p.country FROM collection_items ci JOIN places p ON p.id = ci.place_id "
             "WHERE ci.collection_id = ? ORDER BY ci.created_at DESC", (col["id"],)).fetchall()
@@ -277,7 +279,8 @@ def page(d: dict | None, base: str) -> str:
   Or in the app: Lists, then Join, and enter <code id="code">{e(d["code"])}</code>
   <button id="copy" type="button">Copy</button></p>
   {f'<ul>{rows}</ul>{extra}' if rows else '<p class="hint">No places yet: you can add some once you join.</p>'}
-  <p class="foot">Don't have Spotlist yet? It's invite-only for now: ask {e(d["owner"])} to send you the app.</p>
+  {get_app(d["owner"])}
+  {report_link("i", d["code"])}
 </main>
 <script>
 document.getElementById('copy').onclick = async function () {{
@@ -286,6 +289,21 @@ document.getElementById('copy').onclick = async function () {{
 }};
 </script>"""
     return _shell(f"{title} · Spotlist", meta, a, b, body)
+
+
+def get_app(who: str) -> str:
+    """How to get Spotlist: from the store once SPOTLIST_PLAY_URL is set (it's only made of our own app's id)."""
+    url = os.environ.get("SPOTLIST_PLAY_URL", "").strip()
+    if url.startswith("https://play.google.com/store/apps/details?id="):
+        return (f'<p class="foot">Don\'t have Spotlist yet? <a href="{html.escape(url, quote=True)}">Get it on Google Play</a>, '
+                "then open this link again.</p>")
+    return (f'<p class="foot">Don\'t have Spotlist yet? It\'s invite-only for now: ask {html.escape(who, quote=True)} '
+            "to send you the app.</p>")
+
+
+def report_link(what: str, code: str) -> str:
+    return (f'<p class="foot small"><a href="/report/{what}/{html.escape(code, quote=True)}" rel="nofollow">Report this page</a>'
+            '<a href="/terms">Terms</a><a href="/privacy">Privacy</a></p>')
 
 
 def _shell(title: str, meta: str, a: str, b: str, body: str) -> str:
@@ -320,6 +338,8 @@ li + li {{ border-top: 1px solid rgba(255,255,255,.18); }}
 li b {{ display: block; }}
 li small {{ opacity: .85; }}
 .more, .foot {{ font-size: 14px; opacity: .85; margin-top: 16px; }}
+.foot a {{ color: inherit; font-weight: 700; }}
+.small a {{ margin-right: 16px; font-weight: 600; }}
 </style></head><body>{body}</body></html>"""
 
 
@@ -494,7 +514,8 @@ def person_page(d: dict | None, base: str) -> str:
   <p class="hint">Friends see the places each other saved, where they've been and what they loved.
   Notes stay private.</p>
   {f'<ul>{chips}</ul>' if chips else ''}
-  <p class="foot">Don't have Spotlist yet? It's invite-only for now: ask {e(first)} to send you the app.</p>
+  {get_app(first)}
+  {report_link("f", d["code"])}
 </main>
 <style>.av {{ background: #fff; color: {b}; font-weight: 850; font-size: 44px; border-radius: 50%; }}
 li b {{ display: inline; }}</style>"""

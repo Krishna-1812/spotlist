@@ -641,3 +641,41 @@ def test_tidy_drops_what_we_said_we_do_not_keep(client, monkeypatch):
         assert not c.execute("SELECT 1 FROM media WHERE token = 'orphan'").fetchone()
         assert not c.execute("SELECT 1 FROM chat_files WHERE id = ?", (f["id"],)).fetchone()
     assert client.get(s["thumbnail_url"]).status_code == 200  # a cover in use stays
+
+
+# ------------------------------------------------------------------ reading only in ways the sites offer to apps
+def test_official_reading_never_opens_a_post_in_disguise(monkeypatch):
+    asked = []
+
+    def web(request):
+        asked.append((request.url.host, request.url.path, request.headers["user-agent"]))
+        if request.url.path == "/oembed":
+            return httpx.Response(200, json={"title": "Dosa at Vidyarthi Bhavan", "author_name": "eater"})
+        return httpx.Response(200, text='<meta property="og:title" content="Ten cafes">')
+    monkeypatch.setenv("SPOTLIST_READING", "official")
+    monkeypatch.setenv("APIFY_TOKEN", "x")
+    assert not locate.comments_available()
+    with httpx.Client(transport=httpx.MockTransport(web)) as http:
+        with pytest.raises(extract.ExtractError, match="Paste the caption"):
+            extract.read_link("https://www.instagram.com/reel/ABC/", "instagram", http)
+        assert asked == []
+        for kind, url in (("tiktok", "https://www.tiktok.com/@a/video/1"), ("youtube", "https://youtu.be/abc")):
+            c = extract.read_link(url, kind, http)
+            assert "Vidyarthi Bhavan" in (c.caption + c.title)
+        assert {path for _, path, _ in asked} == {"/oembed"}
+        asked.clear()
+        assert extract.read_link("https://blog.example/cafes", "web", http).title == "Ten cafes"
+        assert [ua for _, _, ua in asked] == [extract.APP_UA]
+
+
+def test_official_reading_still_reads_a_pasted_instagram_caption(client, monkeypatch):
+    monkeypatch.setenv("SPOTLIST_READING", "official")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setattr(extract, "extract_places", lambda text: extract.Extraction(summary="", places=[place("CTR")]))
+    monkeypatch.setattr(places, "find", lambda name, *a, **k: fake_match(name))
+    monkeypatch.setattr(autolist, "choose", lambda *a: None)
+    h = auth(client)
+    alone = share(client, h, "https://www.instagram.com/reel/AAA111/")
+    assert alone["status"] == "failed" and "Paste the caption" in alone["error"]
+    helped = share(client, h, "https://www.instagram.com/reel/BBB222/", text="Best dosa at CTR, Malleswaram")
+    assert [p["name"] for p in helped["places"]] == ["CTR"]

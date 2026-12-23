@@ -35,6 +35,17 @@ PAGE_SECONDS = 25            # a page that trickles in slower than this is given
 
 log = logging.getLogger("spotlist")
 
+
+def official_only() -> bool:
+    """SPOTLIST_READING=official: read posts only in ways their sites offer to apps. TikTok and YouTube then give the
+    caption or title through their public embed service, other pages are opened under Spotlist's own name, and Instagram
+    posts aren't opened at all (it offers apps no way to read them): people paste the caption or share a screenshot.
+    Unset, Spotlist opens the post's public page the way a link preview does and finds far more."""
+    return os.environ.get("SPOTLIST_READING", "").strip().lower() == "official"
+
+
+INSTAGRAM_CLOSED = "Instagram doesn't let apps open its posts. Paste the caption or share a screenshot, and we'll find the place."
+
 PlaceType = Literal["restaurant", "cafe", "bar", "food", "attraction", "nature", "shopping",
                     "accommodation", "event", "activity", "other"]
 
@@ -482,6 +493,10 @@ def read_link(url: str, kind: str, client: httpx.Client) -> Content:
     # Sites disagree: some refuse anything that isn't a browser, others (Wikipedia) refuse a
     # browser name that isn't really one. Try the likely one first, then the other.
     uas = [PREVIEW_UA] if kind == "instagram" else [BROWSER_UA, APP_UA]
+    if official_only():
+        if kind == "instagram":
+            raise ExtractError(INSTAGRAM_CLOSED)
+        uas = [] if kind in ("tiktok", "youtube") else [APP_UA]
     page = ""
     down = False  # the site itself didn't answer: worth another try later
     unreachable = False  # we couldn't even connect to it

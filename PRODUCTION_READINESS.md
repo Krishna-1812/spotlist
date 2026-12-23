@@ -1,8 +1,8 @@
 # Production readiness audit
 
 Done 2026-12-14 from a cloud session (no Mac, no real phones). Verdict: **ready for the friends test it is in now,
-with the server fixes below live since 2026-12-23.** Since 2026-12-23 there is also a Google Play version (1.3.0, build 7):
-section 5. Section 4 lists what is left before many strangers use it.
+with the server fixes below live since 2026-12-23.** The Google Play version (1.3.0, build 7) is in
+section 5; its server is live since the same day. Section 4 lists what is left before many strangers use it.
 
 ## 1. What was checked
 

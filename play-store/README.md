@@ -24,12 +24,12 @@ a row first, and then Google reviews the app.
    copies with its own key. Saves live on the server, but someone who tapped "Skip for now" must first tap the round
    picture, then **Keep your account safe**, and add an email and password. Otherwise they start with an empty account.
 
-## Step 1. Put the new server live
+## Step 1. Put the new server live (done on 23 December 2026)
 
-The app needs pages and buttons that only the new server has: terms, help, child safety, reporting and blocking. Ask Claude:
-"Put the new server live." Do this before anyone installs the new version.
+The app needs pages and buttons that only the new server has: terms, help, child safety, reporting and blocking. They are
+live now.
 
-Then open these on your phone and check that each shows a page: `/privacy`, `/terms`, `/help`, `/child-safety` and
+Open these on your phone and read them once, because they speak in your name: `/privacy`, `/terms`, `/help`, `/child-safety` and
 `/account/delete`, each after `https://server-production-124c3b40.up.railway.app`.
 
 ## Step 2. Make yourself the person who gets the reports

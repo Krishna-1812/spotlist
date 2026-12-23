@@ -68,7 +68,9 @@ cd ~/spotlist/backend && RAILWAY_API_TOKEN=$(cat ~/spotlist/.railway-new-token) 
 The token is a workspace token: `railway whoami` and `railway list` answer "Unauthorized" with it, but `up`, `logs`
 (same `-p -e -s` flags) and the GraphQL API (`Authorization: Bearer`) work. The Railway CLI on this Mac may still be
 signed in to the shared account; to keep that login untouched, run token commands with `HOME` pointed at a scratch
-folder. `railway ssh` isn't set up (no SSH key), so fix data through the API, not a shell.
+folder. On 2026-12-23 `railway up --ci` and
+`railway logs` hung although the deploy had worked: ask the GraphQL API instead (`deployments` for the status,
+`deploymentLogs` for the log). `railway ssh` isn't set up (no SSH key), so fix data through the API, not a shell.
 
 Server variables set on Railway: `ANTHROPIC_API_KEY`, `APIFY_TOKEN`, `SPOTLIST_CONTACT_EMAIL`. For Google Play:
 `SPOTLIST_ADMINS` (usernames who may open `/admin` and act on reports), `SPOTLIST_PLAY_URL` (store address for invite
@@ -174,7 +176,8 @@ flow; the test fakes the share plugin and location there.
 
 ## 6. What is built (all live unless marked)
 
-**Google Play version, 1.3.0 (7), 2026-12-23. NOT live, NOT on any phone, NOT pushed yet:** see `play-store/README.md`.
+**Google Play version, 1.3.0 (7). Server live since 2026-12-23 12:22 IST; the app itself is NOT on any phone and nothing
+is pushed to GitHub yet:** see `play-store/README.md`.
 - Terms, help, child safety and `/admin` pages (`legal.py`, `admin.py`, `safety.py`); reports and blocks tables.
 - App: agree box and `TermsGate` for older accounts, report and block (`lib/screens/safety.dart`), Blocked people.
 - Older app versions keep working with the new server: the terms are asked for by the app, not forced by the server.

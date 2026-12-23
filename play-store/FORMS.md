@@ -4,7 +4,7 @@ All of these are under **Test and release > App content** (Google may show some 
 answers were checked against the app's code and its privacy page on 23 December 2026. If the app changes what it collects,
 change the privacy page and these answers together: Google compares them.
 
-Web addresses used below (they work once the new server is live):
+Web addresses used below (all live since 23 December 2026):
 
 | What | Address |
 |---|---|

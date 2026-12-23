@@ -1,7 +1,7 @@
 name: spotlist
 description: Save places from reels, videos and links onto one map.
 publish_to: 'none'
-version: 1.1.0+5
+version: 1.2.0+6
 
 environment:
   sdk: ^3.8.0

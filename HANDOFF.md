@@ -129,7 +129,7 @@ Devices: iOS simulator "iPhone 17" (UDID `558287C2-2379-458E-8FD0-0B8BDD917F33`,
 `glide` (start: `$ANDROID_HOME/emulator/emulator -avd glide -no-boot-anim -gpu host -no-audio`). The emulator has the
 release-signed app, so debug APKs won't install over it: test with `--release`. It also has a screen lock now, so
 for a quick check make a blank AVD of your own instead (config.ini pointing at the same system image). App id `app.spotlist.spotlist`,
-version `1.1.0+5` (keep `appVersionLabel` in `lib/ui.dart` in step with `pubspec.yaml`).
+version `1.2.0+6` (keep `appVersionLabel` in `lib/ui.dart` in step with `pubspec.yaml`).
 
 Simulator driving tips: the debug build sits on the splash screen for ~20 s after launch; the first tap after a
 launch or screen change is often dropped (tap again, duration 0.2); screenshot or pause between typing and tapping
@@ -262,12 +262,13 @@ flow; the test fakes the share plugin and location there.
 
 - **The two versions are joined on the branch `combined`** (2026-12-23), which exists only on this Mac until it is pushed.
   GitHub's `main` had 38 commits from a cloud session that this Mac never pulled, and the 2026-12-22 redesign was built
-  without them (branch `mac-2026-12-22`, what the live server and the owner's iPhone run). The owner chose the phone's
+  without them (branch `mac-2026-12-22`, still what the owner's iPhone runs as 1.1.0). The owner chose the phone's
   look, so its screens lead and the other version's features came over (section 6). `combined` has both as parents, so
-  `main` can move to it without a force-push. Still to do, each on the owner's yes: push it and move `main`, deploy
-  the server, put the app on the phone. Server first: the new share card needs `/api/share`.
-- **Before deploying `combined`**: count the live places with `provider = 'google'`. Start-up clears the rating, hours,
-  phone and website stored on those (they are fetched live now). Live has always used OpenStreetMap, so expect none.
+  `main` can move to it without a force-push. The server went live on 2026-12-23 (upgrade and going back both
+  rehearsed on a database made by the old code: nothing lost). Still to do, each on the owner's yes: put the app
+  (1.2.0) on the phone, push `combined` and move `main`.
+- **Google places**: start-up clears the rating, hours, phone and website stored on places with `provider = 'google'`
+  (they are fetched live now). Live has always used OpenStreetMap, so there should be none.
 - **Always** `git fetch` and compare with `origin/main` before starting work or deploying. Never force-push `main`.
 - **Pushing from this Mac**: its `gh` login (`ai-positon2`) only has read access, so a push needs a token from the owner,
   used once and deleted (Contents and Workflows: read and write). The first push of `mac-2026-12-22` skipped the automatic

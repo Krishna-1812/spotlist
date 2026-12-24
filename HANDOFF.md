@@ -134,7 +134,7 @@ Devices: iOS simulator "iPhone 17" (UDID `558287C2-2379-458E-8FD0-0B8BDD917F33`,
 `glide` (start: `$ANDROID_HOME/emulator/emulator -avd glide -no-boot-anim -gpu host -no-audio`). The emulator has the
 release-signed app, so debug APKs won't install over it: test with `--release`. It also has a screen lock now, so
 for a quick check make a blank AVD of your own instead (config.ini pointing at the same system image). App id `app.spotlist.spotlist`,
-version `1.4.0+8` (keep `appVersionLabel` in `lib/ui.dart` in step with `pubspec.yaml`).
+version `1.4.1+9` (keep `appVersionLabel` in `lib/ui.dart` in step with `pubspec.yaml`).
 
 Simulator driving tips: the debug build sits on the splash screen for ~20 s after launch; the first tap after a
 launch or screen change is often dropped (tap again, duration 0.2); screenshot or pause between typing and tapping
@@ -175,6 +175,10 @@ flow; the test fakes the share plugin and location there.
   API is blocked from those sessions, hence the screens branches.
 
 ## 6. What is built (all live unless marked)
+
+**Version 1.4.1 (9), 2026-12-24: the map redrawn** (branch `map-look`; app only, the server is unchanged; tried on the
+iPhone simulator and an Android emulator, day and night; not on the owner's iPhone yet, and `play-store/` still holds
+1.4.0 and pictures of the old map). See "The map's look" in section 7.
 
 **Version 1.4.0 (8), 2026-12-24: what the best rival apps have and people ask for. Server live since 2026-12-24 11:53 IST
 (rehearsed on test data, back to the old version too); the app is on the owner's iPhone since the same day (expires 2026-12-30). Not pushed yet.**
@@ -259,6 +263,14 @@ is pushed to GitHub yet:** see `play-store/README.md`.
   colours (`typeColors`, `nameColor()` in `theme.dart`), `danger` for errors (never mint, which reads as success).
 - Maps: drawn on the phone by MapLibre (`flutter_map_maplibre`) from OpenFreeMap, which is free, needs no key and has
   no usage limit. Our colours are in `lib/map_style.dart`, pins in `lib/map_pins.dart`. Tests skip the map engine.
+- The map's look (1.4.1): `lib/map_style.dart` is the whole style, day (`dayInk`) and night (`nightInk`). Everything is
+  flat: water and buildings are "paper cut" by drawing the same shape twice, once shifted, in two flat tones. Don't
+  draw lines on top of water shapes: they show the edges of the map's tiles. Our own letters (Bricolage Grotesque,
+  Plus Jakarta Sans), trees, waves, signs, 41 landmark drawings and the whales and boats are made by
+  `python3 app/tool/make_map_art.py` (add `--drawings` to leave the letters alone) into `app/assets/map/`.
+  `lib/map_sights.dart` says where each landmark stands. The map engine only reads files, so `lib/map_kit.dart` copies
+  all of it to a folder on the first launch after `assets/map/stamp.txt` changes; if that fails, the map falls back to
+  standard letters without drawings. Every pin on a map uses `MapStampPainter` in `lib/ui.dart`.
 - Share pictures (invite, vote, friend, recap) are flat postcards in the same colours (`backend/app/invite.py`).
 - "More" menus use `menuItem()` in `ui.dart`; anything that removes something is red.
 - Large text: `ReaderScaler` (`theme.dart`) lets small text double and headings grow a third as much; `WholeWords`

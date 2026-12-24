@@ -72,6 +72,12 @@ def library(user_id: int) -> tuple[str, int]:
                    FROM place_sources ps JOIN sources s ON s.id = ps.source_id WHERE s.user_id = ?
                    ORDER BY s.created_at""", (user_id,)):
             posts.setdefault(r["place_id"], []).append(r)
+        trips = [{**dict(t), "stops": c.execute(
+            "SELECT ps.place_id, ps.day, p.name FROM plan_stops ps JOIN places p ON p.id = ps.place_id "
+            "WHERE ps.collection_id = ? ORDER BY ps.day, ps.pos", (t["id"],)).fetchall()} for t in c.execute(
+            "SELECT col.id, col.title, col.plan_days, col.plan_start FROM collections col JOIN collection_members cm "
+            "ON cm.collection_id = col.id AND cm.user_id = ? WHERE col.plan_days IS NOT NULL "
+            "ORDER BY col.created_at DESC LIMIT 10", (user_id,))]
         unplaced = c.execute(
             """SELECT kind, url, author, caption, title, summary, error, created_at FROM sources s WHERE user_id = ?
                AND NOT EXISTS (SELECT 1 FROM place_sources ps JOIN places p ON p.id = ps.place_id
@@ -124,6 +130,13 @@ def library(user_id: int) -> tuple[str, int]:
             elif ev.get("via") == "web" and ev.get("note"):
                 lines.append(f'    place found on the web: {ev["note"][:200]}')
         out.append("\n".join(lines))
+    if trips:
+        out.append("\nTrips they planned day by day (from their lists):")
+        for t in trips:
+            out.append(f'- "{t["title"]}": {t["plan_days"]} days' + (f', starting {t["plan_start"]}' if t["plan_start"] else ", no dates yet"))
+            for day in range(1, t["plan_days"] + 1):
+                stops = [f'[{s["place_id"]}] {s["name"]}' for s in t["stops"] if s["day"] == day]
+                out.append(f'    day {day}: {", then ".join(stops) or "nothing yet"}')
     if unplaced:
         out.append("\nLinks they saved where no place was found:")
         for s in unplaced:

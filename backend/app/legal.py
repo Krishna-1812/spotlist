@@ -5,7 +5,7 @@ who it sends things to, change this page in the same edit (tests/test_api.py che
 """
 from html import escape
 
-UPDATED = "23 December 2026"
+UPDATED = "24 December 2026"
 MIN_AGE = 18  # also said in the app when someone joins, and in the stores' age questions: change all of them together
 
 CSS = """<style>
@@ -103,7 +103,7 @@ def privacy(email: str = "", operator: str = "", google_places: bool = False, go
 <h2>Who sees it</h2>
 <ul>
 <li><b>Friends</b> see what you choose in <b>What friends see</b>: all your saves, only your lists, or nothing.</li>
-<li><b>People in a shared list</b> see the places in that list.</li>
+<li><b>People in a shared list</b>, and anyone who has its invite link, see the places in that list and, if you planned it as a trip, its days and dates.</li>
 <li><b>Anyone with a vote link</b> sees the places in that vote and the names people typed when voting.</li>
 <li><b>Your notes, screenshots, chats and password</b> are never shown to other people on Spotlist.</li>
 <li><b>If you report something</b>, the person who looks after reports sees it and who sent it. If you report an answer from Ask, that includes your question. The person you reported is never told who it was.</li>

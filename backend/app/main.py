@@ -1,4 +1,5 @@
 """Spotlist API: save places from shared links, organise them into lists, map them."""
+import datetime as dt
 import hashlib
 import json
 import math
@@ -14,14 +15,14 @@ import zipfile
 import httpx
 from typing import Literal
 
-from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import MutableHeaders
 
-from . import (account, admin, autolist, backup, chat, db, extract, friends, identity, importer, invite, legal, locate,
-               maptiles, netguard, places, polls, ratings, reader, safety)
+from . import (account, admin, autolist, backup, chat, db, export, extract, friends, identity, importer, invite, legal,
+               locate, maptiles, netguard, places, plans, polls, ratings, reader, safety)
 
 # No public description of the API: the app is its only user.
 app = FastAPI(title="Spotlist API", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
@@ -484,6 +485,17 @@ def accept_terms(u=Depends(current_user)):
         return user_out(c.execute("SELECT * FROM users WHERE id = ?", (u["id"],)).fetchone())
 
 
+@app.get("/api/me/export")
+def export_places(format: Literal["csv", "kml"] = "csv", u=Depends(current_user)):
+    """Everything they saved, as a file to keep or take elsewhere."""
+    with db.session() as c:
+        rows = export.rows(c, u["id"])
+    data, kind = ((export.to_kml(rows, u["display_name"] or "My places"), "application/vnd.google-earth.kml+xml")
+                  if format == "kml" else (export.to_csv(rows), "text/csv; charset=utf-8"))
+    return Response(data, media_type=kind, headers={
+        "Content-Disposition": f'attachment; filename="spotlist-places.{format}"', "Cache-Control": "private, no-store"})
+
+
 @app.delete("/api/me", status_code=204)
 def delete_me(u=Depends(anyone_signed_in)):
     """Deletes the account and everything in it: saves, lists, screenshots, votes, friendships.
@@ -513,6 +525,7 @@ def _delete_user(c, uid: int) -> None:
         copy = friends.mine_matching(c, r["owner_id"], r) or _copy_place_to(c, r, r["owner_id"])
         c.execute("INSERT OR IGNORE INTO collection_items VALUES (?,?,?,?)",
                   (r["collection_id"], copy, r["owner_id"], r["added_at"]))
+        plans.hand_over(c, r["collection_id"], r["id"], copy)
     c.execute("UPDATE collection_items SET added_by = (SELECT owner_id FROM collections k "
               "WHERE k.id = collection_items.collection_id) WHERE added_by = ?", (uid,))
     c.execute("DELETE FROM users WHERE id = ?", (uid,))
@@ -1244,26 +1257,50 @@ def search_places(q: str, lat: float | None = None, lng: float | None = None, u=
     return out
 
 
+@app.get("/api/places/at")
+def place_at(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180), u=Depends(current_user)):
+    """What the map says about a spot someone pressed: its address, and the name of what stands there, if anything."""
+    m = _whats_at(lat, lng)
+    if m is None:
+        return {"name": "", "address": "", "city": "", "country": "", "country_code": ""}
+    named = m.category not in ("highway", "place", "boundary", "building", "landuse") and m.name
+    return {"name": named or "", "address": m.address, "city": m.city, "country": m.country, "country_code": m.country_code}
+
+
+def _whats_at(lat: float, lng: float) -> places.Match | None:
+    try:
+        return places.reverse(round(lat, 5), round(lng, 5))  # about a metre: the same spot asked twice is one question
+    except httpx.HTTPError:
+        return None
+
+
 class ManualPlaceIn(BaseModel):
     name: str = Field(max_length=200)
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
-    address: str = ""
-    city: str = ""
-    country: str = ""
-    country_code: str = ""
-    provider: str = ""
-    provider_id: str = ""
-    primary_type: str = ""
+    address: str = Field(default="", max_length=500)
+    city: str = Field(default="", max_length=200)
+    country: str = Field(default="", max_length=200)
+    country_code: str = Field(default="", max_length=8)
+    provider: str = Field(default="", max_length=20)  # "own": they put the pin there themselves
+    provider_id: str = Field(default="", max_length=300)
+    primary_type: str = Field(default="", max_length=60)
+    type: extract.PlaceType | None = None
+    note: str = Field(default="", max_length=2000)
 
 
 @app.post("/api/places", status_code=201)
 def save_place(body: ManualPlaceIn, u=Depends(current_user)):
     if not body.name.strip():
         raise HTTPException(422, "Give the place a name")
-    m = places.Match(**body.model_dump())
+    m = places.Match(**body.model_dump(exclude={"type", "note"}))
+    m.name = m.name.strip()
+    if m.provider == "own" and not m.city and (at := _whats_at(m.lat, m.lng)):  # without a city it sorts under none
+        m.address, m.city, m.country, m.country_code = m.address or at.address, at.city, at.country, at.country_code
     with db.session() as c:
-        pid = _upsert_place(c, u["id"], m, "other", "", {})
+        pid = _upsert_place(c, u["id"], m, body.type or "other", "", {})
+        if body.note.strip():
+            c.execute("UPDATE places SET note = ? WHERE id = ? AND COALESCE(note, '') = ''", (body.note.strip(), pid))
         return db.own_place(c, c.execute("SELECT * FROM places WHERE id = ?", (pid,)).fetchone())
 
 
@@ -1486,6 +1523,8 @@ def _collection_out(c, col: sqlite3.Row, uid: int, with_items: bool = False) -> 
     d["city_count"] = c.execute(
         "SELECT COUNT(DISTINCT p.city) FROM collection_items ci JOIN places p ON p.id = ci.place_id "
         "WHERE ci.collection_id = ? AND p.city != ''", (col["id"],)).fetchone()[0]
+    days, start, rev = d.pop("plan_days"), d.pop("plan_start"), d.pop("plan_rev")
+    d["plan"] = {"days": days, "start": start, "rev": rev} if days else None
     if with_items:
         rows = c.execute(
             "SELECT p.*, ci.added_by FROM collection_items ci JOIN places p ON p.id = ci.place_id "
@@ -1494,6 +1533,11 @@ def _collection_out(c, col: sqlite3.Row, uid: int, with_items: bool = False) -> 
         mine = {p["id"]: p for p in db.own_places(c, [r for r in rows if r["user_id"] == uid])}
         theirs = {p["id"]: p for p in friends.public_places(c, [r for r in rows if r["user_id"] != uid])}
         d["items"] = [{**(mine.get(r["id"]) or theirs[r["id"]]), "added_by": r["added_by"]} for r in rows]
+        if days:
+            on = plans.stops(c, col["id"])
+            for p in d["items"]:
+                if s := on.get(p["id"]):
+                    p["day"], p["pos"] = s["day"], s["pos"]
     return d
 
 
@@ -1584,6 +1628,46 @@ def remove_item(cid: int, pid: int, u=Depends(current_user)):
     with db.session() as c:
         _get_collection(c, cid, u["id"])
         c.execute("DELETE FROM collection_items WHERE collection_id = ? AND place_id = ?", (cid, pid))
+
+
+class StopIn(BaseModel):
+    place_id: int
+    day: int = Field(ge=1, le=plans.MAX_DAYS)
+
+
+class PlanIn(BaseModel):
+    days: int = Field(ge=1, le=plans.MAX_DAYS)
+    start: dt.date | None = None
+    stops: list[StopIn] = Field(default_factory=list, max_length=1000)  # in visiting order
+    rev: int | None = None  # the plan_rev this was made from; left out, it overwrites
+
+
+@app.put("/api/collections/{cid}/plan")
+def save_plan(cid: int, body: PlanIn, u=Depends(current_user)):
+    """Plan the list as a trip, or change its plan. Anyone in the list can."""
+    if any(s.day > body.days for s in body.stops):
+        raise HTTPException(422, "That day isn't part of the trip")
+    if body.start and not 2000 <= body.start.year <= 2100:
+        raise HTTPException(422, "Pick a date closer to now")
+    with db.session() as c:
+        _get_collection(c, cid, u["id"])
+        unseen = {r[0] for r in c.execute(
+            "SELECT ci.place_id FROM collection_items ci JOIN places p ON p.id = ci.place_id WHERE ci.collection_id = ? "
+            f"AND p.user_id IN ({HIDDEN})", (cid, u["id"]))}
+        try:
+            plans.save(c, cid, body.days, body.start, [(s.place_id, s.day) for s in body.stops], body.rev, unseen)
+        except plans.Changed:
+            raise HTTPException(409, "Someone just changed this plan. Here is the latest.")
+        return _collection_out(c, _get_collection(c, cid, u["id"]), u["id"], with_items=True)
+
+
+@app.delete("/api/collections/{cid}/plan")
+def clear_plan(cid: int, u=Depends(current_user)):
+    """Back to a plain list. The places stay."""
+    with db.session() as c:
+        _get_collection(c, cid, u["id"])
+        plans.clear(c, cid)
+        return _collection_out(c, _get_collection(c, cid, u["id"]), u["id"], with_items=True)
 
 
 @app.post("/api/collections/join/{code}")

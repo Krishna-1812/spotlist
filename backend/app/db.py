@@ -75,6 +75,14 @@ CREATE TABLE IF NOT EXISTS collection_items (
   created_at REAL NOT NULL,
   PRIMARY KEY (collection_id, place_id)
 );
+CREATE TABLE IF NOT EXISTS plan_stops (   -- a list planned as a trip: which day each place is on (see plans.py)
+  collection_id INTEGER NOT NULL,
+  place_id INTEGER NOT NULL,
+  day INTEGER NOT NULL,            -- 1 is the first day; a place with no row isn't on a day yet
+  pos INTEGER NOT NULL,            -- the order within the day
+  PRIMARY KEY (collection_id, place_id),
+  FOREIGN KEY (collection_id, place_id) REFERENCES collection_items(collection_id, place_id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS imports (   -- bringing in saves from Instagram, Google Maps, screenshots, pasted links
   id INTEGER PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -275,6 +283,9 @@ _ADDED_COLUMNS = [
     ("users", "terms_version", "TEXT"),    # the version of the terms they agreed to (safety.TERMS_VERSION)
     ("users", "terms_at", "REAL"),         # and when
     ("users", "suspended_at", "REAL"),     # set when a report ended in a suspension: nothing works until it is lifted
+    ("collections", "plan_days", "INTEGER"),   # set once the list is planned as a trip: how many days (see plans.py)
+    ("collections", "plan_start", "TEXT"),     # its first day, YYYY-MM-DD, if they have picked one
+    ("collections", "plan_rev", "INTEGER NOT NULL DEFAULT 0"),  # goes up with every change to the plan
     ("places", "provider_checked_at", "REAL"),  # when a Google place's pin was last renewed (kept 30 days at most)
 ]
 

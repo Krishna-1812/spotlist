@@ -1,6 +1,7 @@
 """The page an invite link opens, and the preview card WhatsApp, iMessage and others show for it.
 
-GET /i/{code}          a small web page: the list, its places, and an "Open in Spotlist" button
+GET /i/{code}          a small web page: the list, its places (each opens in a map), its days when it is planned as a
+                       trip, and an "Open in Spotlist" button
 GET /i/{code}/card.jpg the 1200x630 preview image named in the page's Open Graph tags
 
 The invite code is the secret: anyone holding the link may see what the list holds (they could join it anyway).
@@ -11,16 +12,18 @@ import io
 import math
 import os
 import re
+from urllib.parse import quote
 
 from PIL import Image, ImageDraw, ImageFont
 
-from . import db
+from . import db, plans
 
 ASSETS = os.path.join(os.path.dirname(__file__), "assets")
 W, H = 1200, 630
 
 # The same muted colours, in the same order, as nameColor() in the app's theme.dart. Flat, never a gradient.
 TONES = ["#B8563D", "#94691F", "#6765A8", "#2B7F6B", "#A35874", "#3F7199", "#4F7A3F", "#77665A"]
+SHOWN = 100  # places on the page
 DESIGN = "3"  # raise it when a preview picture is drawn differently, so chat apps fetch it again
 TYPE_EMOJI = {
     # same as the app's placeEmoji, so a place looks the same on a card, a vote page and in the app
@@ -47,8 +50,12 @@ def load(code: str) -> dict | None:
         if owner and owner["suspended_at"]:
             return None
         items = c.execute(
-            "SELECT p.name, p.type, p.city, p.country FROM collection_items ci JOIN places p ON p.id = ci.place_id "
-            "WHERE ci.collection_id = ? ORDER BY ci.created_at DESC", (col["id"],)).fetchall()
+            "SELECT p.name, p.type, p.address, p.city, p.country, p.lat, p.lng, p.provider, s.day FROM collection_items ci "
+            "JOIN places p ON p.id = ci.place_id LEFT JOIN plan_stops s ON s.collection_id = ci.collection_id "
+            "AND s.place_id = ci.place_id WHERE ci.collection_id = ? ORDER BY ci.created_at DESC", (col["id"],)).fetchall()
+        planned = c.execute(
+            "SELECT p.name, p.type, p.address, p.city, p.country, p.lat, p.lng, p.provider, s.day FROM plan_stops s "
+            "JOIN places p ON p.id = s.place_id WHERE s.collection_id = ? ORDER BY s.day, s.pos", (col["id"],)).fetchall()
         cities = [r[0] for r in c.execute(
             "SELECT p.city FROM collection_items ci JOIN places p ON p.id = ci.place_id WHERE ci.collection_id = ? "
             "AND p.city != '' GROUP BY p.city ORDER BY COUNT(*) DESC LIMIT 3", (col["id"],))]
@@ -57,6 +64,7 @@ def load(code: str) -> dict | None:
         "owner": owner["display_name"] if owner else "A friend", "count": len(items), "cities": cities,
         "tone": col["tone"] or 0,  # the same colour as its card in the app
         "places": [dict(r) for r in items],
+        "plan": [dict(r) for r in planned], "days": col["plan_days"], "start": col["plan_start"],
     }
 
 
@@ -263,11 +271,25 @@ def page(d: dict | None, base: str) -> str:
 <meta property="og:image:alt" content="{e(title)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="{e(desc)}">"""
-    rows = "".join(
-        f'<li><span class="pe">{TYPE_EMOJI.get(p["type"], "📍")}</span><span><b>{e(p["name"])}</b>'
-        f'<small>{e(", ".join(x for x in (p["city"], p["country"]) if x))}</small></span></li>'
-        for p in d["places"][:20])
-    extra = f'<p class="more">and {d["count"] - 20} more</p>' if d["count"] > 20 else ""
+    def row(p: dict, n: int = 0) -> str:
+        return (f'<li><a href="{e(map_link(p))}" target="_blank" rel="noopener nofollow">'
+                f'<span class="pe">{TYPE_EMOJI.get(p["type"], "📍")}{f"<i>{n}</i>" if n else ""}</span><span><b>{e(p["name"])}</b>'
+                f'<small>{e(", ".join(x for x in (p["city"], p["country"]) if x))}</small></span>'
+                '<span class="go">Map</span></a></li>')
+
+    places, parts = d["places"][:SHOWN], []
+    if d.get("days"):
+        for day in range(1, d["days"] + 1):
+            on = [p for p in d["plan"] if p["day"] == day]
+            parts.append(f'<h2>{e(plans.day_name(d["start"], day))}</h2>' + (
+                f'<ul>{"".join(row(p, i) for i, p in enumerate(on, 1))}</ul>' if on else '<p class="hint">Nothing planned yet.</p>'))
+        places = [p for p in places if not p["day"]]
+        if places:
+            parts.append("<h2>Not on a day yet</h2>")
+    if places:
+        parts.append(f'<ul>{"".join(map(row, places))}</ul>')
+    rows = "".join(parts)
+    extra = f'<p class="more">and {d["count"] - SHOWN} more</p>' if d["count"] > SHOWN and not d.get("days") else ""
     body = f"""
 <main>
   <div class="tile">{e(d["emoji"])}</div>
@@ -278,7 +300,7 @@ def page(d: dict | None, base: str) -> str:
   <p class="hint">Already have Spotlist? The button opens the list and adds you to it.<br>
   Or in the app: Lists, then Join, and enter <code id="code">{e(d["code"])}</code>
   <button id="copy" type="button">Copy</button></p>
-  {f'<ul>{rows}</ul>{extra}' if rows else '<p class="hint">No places yet: you can add some once you join.</p>'}
+  {f'{rows}{extra}' if rows else '<p class="hint">No places yet: you can add some once you join.</p>'}
   {get_app(d["owner"])}
   {report_link("i", d["code"])}
 </main>
@@ -289,6 +311,13 @@ document.getElementById('copy').onclick = async function () {{
 }};
 </script>"""
     return _shell(f"{title} · Spotlist", meta, a, b, body)
+
+
+def map_link(p: dict) -> str:
+    """Opens the place in the map on whatever phone or computer this is. The same search the app uses."""
+    where = p["address"] or ", ".join(x for x in (p["city"], p["country"]) if x)
+    q = f'{p["lat"]},{p["lng"]}' if p["provider"] == "own" else f'{p["name"]}, {where}'  # their own pin has no page there
+    return f"https://www.google.com/maps/search/?api=1&query={quote(q, safe='')}"
 
 
 def get_app(who: str) -> str:
@@ -331,9 +360,14 @@ code {{ background: rgba(255,255,255,.25); padding: 2px 7px; border-radius: 7px;
 button {{ margin-left: 6px; border: 0; border-radius: 8px; padding: 3px 10px; font-weight: 700; color: {b};
   background: #fff; cursor: pointer; }}
 ul {{ list-style: none; margin: 0; padding: 6px; border-radius: 22px; background: rgba(255,255,255,.16); }}
-li {{ display: flex; gap: 12px; align-items: center; padding: 10px; }}
+li a {{ display: flex; gap: 12px; align-items: center; padding: 10px; min-height: 60px; color: inherit; text-decoration: none; }}
+li a > span:nth-child(2) {{ flex: 1; min-width: 0; overflow-wrap: anywhere; }}
+.go {{ flex: none; padding: 5px 13px; border-radius: 14px; font-size: 14px; font-weight: 700; background: rgba(255,255,255,.2); }}
+h2 {{ margin: 26px 0 10px; font-size: 20px; line-height: 1.2; }}
 li + li {{ border-top: 1px solid rgba(255,255,255,.18); }}
-.pe {{ width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px;
+.pe i {{ position: absolute; top: -6px; left: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
+  font-size: 12px; line-height: 20px; font-weight: 800; font-style: normal; text-align: center; color: #fff; background: {b}; border: 0; }}
+.pe {{ position: relative; width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px;
   background: rgba(255,255,255,.9); font-size: 21px; }}
 li b {{ display: block; }}
 li small {{ opacity: .85; }}

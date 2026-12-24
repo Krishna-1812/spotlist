@@ -1,0 +1,86 @@
+Downloading cpython-3.12.16-linux-x86_64-gnu (download) (29.6MiB)
+ Downloaded cpython-3.12.16-linux-x86_64-gnu (download)
+Using CPython 3.12.16
+Creating virtual environment at: .venv
+Downloading pydantic-core (2.2MiB)
+Downloading cryptography (4.7MiB)
+Downloading uvloop (4.3MiB)
+Downloading pygments (1.2MiB)
+Downloading pillow (6.8MiB)
+Downloading anthropic (2.9MiB)
+ Downloaded pydantic-core
+ Downloaded pygments
+ Downloaded cryptography
+ Downloaded uvloop
+ Downloaded pillow
+ Downloaded anthropic
+Installed 40 packages in 119ms
+INFO:     Started server process [5922]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8787 (Press CTRL+C to quit)
+INFO:     127.0.0.1:44984 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35126 - "GET /api/auth/options HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/auth/options 200 1ms
+INFO:     127.0.0.1:58604 - "POST /api/auth/register HTTP/1.1" 200 OK
+INFO spotlist.web: POST /api/auth/register 200 35ms
+INFO:     127.0.0.1:58604 - "GET /api/config HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/config 200 4ms
+INFO:     127.0.0.1:58610 - "GET /api/me HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/me 200 19ms
+INFO:     127.0.0.1:58624 - "GET /api/places HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/places 200 22ms
+INFO:     127.0.0.1:58632 - "GET /api/collections HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/collections 200 25ms
+INFO:     127.0.0.1:58638 - "GET /api/links HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/links 200 17ms
+INFO:     127.0.0.1:58626 - "GET /api/places/cities HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/places/cities 200 27ms
+INFO:     127.0.0.1:58604 - "GET /api/imports HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/imports 200 8ms
+INFO:     127.0.0.1:58632 - "GET /api/polls HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/polls 200 8ms
+INFO:     127.0.0.1:58624 - "GET /api/friends HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/friends 200 11ms
+INFO:     127.0.0.1:58626 - "GET /api/feed HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/feed 200 13ms
+INFO:     127.0.0.1:44096 - "POST /api/links HTTP/1.1" 202 Accepted
+INFO spotlist.web: POST /api/links 202 18ms
+INFO:     127.0.0.1:44096 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/links/1 200 4ms
+INFO:     127.0.0.1:44096 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/links/1 200 5ms
+INFO:     127.0.0.1:44096 - "GET /api/places HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/places 200 6ms
+INFO:     127.0.0.1:43550 - "GET /api/places/cities HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/places/cities 200 5ms
+INFO:     127.0.0.1:43580 - "GET /api/collections HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/collections 200 4ms
+INFO:     127.0.0.1:43564 - "GET /api/me HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/me 200 6ms
+INFO:     127.0.0.1:43564 - "GET /api/me HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/me 200 8ms
+INFO:     127.0.0.1:44096 - "GET /api/places HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/places 200 20ms
+INFO:     127.0.0.1:43580 - "GET /api/places/cities HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/places/cities 200 15ms
+INFO:     127.0.0.1:44096 - "GET /api/polls HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/polls 200 4ms
+INFO:     127.0.0.1:44096 - "POST /api/collections HTTP/1.1" 201 Created
+INFO spotlist.web: POST /api/collections 201 11ms
+INFO:     127.0.0.1:44096 - "GET /api/collections HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/collections 200 6ms
+INFO:     127.0.0.1:44096 - "GET /api/collections/2 HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/collections/2 200 4ms
+INFO:     127.0.0.1:44096 - "GET /api/collections HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/collections 200 2ms
+INFO:     127.0.0.1:44096 - "DELETE /api/me HTTP/1.1" 204 No Content
+INFO spotlist.web: DELETE /api/me 204 8ms
+INFO:     127.0.0.1:35108 - "POST /api/auth/register HTTP/1.1" 200 OK
+INFO spotlist.web: POST /api/auth/register 200 5ms
+INFO:     127.0.0.1:35116 - "POST /api/links HTTP/1.1" 202 Accepted
+INFO spotlist.web: POST /api/links 202 11ms
+INFO:     127.0.0.1:55720 - "GET /api/links HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/links 200 2ms
+INFO:     127.0.0.1:40552 - "GET /api/auth/options HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/auth/options 200 0ms

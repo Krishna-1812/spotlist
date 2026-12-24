@@ -644,11 +644,11 @@ def add_link(body: LinkIn, u=Depends(current_user)):
     return _save_link(u["id"], body)
 
 
-# The iPhone share sheet can't read the app's sign-in (a free Apple ID has no App Groups), so it keeps a random key
-# of its own and hands it to the app the first time it has to open it; the app registers it here. The key can only
-# add links to the account (it reads nothing), only a hash of it is kept, and it stops working when the sign-in
-# that set it up does (signing out, a new password, deleting the account). Each sign-in has one key: a new one
-# replaces the old, so a key slipped in through a crafted spotlist:// link lasts only until the next real share.
+# The iPhone share sheet can't read the app's sign-in, so it saves links with a random key that it shares with the app
+# (through the keychain: app/ios/Shared/ShareKey.swift). The app registers the key here whenever someone is signed in.
+# The key can only add links to the account (it reads nothing), only a hash of it is kept, and it stops working when
+# the sign-in that set it up does (signing out, a new password, deleting the account). Each sign-in has one key: a new
+# one replaces the old, so a key slipped in through a crafted spotlist:// link lasts only until the app's next start.
 class ShareKeyIn(BaseModel):
     key: str = Field(min_length=16, max_length=100)
 

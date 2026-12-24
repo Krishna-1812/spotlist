@@ -87,9 +87,13 @@ $0.10), Postgres instead of SQLite, and a paid place-search provider (OpenStreet
 ## iPhone (free Apple ID, your own phone)
 
 The iOS project is in `app/ios`: the app (`Runner`) plus a share extension (`ShareExtension`) that puts Spotlist in
-the share sheet. A free Apple ID can't use App Groups, so the extension can't read the app's sign-in. It keeps a random
-key of its own instead. The first share opens the app, which tells the server that key belongs to you; every share after
-that is saved straight from the share sheet, without leaving Instagram.
+the share sheet: a tick over Instagram that says the link is saved and goes away about a second later. It never opens
+Spotlist by itself. (iOS shows every share extension on a full-height sheet of its own; that can't be made smaller.)
+
+It saves with a key that can only add links to your account. The app and the extension keep that key in one spot of the
+iPhone's keychain that both can open (`ios/Shared/ShareKey.swift`, the `keychain-access-groups` entitlement on both
+targets: a free Apple ID allows it). The app gives the key to the server at every start and after every sign-in, so
+sharing works from the first time.
 
 Needs Xcode (Mac App Store). With a free Apple ID, Xcode installs the app over a cable and it runs for 7 days, then
 needs reinstalling the same way. Friends' iPhones need the $99/year Apple Developer Program (TestFlight).
@@ -108,7 +112,7 @@ cd ~/spotlist/app && flutter run --release --dart-define=SPOTLIST_SERVER=https:/
 5. On the iPhone: Settings > General > VPN & Device Management > your Apple ID > Trust.
 6. In Instagram: Share > More (the "..." at the end of the app row) > turn on Spotlist, then pick it.
 
-How the first share (and the first after signing out) reaches the app: the extension opens `spotlist://share?text=...`
-(an undocumented route that may stop working in a future iOS), and also leaves the link on the clipboard for an hour under a private marker. If Spotlist
-doesn't open, the extension says "Open Spotlist to finish saving this link", and Spotlist then offers "Save the link
-you just shared?" (`lib/share_inbox.dart`, `ShareInbox` in `ios/Runner/AppDelegate.swift`).
+If nobody is signed in to Spotlist, the sheet says so and offers two buttons: "Not now", and "Open Spotlist", which opens
+`spotlist://share?text=...` (an undocumented route that may stop working in a future iOS). The link also waits on the
+clipboard for an hour under a private marker, and so does one shared without a network: when you next open Spotlist it
+asks "Save the link you just shared?" (`lib/share_inbox.dart`, `ShareInbox` in `ios/Runner/AppDelegate.swift`).

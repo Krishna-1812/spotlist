@@ -186,10 +186,11 @@ is pushed to GitHub yet:** see `play-store/README.md`.
 
 **The other version's features, joined on 2026-12-23 on the branch `combined`. Live, and on the owner's phone (1.2.0), since the same day:**
 - Sharing a link saves it without leaving the app you're in:
-  - iPhone: the share card posts to `/api/share` with its own random key, shows a tick and closes. A free Apple ID has no
-    App Groups, so the first share (and the first after signing out) can't be saved there: the card opens
-    `spotlist://share?text=...&key=...`, and the app registers the key (`PUT /api/me/share-key`,
-    `AppState.adoptShareKey`) and sends it again after each new sign-in. The card's server is `SpotlistServer` in
+  - iPhone: the share card posts to `/api/share` with a random key, shows a tick and closes. Until 2026-12-24 the first
+    share had to open Spotlist to hand that key over. Now the app and the card share it through the keychain
+    (`ios/Shared/ShareKey.swift`), the app registers it at every start and sign-in (`AppState._sendShareKey`,
+    `PUT /api/me/share-key`), and the card never opens Spotlist unless someone taps its button. The old hand-off
+    (`spotlist://share?text=...&key=...`) is only what that button does. The card's server is `SpotlistServer` in
     `ios/ShareExtension/Info.plist`.
   - The app takes a key from such a link only when the share card also left its marker on the clipboard. Without that, any
     web page could open `spotlist://share?...&key=` with a key of its own and later save things into this account.

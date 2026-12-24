@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds the file for Google Play and checks it. Run from anywhere:  bash ~/spotlist/app/tool/make_upload.sh
-# Before each new upload, raise the version in app/pubspec.yaml (1.3.0+7 -> 1.3.1+8) and appVersionLabel in lib/ui.dart:
+# Before each new upload, raise the version in app/pubspec.yaml (1.4.0+8 -> 1.4.1+9) and appVersionLabel in lib/ui.dart:
 # Google Play refuses a build number it has seen before.
 set -u
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)

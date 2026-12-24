@@ -30,6 +30,8 @@ SAVE IT WHERE YOU SEE IT
 ALL YOUR PLACES ON ONE MAP
 • See what's near you, or what you saved in the next city on your list.
 • Filter by food, cafes, nature, sights, or the places you liked.
+• See what you still want to try, or put the nearest first.
+• Know a spot no map has? Press on the map and put your own pin there.
 • Add a note, so you remember what to order and where to sit.
 • Tap once for directions in your maps app.
 
@@ -38,7 +40,14 @@ LISTS THAT KEEP THEMSELVES
 • Make your own lists for trips, cravings and date nights.
 • Share a list with friends, and everyone can add to it.
 
+PLAN THE DAYS
+• Put a list's places on days, and drag the stops into order.
+• Let Spotlist find the shortest way round, and see how far each walk is.
+• Open a whole day as one route in your maps app.
+• A ticket on your home screen counts down to the trip.
+
 DECIDE TOGETHER
+• Can't choose? Let Spotlist pick one of your places for you.
 • Can't agree on dinner? Start a vote and send the link. Friends can vote without the app.
 • See friends' maps, and save a place of theirs with one tap.
 
@@ -53,6 +62,7 @@ ASK YOUR OWN MAP
 YOURS TO KEEP PRIVATE
 • No ads, and we don't sell your data.
 • Your notes and your ratings aren't shown to friends.
+• Take a copy of all your places with you, as a spreadsheet or a map file.
 • Location is optional. It's used while the app is open, to show what's near you.
 • Delete your account and everything in it from the app, whenever you like.
 
@@ -107,7 +117,7 @@ The first Spotlist on Google Play.
 
 • Save places from reels, videos, articles and map links
 • See them all on one map, with your own notes
-• Make lists, share them, and plan with friends
+• Make lists, share them, and plan a trip day by day
 • Can't decide? Start a vote
 • Ask your own map for a plan
 </en-GB>

@@ -94,6 +94,7 @@ def privacy(email: str = "", operator: str = "", google_places: bool = False, go
 <li><b>Reports and blocks:</b> who you blocked, and what you report to us with a small copy of it, so we can look into it.</li>
 <li><b>That you agreed to our terms</b>, and when.</li>
 </ul>
+<p>You can take a copy of your places whenever you like: in the app, go to <b>You</b>, then <b>Take your places with you</b>.</p>
 <p>When you bring in an Instagram or Google export, we read the saves in it and keep those. We don't keep the file.</p>
 <p>When you ask Spotlist a question or look for what's near you, your location is used for that one answer and not stored. We only ever get it while you are using Spotlist, only after you say yes on your phone, and everything else works without it. If you speak a question instead of typing it, the speech service built into your phone (Apple's or Google's) turns it into text. We only receive the text, never the recording. Answers read aloud are spoken by your phone itself.</p>
 <p>To stop abuse, such as one person making hundreds of accounts, we count sign-ups and sign-in attempts from each network. We keep a scrambled form of your internet address for this, never the address itself, and delete it within a day or so. We also count how many links each account has read in a day. Our own record of requests holds no internet addresses, locations or searches.</p>
@@ -115,7 +116,7 @@ def privacy(email: str = "", operator: str = "", google_places: bool = False, go
 <ul>
 <li><b>Anthropic</b> reads the text, cover pictures and screenshots of the posts you save to find the places in them, and suggests which of your lists a new save belongs in, so it sees the names of your lists. When you ask Spotlist a question, it gets your question, any photo or PDF you attach, the earlier messages in that chat, your saves with their notes, lists and ratings, the names of friends who added places to your shared lists, and your location if you allowed it, so it can answer. Under its terms for business customers, it does not train its models on this.</li>
 <li><b>Apify</b> fetches a post's public comments when the place is hidden there. It gets the post's link, nothing about you.</li>
-<li>Place names and addresses are turned into points on the map by <b>{mapping}</b>, with the place name and area and nothing about you. When you search for a place yourself, that includes the rough part of the country you're in (to about 10 km), so nearby places come first.</li>
+<li>Place names and addresses are turned into points on the map by <b>{mapping}</b>, with the place name and area and nothing about you. When you search for a place yourself, that includes the rough part of the country you're in (to about 10 km), so nearby places come first. When you put a pin on the map yourself, OpenStreetMap's Nominatim gets that spot, to tell you its address.</li>
 <li>{tiles}</li>
 <li><b>Google</b> confirms who you are when you choose to continue with Google.</li>
 <li><b>Apple or Google</b> turn the questions you speak into text, through your phone's own speech service and under your phone's privacy terms. Spotlist never gets the recording.</li>

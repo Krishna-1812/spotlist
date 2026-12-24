@@ -4,10 +4,10 @@ Everything to upload or paste is in this folder:
 
 | File | What it is |
 |---|---|
-| `upload/spotlist-1.3.0-7.aab` | The app itself, signed. This is the file Google Play wants (not an APK). |
+| `upload/spotlist-1.4.0-8.aab` | The app itself, signed. This is the file Google Play wants (not an APK). |
 | `LISTING.md` | Name, descriptions, picture descriptions, release notes: copy and paste. |
 | `FORMS.md` | The answer to every question Play Console asks. |
-| `icon-512.png`, `feature-graphic.png`, `screenshots/` | The store pictures. |
+| `icon-512.png`, `feature-graphic.png`, `screenshots/` | The store pictures (taken from 1.3.0: trips and "Pick for me" aren't in them yet). |
 
 Google renames and moves its menus now and then. If one isn't where this guide says, use the search box at the top of Play
 Console.
@@ -68,7 +68,7 @@ Your developer name, legal name, country and developer email will be public on t
 
 1. **Test and release > Testing > Internal testing > Create new release**.
 2. **App signing:** keep "Google-generated key", which is the default.
-3. Drag in `upload/spotlist-1.3.0-7.aab`. Paste the release notes from `LISTING.md`.
+3. Drag in `upload/spotlist-1.4.0-8.aab`. Paste the release notes from `LISTING.md`.
 4. **Testers:** make a list with your own email address and one friend's, then save and publish.
 5. Open the opt-in link on an Android phone, install, and try the five things that were only tested on a computer so far:
    - share a reel from Instagram, and a video from TikTok or YouTube, to Spotlist
@@ -105,7 +105,7 @@ The Dashboard keeps a list of what is still missing. When it's all ticked, send 
 
 ## Sending an update later
 
-1. Raise the version in `app/pubspec.yaml` (`1.3.0+7` becomes `1.3.1+8`) and `appVersionLabel` in `app/lib/ui.dart`.
+1. Raise the version in `app/pubspec.yaml` (`1.4.0+8` becomes `1.4.1+9`) and `appVersionLabel` in `app/lib/ui.dart`.
 2. Build and check it (about 5 minutes):
 
 ```bash

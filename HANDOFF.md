@@ -1,6 +1,6 @@
 # Spotlist handoff
 
-Last updated 2026-12-23. Read this, then `README.md` (run, deploy and iPhone steps) and `SIGN_IN_SETUP.md` (what is
+Last updated 2026-12-24. Read this, then `README.md` (run, deploy and iPhone steps) and `SIGN_IN_SETUP.md` (what is
 needed to switch on Google sign-in and emailed codes). This file holds everything that isn't written in the code:
 where things live, the rules the owner set, what is finished, what isn't, and the traps already hit.
 
@@ -44,7 +44,7 @@ OpenStreetMap Nominatim), `autolist.py` (files saves into lists), `friends.py`, 
 `reader.py` (the queue that reads links, retries the ones that failed for a passing reason, and picks up what a restart
 interrupted), `upkeep.py` (tidying at start-up), `ratings.py` (been/loved/rank), `importer.py` (bring in old saves), `chat.py` (Ask), `invite.py` (invite page and
 share card image), `account.py` + `identity.py` (passwords, sessions, Google, email codes), `backup.py` (daily DB
-copies), `legal.py` (the public /privacy page).
+copies), `legal.py` (the public /privacy page), `plans.py` (a list's days and dates), `export.py` (CSV and KML).
 
 ## 3. Live server (Railway)
 
@@ -122,9 +122,9 @@ export JAVA_HOME=$HOME/spotlist/.toolchain/jdk/Contents/Home ANDROID_HOME=$HOME/
 
 | Task | Command |
 |---|---|
-| Server tests (332) | `cd ~/spotlist/backend && uv run pytest -q` |
+| Server tests (355) | `cd ~/spotlist/backend && uv run pytest -q` |
 | Server locally | `cd ~/spotlist/backend && uv run uvicorn app.main:app --host 0.0.0.0 --port 8787 --env-file .env --reload` |
-| App checks | `cd ~/spotlist/app && flutter analyze` (baseline: 65 infos, 0 warnings/errors) and `flutter test` (398 pass; the layout half alone: `test/*fit*_test.dart`) |
+| App checks | `cd ~/spotlist/app && flutter analyze` (baseline: 79 infos, 0 warnings/errors) and `flutter test` (526 pass; the layout half alone: `test/*fit*_test.dart`) |
 | Upload file for Google Play, built and checked (~5 min) | `bash ~/spotlist/app/tool/make_upload.sh` |
 | iPhone simulator build (~2 min) | `flutter build ios --simulator --debug --dart-define=SPOTLIST_SERVER=https://server-production-124c3b40.up.railway.app` then launch `app/build/ios/iphonesimulator/Runner.app` |
 | Android release APK (~4 min) | `flutter build apk --release --dart-define=SPOTLIST_SERVER=https://server-production-124c3b40.up.railway.app` |
@@ -134,7 +134,7 @@ Devices: iOS simulator "iPhone 17" (UDID `558287C2-2379-458E-8FD0-0B8BDD917F33`,
 `glide` (start: `$ANDROID_HOME/emulator/emulator -avd glide -no-boot-anim -gpu host -no-audio`). The emulator has the
 release-signed app, so debug APKs won't install over it: test with `--release`. It also has a screen lock now, so
 for a quick check make a blank AVD of your own instead (config.ini pointing at the same system image). App id `app.spotlist.spotlist`,
-version `1.3.0+7` (keep `appVersionLabel` in `lib/ui.dart` in step with `pubspec.yaml`).
+version `1.4.0+8` (keep `appVersionLabel` in `lib/ui.dart` in step with `pubspec.yaml`).
 
 Simulator driving tips: the debug build sits on the splash screen for ~20 s after launch; the first tap after a
 launch or screen change is often dropped (tap again, duration 0.2); screenshot or pause between typing and tapping
@@ -175,6 +175,19 @@ flow; the test fakes the share plugin and location there.
   API is blocked from those sessions, hence the screens branches.
 
 ## 6. What is built (all live unless marked)
+
+**Version 1.4.0 (8), 2026-12-24: what the best rival apps have and people ask for. On the branch `combined` only: the
+server isn't deployed, the app isn't on any phone, nothing is pushed.** The server has to go live before the app does.
+- Trips: a list can be planned over days (`plans.py`, `lib/plan.dart`, `lib/screens/plan.dart`): day chips, numbered stops
+  joined on a map, drag to reorder, walking time between stops (a guess from the straight line, not a real route), "Best
+  order" with Undo, dates, and "Open route" in Google Maps (9 stops between at most) or Apple Maps. `rev` on a plan stops
+  two people overwriting each other. A ticket on Saves counts down to the next trip. The invite web page shows the days.
+- Saves: "To try" filter, sorting (`lib/saves.dart`), "Pick for me" (`lib/screens/pick.dart`), names under the stamps once
+  zoomed in (`roomForNames` in `lib/map_pins.dart` leaves out any that would overlap).
+- Own places (`lib/screens/own_place.dart`): press on the map, or "Put the pin there yourself" in search. The address comes
+  from `GET /api/places/at`; a road's or area's name is never offered as the place's name.
+- You > "Take your places with you": CSV or KML (`GET /api/me/export`).
+- Left out on purpose: tags (lists do that), public profiles and feeds, photo journals, home-screen widgets.
 
 **Google Play version, 1.3.0 (7). Server live since 2026-12-23 12:22 IST; the app itself is NOT on any phone and nothing
 is pushed to GitHub yet:** see `play-store/README.md`.

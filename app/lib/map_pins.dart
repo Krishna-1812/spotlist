@@ -411,6 +411,7 @@ class PinPile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     // picture stamps lead, they make the best face
     final faces = [
       ...places.where((p) => p.photo.isNotEmpty),
@@ -429,7 +430,7 @@ class PinPile extends StatelessWidget {
         child: SizedBox.square(
           dimension: size,
           child: CustomPaint(
-            painter: const StampPainter(fill: Colors.white, elevation: 3),
+            painter: MapStampPainter(dark: dark),
             child: Padding(
               padding: EdgeInsets.all(size * 0.13),
               child: PlaceFace(p, emoji: size * 0.4),

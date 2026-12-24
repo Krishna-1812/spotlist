@@ -580,6 +580,80 @@ class StampPainter extends CustomPainter {
       old.fill != fill || old.frame != frame || old.elevation != elevation;
 }
 
+/// A white stamp lying on the map: the light comes from the top left and it throws a flat shade, like the buildings
+/// and trees around it. With a [point] it is a pin, whose tip is just below the stamp.
+class MapStampPainter extends CustomPainter {
+  final bool dark, point;
+  final double lift; // how far off the paper it is
+  final bool ring; // the open one stands in a mint ring
+  const MapStampPainter({
+    required this.dark,
+    this.point = false,
+    this.lift = 1,
+    this.ring = false,
+  });
+
+  static const pointSize = Size(14, 8);
+
+  Path _pin(Size s) {
+    final stamp = stampPath(s);
+    if (!point) return stamp;
+    final x = s.width / 2, bottom = s.height - stampBite(s);
+    return Path.combine(
+      PathOperation.union,
+      stamp,
+      Path()
+        ..moveTo(x - pointSize.width / 2 - 1.5, bottom)
+        ..lineTo(x - pointSize.width / 2, s.height)
+        ..lineTo(x, s.height + pointSize.height)
+        ..lineTo(x + pointSize.width / 2, s.height)
+        ..lineTo(x + pointSize.width / 2 + 1.5, bottom)
+        ..close(),
+    );
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final shade = dark
+        ? Colors.black.withValues(alpha: 0.5)
+        : ink.withValues(alpha: 0.24);
+    if (point) {
+      final tip = Offset(size.width / 2, size.height + pointSize.height);
+      if (ring) {
+        final r = Rect.fromCenter(center: tip, width: 38, height: 17);
+        canvas.drawOval(
+          r,
+          Paint()..color = (dark ? mintNight : brand).withValues(alpha: 0.28),
+        );
+        canvas.drawOval(
+          r,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2
+            ..color = dark ? mintNight : brand,
+        );
+      }
+      canvas.drawOval(
+        Rect.fromCenter(center: tip, width: 9, height: 4),
+        Paint()..color = shade,
+      );
+    }
+    final path = _pin(size);
+    canvas.drawPath(
+      path.shift(Offset(1.5 * lift, 2 * lift)),
+      Paint()..color = shade,
+    );
+    canvas.drawPath(path, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(MapStampPainter old) =>
+      old.dark != dark ||
+      old.point != point ||
+      old.lift != lift ||
+      old.ring != ring;
+}
+
 /// A postage stamp holding [child] (usually an emoji). [tilt] is in degrees: a stamp stuck on by hand.
 class Stamp extends StatelessWidget {
   final double size;
@@ -1114,9 +1188,10 @@ class SpotPin extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.18),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
+                          color: dark
+                              ? Colors.black.withValues(alpha: 0.5)
+                              : ink.withValues(alpha: 0.24),
+                          offset: const Offset(1.5, 2),
                         ),
                       ],
                     ),
@@ -1145,9 +1220,11 @@ class SpotPin extends StatelessWidget {
                 if (fresh) Positioned.fill(child: _Ripple(color: brand)),
                 // a white paper stamp with the place's colour inside it
                 CustomPaint(
-                  painter: StampPainter(
-                    fill: Colors.white,
-                    elevation: selected ? 7 : 3.5,
+                  painter: MapStampPainter(
+                    dark: dark,
+                    point: true,
+                    lift: selected ? 1.7 : 1,
+                    ring: selected,
                   ),
                   child: Padding(
                     padding: EdgeInsets.all(size * 0.13),
@@ -1201,10 +1278,7 @@ class SpotPin extends StatelessWidget {
               ],
             ),
           ),
-          CustomPaint(
-            size: const Size(12, 7),
-            painter: _PointerPainter(Colors.white),
-          ),
+          SizedBox.fromSize(size: MapStampPainter.pointSize), // its point
         ],
       ),
     );
@@ -1283,29 +1357,6 @@ class _RipplePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RipplePainter old) => old.t != t;
-}
-
-class _PointerPainter extends CustomPainter {
-  final Color color;
-  _PointerPainter(this.color);
-  @override
-  void paint(Canvas canvas, Size s) {
-    final p = Path()
-      ..moveTo(0, 0)
-      ..lineTo(s.width, 0)
-      ..lineTo(s.width / 2, s.height)
-      ..close();
-    canvas.drawPath(p, Paint()..color = Colors.white);
-    final inner = Path()
-      ..moveTo(2.5, 0)
-      ..lineTo(s.width - 2.5, 0)
-      ..lineTo(s.width / 2, s.height - 2.6)
-      ..close();
-    canvas.drawPath(inner, Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_PointerPainter old) => old.color != color;
 }
 
 /// "You are here": a blue dot with a soft breathing halo.

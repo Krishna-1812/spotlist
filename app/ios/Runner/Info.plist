@@ -51,14 +51,16 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Spotlist can read places from a photo you take.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>Spotlist listens after you tap the mic, so you can ask about your saves out loud.</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Spotlist turns the question you speak into text. Only the text is sent, never the recording.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Spotlist uses your location to show saved places near you.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Spotlist listens after you tap the mic, so you can ask about your saves out loud.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Spotlist reads the screenshots you pick to find the places in them.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Spotlist turns the question you speak into text. Only the text is sent, never the recording.</string>
+	<key>SharedKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)app.spotlist.shared</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

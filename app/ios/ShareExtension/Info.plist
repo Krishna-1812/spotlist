@@ -20,8 +20,6 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<key>SpotlistServer</key>
-	<string>https://server-production-124c3b40.up.railway.app</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionAttributes</key>
@@ -39,5 +37,9 @@
 		<key>NSExtensionPrincipalClass</key>
 		<string>$(PRODUCT_MODULE_NAME).ShareViewController</string>
 	</dict>
+	<key>SharedKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)app.spotlist.shared</string>
+	<key>SpotlistServer</key>
+	<string>https://server-production-124c3b40.up.railway.app</string>
 </dict>
 </plist>

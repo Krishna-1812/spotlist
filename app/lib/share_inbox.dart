@@ -2,9 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// iPhone only: the share extension's fallback hand-off. Besides opening spotlist://share?text=..., the extension
-/// leaves the link on the clipboard under a private marker (ios/ShareExtension/ShareViewController.swift). If iOS
-/// didn't open Spotlist, the user opens it and we offer to save that link.
+/// iPhone only: what the app and its share extension (ios/ShareExtension/ShareViewController.swift) have between them.
+///
+/// Normally that's just [key]: the share sheet saves links with it, without opening Spotlist. When it couldn't save
+/// (nobody signed in, no network), it leaves the link on the clipboard under a private marker, and when the user next
+/// opens Spotlist we offer to save it.
 ///
 /// Checking for the marker doesn't read the clipboard, so iOS shows no paste prompt; only [take] reads it, and only
 /// when the user taps Save. The clipboard's change count tells a new hand-off from one already dealt with.
@@ -18,6 +20,19 @@ class ShareInbox {
       final m = await _channel.invokeMapMethod<String, dynamic>('status');
       if (m == null) return null;
       return (m['pending'] == true, (m['changeCount'] as num?)?.toInt() ?? -1);
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  /// The key the share sheet saves links with, from the keychain spot it shares with the app (made now if there is
+  /// none yet; [seed] is one from before they shared it). Null where there is no such thing: Android, the web.
+  static Future<String?> key({String? seed}) async {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return null;
+    try {
+      return await _channel.invokeMethod<String>('key', seed);
     } on PlatformException {
       return null;
     } on MissingPluginException {

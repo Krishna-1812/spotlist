@@ -15,6 +15,7 @@ import 'map_tiles.dart';
 import 'models.dart';
 import 'offline.dart';
 import 'photos.dart';
+import 'share_inbox.dart';
 import 'toaster.dart';
 
 /// Android emulator reaches the Mac's localhost at 10.0.2.2.
@@ -139,6 +140,7 @@ class AppState extends ChangeNotifier {
     // The app is already on screen: catching up happens behind it.
     if (signedIn) {
       unawaited(refreshAll());
+      unawaited(_sendShareKey());
       unawaited(_fetchTiles());
     }
   }
@@ -245,10 +247,8 @@ class AppState extends ChangeNotifier {
   static const _shareServerKey = 'share_server';
   static const _shareKeyKey = 'share_key';
 
-  /// iPhone: the share sheet's own key, which it sends along when it has to open Spotlist
-  /// (ios/ShareExtension/ShareViewController.swift). Once the server knows it, the share sheet saves links itself
-  /// and people stay in the app they were in. Kept on this phone and given again after each sign-in, since the
-  /// server lets it go when the sign-in that set it up ends.
+  /// iPhone: a key the share sheet handed over itself, because it couldn't use the one it shares with the app.
+  /// Kept on this phone, and only used when there is no shared one (see [_sendShareKey]).
   Future<void> adoptShareKey(String key) async {
     key = key.trim();
     if (key.length < 16 || key.length > 100) return;
@@ -256,13 +256,18 @@ class AppState extends ChangeNotifier {
     await _sendShareKey();
   }
 
+  /// iPhone: tells the server which key the share sheet saves links with, so sharing works without ever opening
+  /// Spotlist. Sent at every start and after every sign-in, since the server lets go of it when the sign-in that set
+  /// it up ends.
   Future<void> _sendShareKey() async {
-    final key = _prefs.getString(_shareKeyKey);
+    if (!signedIn) return;
+    final kept = _prefs.getString(_shareKeyKey);
+    final key = await ShareInbox.key(seed: kept) ?? kept;
     if (key == null || !signedIn) return;
     try {
       await api.setShareKey(key);
     } catch (_) {
-      // Not this time: the share sheet opens Spotlist again, and that sends it.
+      // Not this time: the next start sends it again.
     }
   }
 

@@ -21,7 +21,7 @@ import UIKit
 /// The share extension's fallback hand-off: a link it left on the clipboard under a private marker
 /// (see ShareExtension/ShareViewController.swift). `status` only looks at the clipboard's types and change count,
 /// which doesn't make iOS show a paste prompt; `take` reads the link, with the share sheet's key if it left one,
-/// and is called only when the user asks.
+/// and is called only when the user asks. `key` is the key both use to save links (Shared/ShareKey.swift).
 enum ShareInbox {
   static let pasteboardType = "app.spotlist.share"
   static let keyPasteboardType = "app.spotlist.share-key"
@@ -31,6 +31,8 @@ enum ShareInbox {
     channel.setMethodCallHandler { call, result in
       let pb = UIPasteboard.general
       switch call.method {
+      case "key":
+        result(ShareKey.readOrMake(seed: call.arguments as? String))
       case "status":
         result(["pending": pb.contains(pasteboardTypes: [pasteboardType]), "changeCount": pb.changeCount])
       case "take":

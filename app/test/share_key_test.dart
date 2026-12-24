@@ -1,6 +1,8 @@
 // Saving from the share sheet without opening Spotlist: what the app hands over so that works, and noticing what
 // was saved meanwhile.
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -71,6 +73,72 @@ void main() {
     await s.signIn('me', 'pw');
     await Future<void>.delayed(Duration.zero);
     expect(keyCalls(), ['PUT /api/me/share-key {"key":"$key"}']);
+  });
+
+  // The keychain spot the app shares with the share sheet: empty until someone asks, then it keeps what it has.
+  String? keychain;
+  void withKeychain(String? holding) {
+    keychain = holding;
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('spotlist/share_inbox'),
+          (c) async => c.method == 'key'
+              ? keychain ??= (c.arguments as String?) ?? key
+              : null,
+        );
+  }
+
+  test(
+    'signing in sets the share sheet up, with no first share needed',
+    () async {
+      withKeychain(null);
+      final s = await start(token: null);
+      expect(keyCalls(), isEmpty); // nobody is signed in yet
+      await s.signIn('me', 'pw');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(keyCalls(), ['PUT /api/me/share-key {"key":"$key"}']);
+    },
+  );
+
+  test('already signed in, every start sets it up again', () async {
+    withKeychain(key);
+    HttpOverrides.global =
+        null; // a real little server: the app makes its own client when it starts
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final given = Completer<String>();
+    server.listen((r) async {
+      final body = await utf8.decoder.bind(r).join();
+      if (r.uri.path == '/api/me/share-key') {
+        given.complete('${r.method} $body ${r.headers.value('authorization')}');
+      }
+      r.response.write(r.uri.path == '/api/me' ? '{"id":1}' : '[]');
+      await r.response.close();
+    });
+    SharedPreferences.setMockInitialValues({
+      'token': 't',
+      'server': 'http://127.0.0.1:${server.port}',
+    });
+    await AppState().init();
+    expect(
+      await given.future.timeout(const Duration(seconds: 5)),
+      'PUT {"key":"$key"} Bearer t',
+    );
+  });
+
+  test('a key from before they shared one is kept, not replaced', () async {
+    final old = 'ab' * 32;
+    withKeychain(null);
+    final s = await start();
+    await s.adoptShareKey(old);
+    expect(keychain, old);
+    expect(keyCalls(), ['PUT /api/me/share-key {"key":"$old"}']);
+    calls.clear();
+    // from now on the shared one counts, whatever else turns up
+    await s.adoptShareKey('cd' * 32);
+    expect(keyCalls(), ['PUT /api/me/share-key {"key":"$old"}']);
   });
 
   test('back within a minute, a link saved meanwhile is picked up', () async {

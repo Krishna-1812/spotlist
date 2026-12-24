@@ -6,11 +6,12 @@ set -euo pipefail
 
 APP=$1
 OUT=$2
-BUNDLE=app.spotlist.spotlist
 mkdir -p "$OUT"
 
 # App Store uploads are refused when the share extension's version differs from the app's.
 plist() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Info.plist"; }
+# Read from the app, so changing the ID in Xcode can't leave this script opening an app that isn't there.
+BUNDLE=$(plist "$APP" CFBundleIdentifier)
 app_v="$(plist "$APP" CFBundleShortVersionString) ($(plist "$APP" CFBundleVersion))"
 ext_v="$(plist "$APP/PlugIns/ShareExtension.appex" CFBundleShortVersionString) ($(plist "$APP/PlugIns/ShareExtension.appex" CFBundleVersion))"
 echo "App $app_v, share extension $ext_v" | tee "$OUT/versions.txt"

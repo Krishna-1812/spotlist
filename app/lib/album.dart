@@ -21,7 +21,10 @@ class AlbumStamp extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = place;
     final been = p.visited;
-    final where = p.city.isNotEmpty ? p.city : p.country;
+    final where = [
+      if (p.distanceM case final m?) fmtDistance(m),
+      p.city.isNotEmpty ? p.city : p.country,
+    ].where((s) => s.isNotEmpty).join(' · ');
     return Pressable(
       onTap: onTap,
       label: [

@@ -14,6 +14,7 @@ import '../map_pins.dart';
 import '../map_tiles.dart';
 import '../models.dart';
 import '../plan.dart';
+import '../saves.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../ui.dart';
@@ -24,6 +25,8 @@ import 'auth.dart';
 import 'collections.dart';
 import 'friends.dart';
 import 'import.dart';
+import 'own_place.dart';
+import 'pick.dart';
 import 'place_sheet.dart';
 import 'plan.dart';
 import 'search.dart';
@@ -52,6 +55,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   int tab = 0; // 0 saves, 1 places, 2 lists, 3 friends
   int? selectedId;
   LatLng? me;
+  LatLng? _dropped; // where they are putting a pin of their own
   bool _fitted = false;
   bool _mapReady = false;
   List<Place>?
@@ -259,6 +263,40 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
+  /// A long press puts a pin of your own there.
+  Future<void> _dropPin(LatLng at) async {
+    final app = context.read<AppState>();
+    Haptics.thud();
+    setState(() {
+      _dropped = at;
+      selectedId = null;
+    });
+    _flyAbove(at, math.max(map.camera.zoom, 15), 0.72, drop: 34);
+    final p = await showOwnPlace(context, at);
+    if (!mounted) return;
+    setState(() => _dropped = null);
+    if (p != null) app.showOnMap([p]);
+  }
+
+  /// Another order for the saves. "Nearest" needs to know where you are, and asks if it has to.
+  Future<void> _sortBy(SaveSort by) async {
+    final app = context.read<AppState>();
+    Haptics.select();
+    if (by == SaveSort.nearest && me == null) {
+      await _locate();
+      if (!mounted || me == null) return; // it has said why
+    }
+    app.setSort(by);
+    _toTop();
+  }
+
+  void _pickOne(List<Place> shown) => showPick(
+    context,
+    shown,
+    from: me == null ? null : (me!.latitude, me!.longitude),
+    onOpen: _select,
+  );
+
   Future<void> _openAddLink() async {
     final r = await Navigator.push(
       context,
@@ -419,6 +457,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                             setState(() => selectedId = null);
                           }
                         },
+                        onLongPress: (_, at) => _dropPin(at),
                       ),
                       children: [
                         spotTiles(context),
@@ -438,6 +477,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                           ),
                         SpotMarkers(
                           places: shown,
+                          names: true,
                           selectedId: selectedId,
                           fresh: _fresh,
                           onPlace: (p) {
@@ -446,6 +486,33 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                           },
                           onPile: _openPile,
                         ),
+                        if (_dropped case final at?)
+                          MarkerLayer(
+                            markers: [
+                              Marker(
+                                key: ValueKey(at),
+                                point: at,
+                                width: 60,
+                                height: 60,
+                                alignment: Alignment.topCenter,
+                                child: Thump(
+                                  child: Align(
+                                    alignment: Alignment.bottomCenter,
+                                    child: Stamp(
+                                      size: 50,
+                                      tilt: -4,
+                                      elevation: 5,
+                                      color: actionColor(context),
+                                      child: Icon(
+                                        Icons.push_pin_rounded,
+                                        color: inkOn(actionColor(context)),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                       ],
                     ),
                   ),
@@ -825,6 +892,53 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         ],
                       ),
                     ),
+                    if (tab == 0 && s.places.length > 1)
+                      PopupMenuButton<SaveSort>(
+                        tooltip: 'Change the order',
+                        onSelected: _sortBy,
+                        icon: Icon(
+                          Icons.swap_vert_rounded,
+                          color: s.sort == SaveSort.newest
+                              ? theme.colorScheme.onSurface
+                              : theme.colorScheme.primary,
+                        ),
+                        itemBuilder: (_) => [
+                          for (final (by, icon, words) in const [
+                            (
+                              SaveSort.newest,
+                              Icons.schedule_rounded,
+                              'Newest first',
+                            ),
+                            (
+                              SaveSort.nearest,
+                              Icons.near_me_rounded,
+                              'Nearest first',
+                            ),
+                            (
+                              SaveSort.name,
+                              Icons.sort_by_alpha_rounded,
+                              'A to Z',
+                            ),
+                            (
+                              SaveSort.rating,
+                              Icons.emoji_events_rounded,
+                              'Best rated by me',
+                            ),
+                          ])
+                            CheckedPopupMenuItem(
+                              value: by,
+                              checked: s.sort == by,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(icon, size: 20),
+                                  const SizedBox(width: 10),
+                                  Flexible(child: Text(words)),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
                     if (tab == 0 && s.places.isNotEmpty)
                       IconButton(
                         tooltip: s.album
@@ -854,7 +968,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           ),
         ),
         ...switch (tab) {
-          0 => _savesTab(s, shown),
+          0 => _savesTab(
+            s,
+            sortSaves(
+              shown,
+              s.sort,
+              from: me == null ? null : (me!.latitude, me!.longitude),
+              scores: s.scores,
+            ),
+          ),
           1 => _placesTab(s),
           2 => _listsTab(s),
           _ => friendsTab(context, s),
@@ -923,9 +1045,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
             child: TripTicket(list: t, onTap: () => _openTrip(t)),
           ),
-        ),
-      if (s.showPasswordNudge)
+        )
+      else if (s.showPasswordNudge)
         const SliverToBoxAdapter(child: _PasswordNudge()),
+
       SliverToBoxAdapter(
         child: SizedBox(
           height: 40 + wordsRoom(context, 16),
@@ -946,21 +1069,32 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 _FilterChip(
                   label: switch (f) {
                     SaveFilter.all => 'All',
+                    SaveFilter.toTry => 'To try',
                     SaveFilter.liked => 'Liked',
                     SaveFilter.visited => 'Been',
                   },
                   icon: switch (f) {
                     SaveFilter.all => Icons.place_rounded,
+                    SaveFilter.toTry => Icons.flag_rounded,
                     SaveFilter.liked => Icons.favorite_rounded,
                     SaveFilter.visited => Icons.check_circle_rounded,
                   },
                   color: switch (f) {
                     SaveFilter.all => ink,
+                    SaveFilter.toTry => const Color(0xFF3F7199),
                     SaveFilter.liked => const Color(0xFFB8405F),
                     SaveFilter.visited => brandDeep,
                   },
                   selected: s.filter == f,
                   onTap: () => s.setFilter(f),
+                ),
+              if (s.places.length > 2)
+                _FilterChip(
+                  label: 'Pick for me',
+                  icon: Icons.casino_rounded,
+                  color: const Color(0xFF94691F),
+                  selected: false,
+                  onTap: () => _pickOne(shown),
                 ),
               if (types.length > 1) ...[
                 Center(
@@ -989,16 +1123,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         SliverToBoxAdapter(
           child: EmptyState(
             emoji: switch (s.filter) {
+              SaveFilter.toTry => '🎉',
               SaveFilter.liked => '💚',
               SaveFilter.visited => '👣',
               _ => '🫥',
             },
             title: switch (s.filter) {
+              SaveFilter.toTry => 'Been to all of these',
               SaveFilter.liked => 'No favourites here yet',
               SaveFilter.visited => 'Nowhere ticked off yet',
               _ => 'Nothing matches',
             },
             body: switch (s.filter) {
+              SaveFilter.toTry =>
+                'New saves wait here until you tap Been there.',
               SaveFilter.liked =>
                 'Tap the heart on a place you love and it shows up here.',
               SaveFilter.visited =>

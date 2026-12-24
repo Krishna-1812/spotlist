@@ -15,6 +15,7 @@ import 'map_tiles.dart';
 import 'models.dart';
 import 'offline.dart';
 import 'photos.dart';
+import 'saves.dart';
 import 'share_inbox.dart';
 import 'toaster.dart';
 
@@ -27,7 +28,7 @@ const defaultServer = String.fromEnvironment(
 /// The first hosted server, retired when Spotlist moved Railway accounts. A copy of it saved in settings is ignored.
 const _oldRailwayServer = 'https://server-production-330c3ce2.up.railway.app';
 
-enum SaveFilter { all, liked, visited }
+enum SaveFilter { all, toTry, liked, visited }
 
 class AppState extends ChangeNotifier {
   late SharedPreferences _prefs;
@@ -107,6 +108,7 @@ class AppState extends ChangeNotifier {
 
   List<Place> get visiblePlaces => switch (filter) {
     SaveFilter.all => places,
+    SaveFilter.toTry => places.where((p) => !p.visited).toList(),
     SaveFilter.liked => places.where((p) => p.liked).toList(),
     SaveFilter.visited => places.where((p) => p.visited).toList(),
   };
@@ -314,6 +316,14 @@ class AppState extends ChangeNotifier {
   bool get album => _prefs.getBool('album') ?? true;
   void setAlbum(bool on) {
     _prefs.setBool('album', on);
+    notifyListeners();
+  }
+
+  /// The order the saves are in, kept on this phone.
+  SaveSort get sort =>
+      SaveSort.values.asNameMap()[_prefs.getString('sort')] ?? SaveSort.newest;
+  void setSort(SaveSort by) {
+    _prefs.setString('sort', by.name);
     notifyListeners();
   }
 
@@ -970,6 +980,27 @@ class AppState extends ChangeNotifier {
 
   Future<Place> saveSearchHit(SearchHit h) async {
     final p = await api.savePlace(h);
+    if (!places.any((x) => x.id == p.id)) places = [p, ...places];
+    notifyListeners();
+    unawaited(_quietly(refreshPlaces));
+    return p;
+  }
+
+  /// A place they pinned themself (see screens/own_place.dart).
+  Future<Place> saveOwnPlace({
+    required String name,
+    required double lat,
+    required double lng,
+    required String type,
+    String note = '',
+  }) async {
+    final p = await api.saveOwnPlace(
+      name: name,
+      lat: lat,
+      lng: lng,
+      type: type,
+      note: note,
+    );
     if (!places.any((x) => x.id == p.id)) places = [p, ...places];
     notifyListeners();
     unawaited(_quietly(refreshPlaces));

@@ -70,6 +70,51 @@ List<PinGroup> groupPins(
   ];
 }
 
+/// From this zoom (a few streets across) the stamps wear their names, where there is room.
+const namesFrom = 14.0;
+
+/// Whose names fit on the map: every name sits under its stamp and may cover neither another stamp nor another name.
+/// [tips] is where each stamp points, in pixels; [names] the size of each name (null: nothing to write there).
+Set<int> roomForNames(List<Offset> tips, List<Size?> names) {
+  final taken = <(int, int), List<Rect>>{};
+  Iterable<(int, int)> cells(Rect r) sync* {
+    for (var x = r.left ~/ 128; x <= r.right ~/ 128; x++) {
+      for (var y = r.top ~/ 128; y <= r.bottom ~/ 128; y++) {
+        yield (x, y);
+      }
+    }
+  }
+
+  void take(Rect r) {
+    for (final c in cells(r)) {
+      (taken[c] ??= []).add(r);
+    }
+  }
+
+  for (final (i, t) in tips.indexed) {
+    // a pile is wider than a stamp
+    final w = names[i] == null ? 84.0 : 46.0;
+    take(Rect.fromLTWH(t.dx - w / 2, t.dy - 54, w, 53));
+  }
+  final out = <int>{};
+  for (final (i, t) in tips.indexed) {
+    final size = names[i];
+    if (size == null) continue;
+    final r = Rect.fromLTWH(
+      t.dx - size.width / 2,
+      t.dy + 1,
+      size.width,
+      size.height,
+    );
+    // a little air to the sides; its own stamp ends just above it
+    final room = Rect.fromLTRB(r.left - 4, r.top, r.right + 4, r.bottom);
+    if (cells(room).any((c) => taken[c]?.any(room.overlaps) ?? false)) continue;
+    out.add(i);
+    take(r);
+  }
+  return out;
+}
+
 /// Every save on the map. Zooming in, piles come apart and each stamp slides out to its own spot.
 class SpotMarkers extends StatefulWidget {
   final List<Place> places;
@@ -77,9 +122,11 @@ class SpotMarkers extends StatefulWidget {
   final Set<int> fresh; // just saved
   final ValueChanged<Place> onPlace;
   final ValueChanged<List<Place>> onPile;
+  final bool names; // write them under the stamps once zoomed in
   const SpotMarkers({
     super.key,
     required this.places,
+    this.names = false,
     this.selectedId,
     this.fresh = const {},
     required this.onPlace,
@@ -96,12 +143,22 @@ class _SpotMarkersState extends State<SpotMarkers> {
   Set<String> _known = const {};
   double? _step;
   int? _stamp;
+  Set<int> _named = const {}; // which groups wear their name
 
   int _signature() => Object.hash(
     widget.selectedId,
     Object.hashAll([
       for (final p in widget.places)
-        Object.hash(p.id, p.lat, p.lng, p.liked, p.visited, p.photo, p.type),
+        Object.hash(
+          p.id,
+          p.lat,
+          p.lng,
+          p.liked,
+          p.visited,
+          p.photo,
+          p.type,
+          p.name,
+        ),
     ]),
   );
 
@@ -125,6 +182,18 @@ class _SpotMarkersState extends State<SpotMarkers> {
       camera.projectAtZoom,
       apart: widget.selectedId,
     );
+    _named = !widget.names || step < namesFrom
+        ? const {}
+        : roomForNames(
+            [for (final g in _groups) camera.projectAtZoom(g.at, step)],
+            [
+              for (final g in _groups)
+                // the open one already wears its name on top
+                g.single && g.places.first.id != widget.selectedId
+                    ? _PinName.sizeOf(g.places.first.name)
+                    : null,
+            ],
+          );
   }
 
   @override
@@ -134,7 +203,7 @@ class _SpotMarkersState extends State<SpotMarkers> {
     final step = (camera.zoom * 2).floor() / 2;
     if (step != _step) _regroup(camera, step);
     final first = _known.isEmpty;
-    return MarkerLayer(
+    final pins = MarkerLayer(
       markers: [
         for (final (i, g) in _groups.indexed)
           Marker(
@@ -160,6 +229,25 @@ class _SpotMarkersState extends State<SpotMarkers> {
               ),
             ),
           ),
+      ],
+    );
+    if (_named.isEmpty) return pins;
+    return Stack(
+      children: [
+        MarkerLayer(
+          markers: [
+            for (final i in _named)
+              Marker(
+                key: ValueKey('name-${_groups[i].key}'),
+                point: _groups[i].at,
+                width: _PinName.widest,
+                height: 40,
+                alignment: Alignment.bottomCenter,
+                child: _PinName(_groups[i].places.first.name),
+              ),
+          ],
+        ),
+        pins,
       ],
     );
   }
@@ -196,6 +284,72 @@ class _SpotMarkersState extends State<SpotMarkers> {
       child: PinPile(places: g.places, index: i, drop: first),
     ),
   );
+}
+
+/// A place's name under its stamp, edged in the colour of the land so it reads over streets. The stamp itself says
+/// the name to a screen reader.
+class _PinName extends StatelessWidget {
+  final String name;
+  const _PinName(this.name);
+  static const widest = 116.0;
+  static const _style = TextStyle(
+    fontFamily: bodyFont,
+    fontSize: 11.5,
+    height: 1.15,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.1,
+  );
+
+  static final _sizes = <String, Size>{};
+  static Size sizeOf(String name) => _sizes.putIfAbsent(name, () {
+    final p = TextPainter(
+      text: TextSpan(text: name, style: _style),
+      textDirection: TextDirection.ltr,
+      maxLines: 2,
+      ellipsis: '…',
+    )..layout(maxWidth: widest);
+    final size = p.size;
+    p.dispose();
+    return size;
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    Widget words(TextStyle style) => Text(
+      name,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
+      // a map label keeps its size, or its neighbours would run into it; the place's page has it larger
+      textScaler: TextScaler.noScaling,
+      style: style,
+    );
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Stack(
+              children: [
+                words(
+                  _style.copyWith(
+                    foreground: Paint()
+                      ..style = PaintingStyle.stroke
+                      ..strokeWidth = 3
+                      ..strokeJoin = StrokeJoin.round
+                      ..color = dark ? midnight : Colors.white,
+                  ),
+                ),
+                words(_style.copyWith(color: dark ? Colors.white : ink)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Starts [from] pixels away and slides home: a stamp leaving its pile.

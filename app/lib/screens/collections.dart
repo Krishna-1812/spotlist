@@ -14,6 +14,7 @@ import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
 import 'friends.dart' show Avatar;
+import 'pick.dart';
 import 'place_sheet.dart';
 import 'plan.dart';
 import 'safety.dart';
@@ -632,6 +633,16 @@ class _CollectionScreenState extends State<CollectionScreen> {
 
   Future<void> _menu(String v, Collection col, AppState s) async {
     if (v == 'people') return _people(col);
+    if (v == 'pick') {
+      return showPick(
+        context,
+        col.items,
+        from: s.here,
+        onOpen: (p) => showPlaceSheet(context, p.id).then((_) {
+          if (mounted) _load();
+        }),
+      );
+    }
     if (v == 'report') {
       final owner = col.members.where((m) => m.role == 'owner').firstOrNull;
       final blocked = await showReport(
@@ -838,6 +849,13 @@ class _CollectionScreenState extends State<CollectionScreen> {
                           tooltip: 'More',
                           onSelected: (v) => _menu(v, col, s),
                           itemBuilder: (_) => [
+                            if (col.items.length > 1)
+                              menuItem(
+                                context,
+                                'pick',
+                                Icons.casino_rounded,
+                                'Pick one for me',
+                              ),
                             if (col.isOwner)
                               menuItem(
                                 context,

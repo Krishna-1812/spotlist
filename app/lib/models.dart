@@ -253,7 +253,12 @@ class Place {
   }
 
   /// The same place with these answers changed. Un-visiting also forgets how it was.
-  Place copyWith({bool? liked, bool? visited, LiveDetails? live}) => Place(
+  Place copyWith({
+    bool? liked,
+    bool? visited,
+    LiveDetails? live,
+    int? distanceM,
+  }) => Place(
     id: id,
     name: name,
     type: type,
@@ -284,7 +289,7 @@ class Place {
         ? DateTime.now().millisecondsSinceEpoch / 1000
         : visitedAt,
     createdAt: createdAt,
-    distanceM: distanceM,
+    distanceM: distanceM ?? this.distanceM,
     sources: sources,
     collections: collections,
     mine: mine,

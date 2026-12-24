@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show Random;
 import 'dart:ui' show ImageByteFormat;
 
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spotlist/api.dart';
@@ -28,6 +30,8 @@ import 'package:spotlist/screens/friends.dart';
 import 'package:spotlist/screens/home.dart';
 import 'package:spotlist/screens/import.dart';
 import 'package:spotlist/screens/onboarding.dart';
+import 'package:spotlist/screens/own_place.dart';
+import 'package:spotlist/screens/pick.dart';
 import 'package:spotlist/screens/place_sheet.dart';
 import 'package:spotlist/screens/plan.dart';
 import 'package:spotlist/screens/rate.dart';
@@ -160,6 +164,11 @@ void main() {
     for (final l in (_demo['/api/collections'] as List).cast<Map>())
       l['id'] == 2 ? {...l, 'plan': trip} : l,
   ];
+  _demo['/api/places/at'] = {
+    'name': 'Sri Venkateshwara Coffee House',
+    'address': '14th Cross Road, Koramangala 8th Block, Bengaluru, 560095',
+    'city': 'Bengaluru',
+  };
   _demo['/api/blocks'] = [
     {'id': 7, 'display_name': 'Bartholomew Featherstonehaugh', 'username': 'b'},
     {'id': 8, 'display_name': 'Zo', 'username': ''},
@@ -217,15 +226,28 @@ void main() {
         now: TripPlan(days: 5, start: DateTime(2027, 9, 22)),
       ),
     ),
+    'a pick': () => _Opens(
+      (c) => showPick(
+        c,
+        c.read<AppState>().places,
+        from: (12.9763, 77.5929),
+        onOpen: (_) {},
+        dice: Random(3),
+      ),
+    ),
+    'an own place': () => _Opens(
+      (c) => showOwnPlace(c, const LatLng(12.9, 77.6), name: 'Nani\'s house'),
+    ),
+    'putting a pin': () =>
+        const PinPickerScreen(near: LatLng(12.9, 77.6), name: 'x'),
+    'taking places along': () => _Opens((c) => showExport(c)),
     'a long route': () => _Opens((c) {
       final all = c.read<AppState>().places.where((p) => p.hasLocation);
       showModalBottomSheet(
         context: c,
         isScrollControlled: true,
-        builder: (_) => RouteSheet(
-          parts: routeParts(all.take(25).toList()),
-          apple: true,
-        ),
+        builder: (_) =>
+            RouteSheet(parts: routeParts(all.take(25).toList()), apple: true),
       );
     }),
     'ground rules': () => const TermsGate(),

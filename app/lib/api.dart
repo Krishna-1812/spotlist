@@ -412,6 +412,46 @@ class Api {
     await _send('POST', '/api/places', body: hit.toSaveJson()),
   );
 
+  /// What the map says about a spot: the name of what stands there, if anything, and where it is.
+  Future<({String name, String address, String city})> placeAt(
+    double lat,
+    double lng,
+  ) async {
+    final j = await _send(
+      'GET',
+      '/api/places/at',
+      query: {'lat': '$lat', 'lng': '$lng'},
+    );
+    String s(String k) => (j[k] as String?) ?? '';
+    return (name: s('name'), address: s('address'), city: s('city'));
+  }
+
+  /// A place someone pinned themself. The server finds out which city it is in.
+  Future<Place> saveOwnPlace({
+    required String name,
+    required double lat,
+    required double lng,
+    required String type,
+    String note = '',
+  }) async => Place.fromJson(
+    await _send(
+      'POST',
+      '/api/places',
+      body: {
+        'name': name,
+        'lat': lat,
+        'lng': lng,
+        'type': type,
+        'note': note,
+        'provider': 'own',
+      },
+    ),
+  );
+
+  /// Everything saved, as a file: [format] is csv (spreadsheets) or kml (Google Earth, Google My Maps).
+  Future<Uint8List> exportPlaces(String format) =>
+      _file('/api/me/export', {'format': format});
+
   // collections
   Future<List<Collection>> collections() async =>
       ((await _send('GET', '/api/collections')) as List)
@@ -617,11 +657,13 @@ class Api {
       },
     ),
   );
-  Future<Uint8List> recapCard(int year) async {
-    final u = _u('/api/recap/card.jpg', {
-      'year': '$year',
-      'tz': '${DateTime.now().timeZoneOffset.inMinutes}',
-    });
+  Future<Uint8List> recapCard(int year) => _file('/api/recap/card.jpg', {
+    'year': '$year',
+    'tz': '${DateTime.now().timeZoneOffset.inMinutes}',
+  });
+
+  Future<Uint8List> _file(String path, Map<String, String> query) async {
+    final u = _u(path, query);
     late http.Response res;
     try {
       res = await _http

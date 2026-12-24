@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../api.dart';
@@ -10,6 +11,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
+import 'own_place.dart';
 import 'place_sheet.dart';
 
 /// Looks places up on the map as someone types: waits for a pause, drops answers to old questions, and always
@@ -153,6 +155,20 @@ class _SearchScreenState extends State<SearchScreen> {
     showPlaceSheet(context, p.id);
   }
 
+  /// Not on the map at all: they show us where it is.
+  Future<void> _pinIt() async {
+    Haptics.tap();
+    FocusManager.instance.primaryFocus?.unfocus();
+    final p = await pinItYourself(
+      context,
+      near: widget.lat == null ? null : LatLng(widget.lat!, widget.lng!),
+      name: _q.text.trim(),
+    );
+    if (p == null || !mounted) return;
+    toast(context, '${p.name} is on your map', kind: ToastKind.good);
+    showPlaceSheet(context, p.id);
+  }
+
   @override
   void dispose() {
     _lookup.dispose();
@@ -242,6 +258,17 @@ class _SearchScreenState extends State<SearchScreen> {
                         actionLabel: 'Save',
                         busy: _saving,
                         onPick: _save,
+                      ),
+                    if (!_lookup.tooShort && !_lookup.looking)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: SoftButton(
+                          label: _lookup.hits.isEmpty
+                              ? 'Put the pin there yourself'
+                              : 'Not here? Put the pin there yourself',
+                          icon: Icons.push_pin_rounded,
+                          onTap: _pinIt,
+                        ),
                       ),
                   ],
                 ),

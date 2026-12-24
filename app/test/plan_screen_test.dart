@@ -63,10 +63,13 @@ class _Server {
     }
   }
 
-  List<String> on(int d) => ([
-    for (final id in day.keys)
-      if (day[id] == d) id,
-  ]..sort((a, b) => pos[a]!.compareTo(pos[b]!))).map((i) => names[i - 1]).toList();
+  List<String> on(int d) =>
+      ([
+            for (final id in day.keys)
+              if (day[id] == d) id,
+          ]..sort((a, b) => pos[a]!.compareTo(pos[b]!)))
+          .map((i) => names[i - 1])
+          .toList();
 
   Future<http.Response> answer(http.Request r) async {
     if (!online) throw const SocketException('no network');
@@ -82,7 +85,10 @@ class _Server {
       final body = jsonDecode(r.body) as Map;
       await hold?.future;
       if (body['rev'] != null && body['rev'] != rev) {
-        return http.Response('{"detail":"Someone just changed this plan."}', 409);
+        return http.Response(
+          '{"detail":"Someone just changed this plan."}',
+          409,
+        );
       }
       keep(body);
       return ok(list());
@@ -180,7 +186,9 @@ void main() {
     expect(find.text('2 days'), findsOneWidget); // six places: two days
     await t.tap(find.text('Plan it'));
     await settle(t);
-    expect({server.on(1).toSet().containsAll(['Ada', 'Cy', 'Ed'])}, isNotEmpty);
+    expect({
+      server.on(1).toSet().containsAll(['Ada', 'Cy', 'Ed']),
+    }, isNotEmpty);
     expect(
       [server.on(1).toSet(), server.on(2).toSet()],
       unorderedEquals([
@@ -287,26 +295,27 @@ void main() {
     await close(t);
   });
 
-  testWidgets('when a friend changed it first, theirs shows and nothing is lost', (
-    t,
-  ) async {
-    await open(t);
-    server.keep({
-      'days': 2,
-      'start': '2027-03-01',
-      'stops': [
-        {'place_id': 6, 'day': 1},
-      ],
-    });
-    await t.tap(find.byTooltip('Move Cy'));
-    await settle(t);
-    await t.tap(find.text('Move to Day 2'));
-    await settle(t);
-    expect(find.text('Someone just changed this plan.'), findsOneWidget);
-    expect(shown(t), ['Flo']);
-    expect(server.on(1), ['Flo']);
-    await close(t);
-  });
+  testWidgets(
+    'when a friend changed it first, theirs shows and nothing is lost',
+    (t) async {
+      await open(t);
+      server.keep({
+        'days': 2,
+        'start': '2027-03-01',
+        'stops': [
+          {'place_id': 6, 'day': 1},
+        ],
+      });
+      await t.tap(find.byTooltip('Move Cy'));
+      await settle(t);
+      await t.tap(find.text('Move to Day 2'));
+      await settle(t);
+      expect(find.text('Someone just changed this plan.'), findsOneWidget);
+      expect(shown(t), ['Flo']);
+      expect(server.on(1), ['Flo']);
+      await close(t);
+    },
+  );
 
   testWidgets('with no connection it says so and shows what is saved', (
     t,

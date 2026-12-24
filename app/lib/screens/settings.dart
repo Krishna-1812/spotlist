@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../haptics.dart';
 import '../map_tiles.dart';
@@ -15,6 +16,75 @@ import 'friends.dart';
 import 'import.dart';
 import 'rate.dart';
 import 'safety.dart';
+
+/// Everything saved, as a file. Nobody should have to stay for the sake of their own list.
+Future<void> showExport(BuildContext context) async {
+  Haptics.tap();
+  final box = context.findRenderObject() as RenderBox?;
+  final from = box == null || !box.hasSize
+      ? null
+      : box.localToGlobal(Offset.zero) & box.size;
+  final format = await showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Take your places with you', style: display(24)),
+            const SizedBox(height: 8),
+            Text(
+              'Names, addresses, notes, ratings and the links they came from.',
+              style: TextStyle(color: Theme.of(ctx).hintColor, height: 1.4),
+            ),
+            const SizedBox(height: 18),
+            MainButton(
+              label: 'Spreadsheet',
+              icon: Icons.table_chart_rounded,
+              onTap: () => Navigator.pop(ctx, 'csv'),
+            ),
+            const SizedBox(height: 10),
+            SoftButton(
+              label: 'Map file',
+              icon: Icons.map_rounded,
+              onTap: () => Navigator.pop(ctx, 'kml'),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'The map file opens in Google My Maps and Google Earth.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Theme.of(ctx).hintColor, height: 1.4),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (format == null || !context.mounted) return;
+  final bytes = await guard(
+    context,
+    () => context.read<AppState>().api.exportPlaces(format),
+  );
+  if (bytes == null) return;
+  final name = 'spotlist-places.$format';
+  await SharePlus.instance.share(
+    ShareParams(
+      files: [
+        XFile.fromData(
+          bytes,
+          name: name,
+          mimeType: format == 'kml'
+              ? 'application/vnd.google-earth.kml+xml'
+              : 'text/csv',
+        ),
+      ],
+      fileNameOverrides: [name],
+      sharePositionOrigin: from,
+    ),
+  );
+}
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -248,6 +318,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   MaterialPageRoute(builder: (_) => const ImportScreen()),
                 ),
               ),
+              if (s.places.isNotEmpty)
+                Builder(
+                  // its own context: the share sheet on an iPad points at this row
+                  builder: (row) => _Row(
+                    icon: Icons.upload_rounded,
+                    color: const Color(0xFF6F7DB8),
+                    title: 'Take your places with you',
+                    subtitle:
+                        'A file with every save, for a spreadsheet or another map',
+                    onTap: () => showExport(row),
+                  ),
+                ),
               _Row(
                 icon: Icons.emoji_events_rounded,
                 color: const Color(0xFFC9964F),

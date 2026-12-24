@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
 import 'haptics.dart';
+import 'map_kit.dart';
 import 'models.dart';
 import 'screens/add_link.dart';
 import 'screens/collections.dart';
@@ -38,7 +39,11 @@ void main() async {
     ], await rootBundle.loadString('assets/google_fonts/OFL.txt'));
   });
   final state = AppState();
-  await state.init();
+  await Future.wait([
+    state.init(),
+    // only the first launch of a version has work to do here; never keep anyone waiting for it
+    prepareMapKit().timeout(const Duration(seconds: 2), onTimeout: () {}),
+  ]);
   runApp(
     ChangeNotifierProvider.value(value: state, child: const SpotlistApp()),
   );

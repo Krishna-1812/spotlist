@@ -1396,12 +1396,10 @@ class _DayMapState extends State<DayMap> with SingleTickerProviderStateMixin {
                         onTap: () => widget.onTap(p),
                         label: 'Stop ${i + 1}: ${p.name}',
                         child: Center(
-                          child: Stamp(
+                          child: MapStamp(
                             size: 34,
                             color: widget.color,
-                            elevation: 3,
                             tilt: stampTilt(p.id, max: 5),
-                            frame: Colors.white.withValues(alpha: 0.6),
                             child: Text(
                               '${i + 1}',
                               textScaler: TextScaler.noScaling,

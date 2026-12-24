@@ -654,6 +654,62 @@ class MapStampPainter extends CustomPainter {
       old.ring != ring;
 }
 
+/// A stamp on a map in one plain [color]: a stop of a trip, or with a [point] the pin of a spot being chosen.
+class MapStamp extends StatelessWidget {
+  final double size;
+  final Color color;
+  final bool point;
+  final double lift, tilt;
+  final Widget child;
+  const MapStamp({
+    super.key,
+    required this.size,
+    required this.color,
+    required this.child,
+    this.point = false,
+    this.lift = 1,
+    this.tilt = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final stamp = CustomPaint(
+      painter: MapStampPainter(
+        dark: Theme.of(context).brightness == Brightness.dark,
+        point: point,
+        lift: lift,
+      ),
+      child: SizedBox.square(
+        dimension: size,
+        child: Padding(
+          padding: EdgeInsets.all(size * 0.12),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(2),
+            ),
+            child: Center(child: child),
+          ),
+        ),
+      ),
+    );
+    if (point) {
+      return Padding(
+        padding: EdgeInsets.only(bottom: MapStampPainter.pointSize.height),
+        child: stamp,
+      );
+    }
+    return tilt == 0
+        ? stamp
+        : Transform.rotate(angle: tilt * math.pi / 180, child: stamp);
+  }
+}
+
+/// The film over a map while a sheet about a spot on it is open: light, so the map still shows where it is.
+Color mapFilm(BuildContext context) => Colors.black.withValues(
+  alpha: Theme.of(context).brightness == Brightness.dark ? 0.4 : 0.18,
+);
+
 /// A postage stamp holding [child] (usually an emoji). [tilt] is in degrees: a stamp stuck on by hand.
 class Stamp extends StatelessWidget {
   final double size;
@@ -1411,7 +1467,9 @@ class _MeDotState extends State<MeDot> with SingleTickerProviderStateMixin {
             color: const Color(0xFF2F80ED),
             shape: BoxShape.circle,
             border: Border.all(color: Colors.white, width: 3),
-            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 6)],
+            boxShadow: const [
+              BoxShadow(color: Colors.black26, offset: Offset(1.2, 1.6)),
+            ],
           ),
         ),
       ],

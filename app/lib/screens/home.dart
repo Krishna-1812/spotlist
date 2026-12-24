@@ -498,10 +498,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                 child: Thump(
                                   child: Align(
                                     alignment: Alignment.bottomCenter,
-                                    child: Stamp(
+                                    child: MapStamp(
                                       size: 50,
-                                      tilt: -4,
-                                      elevation: 5,
+                                      point: true,
+                                      lift: 1.7,
                                       color: actionColor(context),
                                       child: Icon(
                                         Icons.push_pin_rounded,

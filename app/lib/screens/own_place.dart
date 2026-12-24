@@ -20,6 +20,7 @@ Future<Place?> showOwnPlace(
 }) => showModalBottomSheet<Place>(
   context: context,
   isScrollControlled: true,
+  barrierColor: mapFilm(context),
   builder: (_) => _OwnPlaceSheet(at: at, name: name),
 );
 
@@ -288,15 +289,16 @@ class _PinPickerScreenState extends State<PinPickerScreen> {
                 // the pin's tip is the middle of the map; it lifts while the map slides under it
                 IgnorePointer(
                   child: Transform.translate(
-                    offset: const Offset(0, -34),
+                    offset: const Offset(0, -33),
                     child: AnimatedSlide(
                       duration: const Duration(milliseconds: 160),
                       curve: Curves.easeOut,
                       offset: Offset(0, _moving ? -0.16 : 0),
-                      child: Stamp(
+                      child: MapStamp(
                         size: 58,
+                        point: true,
+                        lift: _moving ? 2.4 : 1.7,
                         color: actionColor(context),
-                        elevation: 5,
                         child: Icon(
                           Icons.push_pin_rounded,
                           color: inkOn(actionColor(context)),

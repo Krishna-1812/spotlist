@@ -901,6 +901,26 @@ String mapStyle({required bool dark, bool labels = true}) {
         _zoom({12: 10.5, 17: 13}),
         type: _Type.water,
         from: 12,
+        filter: _all([
+          _is('class', ['river', 'canal']),
+          // 'K100' is a drain on an engineer's plan, not the name of a river
+          [
+            '<',
+            [
+              'to-number',
+              [
+                'slice',
+                [
+                  'to-string',
+                  ['get', 'name'],
+                ],
+                1,
+              ],
+              -1,
+            ],
+            0,
+          ],
+        ]),
         along: true,
         spacing: 0.08,
       ),
@@ -1130,7 +1150,7 @@ String mapStyle({required bool dark, bool labels = true}) {
         _zoom({9: 18, 13: 23}),
         type: _Type.city,
         from: 9,
-        to: 13.5,
+        to: 12.5,
         room: 1.5,
         filter: _is('class', ['city']),
         sortKey: _get('rank'),

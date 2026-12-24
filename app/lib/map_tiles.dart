@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 
-import 'map_style.dart' show mapAttribution;
+import 'map_style.dart' show dayInk, mapAttribution, nightInk;
 
 /// Another map provider's tiles, when the server names one (GET /api/config). Spotlist draws its own map
 /// (map_style.dart) unless that happens, which today means the server has a Google Maps key.
@@ -206,6 +206,48 @@ class MapCreditFeed extends ValueNotifier<String> {
   }
 }
 
+/// The words of a credit, edged like the names on the map so they read over streets and water alike.
+class _CreditWords extends StatelessWidget {
+  final String text;
+  final int maxLines;
+  final double size;
+  final FontWeight? weight;
+  const _CreditWords(
+    this.text, {
+    this.maxLines = 1,
+    required this.size,
+    this.weight,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(fontSize: size, fontWeight: weight);
+    Text words(TextStyle style) => Text(
+      text,
+      maxLines: maxLines,
+      overflow: TextOverflow.ellipsis,
+      textScaler: TextScaler.noScaling,
+      style: style,
+    );
+    return Stack(
+      children: [
+        ExcludeSemantics(
+          child: words(
+            style.copyWith(
+              foreground: Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 2.6
+                ..strokeJoin = StrokeJoin.round
+                ..color = _isDark(context) ? nightInk.halo : dayInk.halo,
+            ),
+          ),
+        ),
+        words(style.copyWith(color: Theme.of(context).hintColor)),
+      ],
+    );
+  }
+}
+
 /// A credit line for a map whose credit sits outside it (the home map, above its sheet).
 class MapCreditLine extends StatelessWidget {
   final MapCreditFeed feed;
@@ -222,16 +264,11 @@ class MapCreditLine extends StatelessWidget {
           const SizedBox(width: 10),
         ],
         Flexible(
-          child: Text(
+          child: _CreditWords(
             feed.value,
             maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textScaler: TextScaler.noScaling,
-            style: TextStyle(
-              fontSize: 10,
-              color: Theme.of(context).hintColor,
-              fontWeight: FontWeight.w600,
-            ),
+            size: 10,
+            weight: FontWeight.w600,
           ),
         ),
       ],
@@ -282,16 +319,9 @@ class _MapCreditsState extends State<MapCredits> {
                   left: google ? 96 : 6,
                   right: 6,
                   bottom: 6,
-                  child: Text(
-                    _feed.value,
-                    textAlign: TextAlign.right,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textScaler: TextScaler.noScaling,
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      color: Theme.of(context).hintColor,
-                    ),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: _CreditWords(_feed.value, size: 9.5),
                   ),
                 ),
             ],

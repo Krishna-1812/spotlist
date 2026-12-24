@@ -24,6 +24,7 @@ Future<void> showPlaceSheet(BuildContext context, int placeId) =>
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      barrierColor: mapFilm(context),
       builder: (_) => DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.7,

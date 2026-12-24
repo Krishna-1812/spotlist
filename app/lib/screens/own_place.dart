@@ -178,7 +178,7 @@ class _OwnPlaceSheetState extends State<_OwnPlaceSheet> {
               const SizedBox(height: 14),
               Wrap(
                 spacing: 7,
-                runSpacing: 7,
+                runSpacing: 0, // each chip brings its own room to tap
                 children: [
                   for (final t in placeTypes.keys)
                     ChoiceChip(
@@ -283,7 +283,7 @@ class _PinPickerScreenState extends State<PinPickerScreen> {
                       if (moving != _moving) setState(() => _moving = moving);
                     },
                   ),
-                  children: [spotTiles(context), const MapCredits(data: false)],
+                  children: [spotTiles(context), const MapCredits()],
                 ),
                 // the pin's tip is the middle of the map; it lifts while the map slides under it
                 IgnorePointer(

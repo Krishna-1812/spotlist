@@ -1263,8 +1263,9 @@ def place_at(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=1
     m = _whats_at(lat, lng)
     if m is None:
         return {"name": "", "address": "", "city": "", "country": "", "country_code": ""}
-    named = m.category not in ("highway", "place", "boundary", "building", "landuse") and m.name
-    return {"name": named or "", "address": m.address, "city": m.city, "country": m.country, "country_code": m.country_code}
+    named = not m.nameless and m.category not in ("highway", "place", "boundary", "building", "landuse")
+    address = ", ".join(x for x in (m.name, m.address) if x) if m.nameless else m.address  # a bench on Church Street
+    return {"name": m.name if named else "", "address": address, "city": m.city, "country": m.country, "country_code": m.country_code}
 
 
 def _whats_at(lat: float, lng: float) -> places.Match | None:

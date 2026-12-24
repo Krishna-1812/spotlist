@@ -1417,7 +1417,7 @@ class _DayMapState extends State<DayMap> with SingleTickerProviderStateMixin {
                     ),
               ],
             ),
-            const MapCredits(data: false),
+            const MapCredits(),
           ],
         ),
       ),

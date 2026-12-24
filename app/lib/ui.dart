@@ -49,7 +49,7 @@ Widget _spotTiles(BuildContext context, bool labels) {
 final _inTests = !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
 
 /// Keep in step with `version:` in pubspec.yaml.
-const appVersionLabel = '1.3.0 (7)';
+const appVersionLabel = '1.4.0 (8)';
 
 // ------------------------------------------------------------------ press feedback
 /// Shrinks a touch while pressed and springs back on release, with a haptic matched to what it does:

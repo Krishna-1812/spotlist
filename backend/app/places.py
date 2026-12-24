@@ -51,11 +51,12 @@ class Match:
     full_address: str = ""    # everything the map says about where it is, districts and wards included
     other_names: tuple = ()   # the same place's names in other languages, old names, short names
     category: str = ""        # the map's broad kind: amenity, highway, railway, place...
+    nameless: bool = False    # the map has no name for it: `name` is the first line of its address
 
 
 def public(m: Match) -> dict:
     """A match as the app sees it in search results."""
-    return {k: v for k, v in m.__dict__.items() if k not in ("full_address", "other_names", "category", "unsure")}
+    return {k: v for k, v in m.__dict__.items() if k not in ("full_address", "other_names", "category", "unsure", "nameless")}
 
 
 # ---------- what kind of place ----------
@@ -366,6 +367,7 @@ def _osm_to_match(p: dict) -> Match:
         opening_hours=[hours] if hours else [],
         primary_type=p.get("type", ""), full_address=p.get("display_name", ""),
         other_names=tuple(dict.fromkeys((p.get("namedetails") or {}).values())), category=p.get("category", ""),
+        nameless=not p.get("name"),
     )
 
 

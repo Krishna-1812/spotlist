@@ -166,6 +166,18 @@ def test_pinning_your_own_place(client, monkeypatch):
     assert client.get("/api/places/at?lat=12.97&lng=77.64", headers=h).json()["name"] == "Third Wave Coffee"
 
 
+def test_a_bench_on_a_road_isnt_called_after_the_road(client, monkeypatch):
+    h, _ = person(client, "Asha")
+    monkeypatch.setattr(places, "_nominatim", lambda *a, **k: {  # the map knows something stands there, but no name
+        "lat": "12.97", "lon": "77.59", "category": "amenity", "type": "bench", "name": "",
+        "display_name": "Church Street, Shanthala Nagar, Bengaluru, Karnataka, India",
+        "address": {"road": "Church Street", "suburb": "Shanthala Nagar", "city": "Bengaluru", "country": "India", "country_code": "in"}})
+    monkeypatch.setattr(places, "GOOGLE_KEY", "")
+    at = client.get("/api/places/at?lat=12.97&lng=77.59", headers=h).json()
+    assert at["name"] == "" and at["city"] == "Bengaluru"
+    assert at["address"].startswith("Church Street, ") and at["address"].count("Church Street") == 1
+
+
 def test_pinning_works_when_the_map_doesnt_answer(client, monkeypatch):
     h, _ = person(client, "Asha")
 

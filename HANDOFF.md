@@ -177,8 +177,8 @@ flow; the test fakes the share plugin and location there.
 ## 6. What is built (all live unless marked)
 
 **Version 1.4.1 (9), 2026-12-24: the map redrawn** (branch `map-look`; app only, the server is unchanged; tried on the
-iPhone simulator and an Android emulator, day and night; not on the owner's iPhone yet, and `play-store/` still holds
-1.4.0 and pictures of the old map). See "The map's look" in section 7.
+iPhone simulator and an Android emulator, day and night; on the owner's iPhone since the same day, expires 2026-12-30;
+`play-store/` still holds 1.4.0 and pictures of the old map). See "The map's look" in section 7.
 
 **Version 1.4.0 (8), 2026-12-24: what the best rival apps have and people ask for. Server live since 2026-12-24 11:53 IST
 (rehearsed on test data, back to the old version too); the app is on the owner's iPhone since the same day (expires 2026-12-30). Not pushed yet.**

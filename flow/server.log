@@ -1,0 +1,80 @@
+Using CPython 3.12.10 interpreter at: /usr/local/bin/python3.12
+Creating virtual environment at: .venv
+Downloading pygments (1.2MiB)
+Downloading pydantic-core (2.0MiB)
+Downloading uvloop (1.3MiB)
+Downloading cryptography (3.8MiB)
+Downloading anthropic (2.9MiB)
+Downloading pillow (4.6MiB)
+ Downloaded pydantic-core
+ Downloaded uvloop
+ Downloaded pygments
+ Downloaded cryptography
+ Downloaded pillow
+ Downloaded anthropic
+Installed 40 packages in 162ms
+INFO:     Started server process [20598]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8787 (Press CTRL+C to quit)
+INFO:     127.0.0.1:51546 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61785 - "GET /api/auth/options HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/auth/options 200 69ms
+INFO:     127.0.0.1:61951 - "POST /api/auth/register HTTP/1.1" 200 OK
+INFO spotlist.web: POST /api/auth/register 200 93ms
+INFO:     127.0.0.1:61951 - "GET /api/config HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/config 200 88ms
+INFO:     127.0.0.1:61955 - "GET /api/me HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/me 200 50ms
+INFO:     127.0.0.1:61957 - "GET /api/places/cities HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/places/cities 200 44ms
+INFO:     127.0.0.1:61958 - "GET /api/collections HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/collections 200 41ms
+INFO:     127.0.0.1:61956 - "GET /api/places HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/places 200 51ms
+INFO:     127.0.0.1:61959 - "GET /api/links HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/links 200 39ms
+INFO:     127.0.0.1:61960 - "PUT /api/me/share-key HTTP/1.1" 204 No Content
+INFO spotlist.web: PUT /api/me/share-key 204 87ms
+INFO:     127.0.0.1:61955 - "GET /api/imports HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/imports 200 11ms
+INFO:     127.0.0.1:61958 - "GET /api/polls HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/polls 200 12ms
+INFO:     127.0.0.1:61951 - "GET /api/feed HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/feed 200 13ms
+INFO:     127.0.0.1:61956 - "GET /api/friends HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/friends 200 15ms
+INFO:     127.0.0.1:61955 - "POST /api/links HTTP/1.1" 202 Accepted
+INFO spotlist.web: POST /api/links 202 215ms
+INFO:     127.0.0.1:61955 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/links/1 200 85ms
+INFO:     127.0.0.1:61955 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/links/1 200 7ms
+INFO:     127.0.0.1:61955 - "GET /api/links/1 HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/links/1 200 10ms
+INFO:     127.0.0.1:62127 - "GET /api/places/cities HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/places/cities 200 40ms
+INFO:     127.0.0.1:61955 - "GET /api/places HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/places 200 42ms
+INFO:     127.0.0.1:62128 - "GET /api/me HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/me 200 41ms
+INFO:     127.0.0.1:62129 - "GET /api/collections HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/collections 200 45ms
+INFO:     127.0.0.1:62129 - "GET /api/me HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/me 200 313ms
+INFO:     127.0.0.1:62128 - "GET /api/places HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/places 200 378ms
+INFO:     127.0.0.1:61955 - "GET /api/places/cities HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/places/cities 200 421ms
+INFO:     127.0.0.1:61955 - "GET /api/polls HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/polls 200 347ms
+INFO:     127.0.0.1:61955 - "POST /api/collections HTTP/1.1" 201 Created
+INFO spotlist.web: POST /api/collections 201 170ms
+INFO:     127.0.0.1:61955 - "GET /api/collections HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/collections 200 8ms
+INFO:     127.0.0.1:61955 - "GET /api/collections/2 HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/collections/2 200 16ms
+INFO:     127.0.0.1:61955 - "GET /api/collections HTTP/1.1" 200 OK
+INFO spotlist.web: GET /api/collections 200 72ms
+INFO:     127.0.0.1:61955 - "DELETE /api/me HTTP/1.1" 204 No Content
+INFO spotlist.web: DELETE /api/me 204 128ms

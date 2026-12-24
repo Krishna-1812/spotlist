@@ -491,6 +491,46 @@ String initialOf(String name) {
   return t.isEmpty ? '?' : t.characters.first.toUpperCase();
 }
 
+/// A list planned as a trip: how many days, when it starts, and which places are on which day, in order.
+class TripPlan {
+  final int days;
+  final DateTime? start;
+  final int
+  rev; // goes up with every change, so two people can't quietly undo each other
+  final List<List<int>> stops; // place ids, one list per day
+  const TripPlan({
+    required this.days,
+    this.start,
+    this.rev = 0,
+    this.stops = const [],
+  });
+
+  /// From a list as the server sends it: the days sit on the places themselves.
+  static TripPlan? of(Map<String, dynamic> list) {
+    final j = list['plan'];
+    if (j is! Map) return null;
+    final days = (j['days'] as int?) ?? 1;
+    final on = [
+      for (final p in ((list['items'] as List?) ?? []).cast<Map>())
+        if (p['day'] is int) p,
+    ]..sort((a, b) => (a['pos'] as int).compareTo(b['pos'] as int));
+    return TripPlan(
+      days: days,
+      start: DateTime.tryParse(_s(j['start'])),
+      rev: (j['rev'] as int?) ?? 0,
+      stops: [
+        for (var d = 1; d <= days; d++)
+          [
+            for (final p in on)
+              if (p['day'] == d) p['id'] as int,
+          ],
+      ],
+    );
+  }
+
+  int get planned => stops.fold(0, (a, d) => a + d.length);
+}
+
 class Collection {
   final int id;
   final String title, emoji, role, inviteCode;
@@ -501,6 +541,7 @@ class Collection {
   final List<Member> members;
   final List<String> cities;
   final List<Place> items;
+  final TripPlan? plan;
 
   Collection({
     required this.id,
@@ -517,6 +558,7 @@ class Collection {
     this.members = const [],
     this.cities = const [],
     this.items = const [],
+    this.plan,
   });
 
   factory Collection.fromJson(Map<String, dynamic> j) => Collection(
@@ -537,6 +579,7 @@ class Collection {
         .toList(),
     cities: ((j['cities'] as List?) ?? []).map(_s).toList(),
     items: ((j['items'] as List?) ?? []).map((e) => Place.fromJson(e)).toList(),
+    plan: TripPlan.of(j),
   );
 
   Collection withItems(List<Place> items) => Collection(
@@ -554,6 +597,7 @@ class Collection {
     members: members,
     cities: cities,
     items: items,
+    plan: plan,
   );
 
   bool get isOwner => role == 'owner';

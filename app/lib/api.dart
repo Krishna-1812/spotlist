@@ -443,6 +443,32 @@ class Api {
       },
     ),
   );
+
+  /// Plans a list as a trip, or changes its plan. [rev] is the plan this one was made from: if somebody else changed
+  /// it meanwhile, the server says so (409) instead of losing their change.
+  Future<Collection> savePlan(
+    int id, {
+    required int days,
+    DateTime? start,
+    required List<List<int>> stops,
+    int? rev,
+  }) async => Collection.fromJson(
+    await _send(
+      'PUT',
+      '/api/collections/$id/plan',
+      body: {
+        'days': days,
+        'start': start?.toIso8601String().substring(0, 10),
+        'stops': [
+          for (final (i, day) in stops.indexed)
+            for (final p in day) {'place_id': p, 'day': i + 1},
+        ],
+        'rev': ?rev,
+      },
+    ),
+  );
+  Future<Collection> clearPlan(int id) async =>
+      Collection.fromJson(await _send('DELETE', '/api/collections/$id/plan'));
   Future<void> deleteCollection(int id) =>
       _send('DELETE', '/api/collections/$id');
   Future<int> addToCollection(int id, List<int> placeIds) async =>

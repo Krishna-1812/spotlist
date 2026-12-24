@@ -1,22 +1,24 @@
 import UIKit
 import UniformTypeIdentifiers
 
-/// "Spotlist" in the iPhone share sheet: saves the shared link to the user's Spotlist and closes, so they stay in the
-/// app they were in (Instagram, say) and carry on.
+/// "Spotlist" in the iPhone share sheet: a tick over the app you're in (Instagram, say) that saves the shared link and
+/// goes away about a second later. It never opens Spotlist by itself. (iOS always shows a share extension on a sheet
+/// of its own, at full height: neither detents, preferredContentSize nor SLComposeServiceViewController change that.)
 ///
-/// A free Apple ID can't use App Groups, so the extension can't read the app's sign-in. It keeps a random key of its
-/// own instead, which the server lets add links to one account and do nothing else (POST /api/share). The first
-/// time, and after signing out, the server doesn't know the key, so the extension hands the link and the key to the
-/// app: it opens spotlist://share?text=...&key=... (an undocumented route Apple may close, so not relied on alone),
-/// and leaves both on the clipboard under private markers that expire in an hour (ShareInbox in AppDelegate.swift,
-/// lib/share_inbox.dart). The app saves the link and gives the key to the server (AppState.adoptShareKey); from then
-/// on a share saves here without opening Spotlist.
+/// It can't read the app's sign-in, so it saves with a key that can add links to one account and do nothing else
+/// (POST /api/share). The app and this extension keep that key in a keychain spot they share (Shared/ShareKey.swift),
+/// and the app gives it to the server whenever someone is signed in. If the server doesn't know the key, nobody is
+/// signed in: the sheet says so and offers a button. Only that button opens Spotlist, with
+/// spotlist://share?text=...&key=... (an undocumented route Apple may close, so not relied on alone). The link also
+/// waits on the clipboard under private markers that expire in an hour (ShareInbox in AppDelegate.swift,
+/// lib/share_inbox.dart), so opening Spotlist by hand offers to save it too.
 @objc(ShareViewController)
 class ShareViewController: UIViewController {
     static let pasteboardType = "app.spotlist.share"
     static let keyPasteboardType = "app.spotlist.share-key"
-    // the app's own colours (lib/theme.dart): brandDeep and mintNight, on paper and midnight
+    // the app's own colours (lib/theme.dart): brandDeep and mintNight, on its page colours
     private static let mint = dynamic(day: 0x087A5F, night: 0x4FD8AE)
+    private static let onMint = dynamic(day: 0xFFFFFF, night: 0x0D0E12)
     private static let page = dynamic(day: 0xF4FAF7, night: 0x0D0E12)
 
     private static func dynamic(day: Int, night: Int) -> UIColor {
@@ -28,73 +30,113 @@ class ShareViewController: UIViewController {
         }
     }
 
-    private var handled = false
     private var finished = false
+    private var shared = ""
+    private let badge = UIView()
     private let status = UILabel()
     private let detail = UILabel()
-    private let spinner = UIActivityIndicatorView(style: .medium)
-    private let tick = UIImageView()
+    private let spinner = UIActivityIndicatorView(style: .large)
+    private let icon = UIImageView()
+    private let open = UIButton(type: .system)
     private let done = UIButton(type: .system)
+    private let buttons = UIStackView()
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = Self.page
         view.tintColor = Self.mint
-        let title = UILabel()
-        title.text = "Spotlist"
-        title.font = .systemFont(ofSize: 22, weight: .bold)
-        title.textColor = Self.mint
-        title.accessibilityTraits = .header
-        status.text = "Saving…"
-        status.font = .preferredFont(forTextStyle: .headline)
-        status.adjustsFontForContentSizeCategory = true
-        status.numberOfLines = 0
-        status.textAlignment = .center
-        detail.font = .preferredFont(forTextStyle: .subheadline)
-        detail.adjustsFontForContentSizeCategory = true
-        detail.textColor = .secondaryLabel
-        detail.numberOfLines = 0
-        detail.textAlignment = .center
-        detail.isHidden = true
-        tick.image = UIImage(
-            systemName: "checkmark.circle.fill",
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: 44, weight: .semibold))
-        tick.tintColor = Self.mint
-        tick.isHidden = true
-        tick.isAccessibilityElement = false
-        done.setTitle("Done", for: .normal)
-        done.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
-        done.isHidden = true
-        done.addTarget(self, action: #selector(finish), for: .touchUpInside)
-        spinner.startAnimating()
-        let stack = UIStackView(arrangedSubviews: [title, spinner, tick, status, detail, done])
-        stack.axis = .vertical
-        stack.alignment = .center
-        stack.spacing = 14
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-            stack.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 32),
-            stack.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -32),
-            done.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
-            done.widthAnchor.constraint(greaterThanOrEqualToConstant: 88),
-        ])
-    }
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        guard !handled else { return }
-        handled = true
+        layOut()
+        // Straight away, not once the sheet has slid in: most links are saved by the time it stops moving.
         collectShared { [weak self] text in
             guard let self = self else { return }
             guard !text.isEmpty else {
-                self.showFallback(title: "Nothing to save", detail: "Share a link to a reel, video, article or place.")
+                self.showProblem(title: "Nothing to save", detail: "Share a link to a reel, video, article or place.")
                 return
             }
+            self.shared = text
             self.save(text)
         }
+    }
+
+    private func layOut() {
+        badge.backgroundColor = Self.mint.withAlphaComponent(0.12)
+        badge.layer.cornerRadius = 42
+        spinner.color = Self.mint
+        spinner.startAnimating()
+        icon.contentMode = .center
+        icon.isHidden = true
+        icon.isAccessibilityElement = false
+        for v in [spinner, icon] as [UIView] {
+            v.translatesAutoresizingMaskIntoConstraints = false
+            badge.addSubview(v)
+            v.centerXAnchor.constraint(equalTo: badge.centerXAnchor).isActive = true
+            v.centerYAnchor.constraint(equalTo: badge.centerYAnchor).isActive = true
+        }
+        status.text = "Saving to Spotlist"
+        status.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: .systemFont(ofSize: 22, weight: .bold))
+        status.adjustsFontForContentSizeCategory = true
+        status.textAlignment = .center
+        status.numberOfLines = 0
+        detail.font = .preferredFont(forTextStyle: .body)
+        detail.adjustsFontForContentSizeCategory = true
+        detail.textColor = .secondaryLabel
+        detail.textAlignment = .center
+        detail.numberOfLines = 0
+        detail.isHidden = true
+        style(open, "Open Spotlist", filled: true, action: #selector(openSpotlist))
+        style(done, "OK", filled: false, action: #selector(finish))
+        buttons.addArrangedSubview(open)
+        buttons.addArrangedSubview(done)
+        buttons.axis = .vertical
+        buttons.spacing = 10
+        buttons.isHidden = true
+        let stack = UIStackView(arrangedSubviews: [badge, status, detail, buttons])
+        stack.axis = .vertical
+        stack.alignment = .center
+        stack.spacing = 10
+        stack.setCustomSpacing(20, after: badge)
+        stack.setCustomSpacing(28, after: detail)
+        // Scrolls only when the largest text sizes need more room than there is.
+        let scroll = UIScrollView()
+        scroll.alwaysBounceVertical = false
+        for v in [stack, scroll] { v.translatesAutoresizingMaskIntoConstraints = false }
+        scroll.addSubview(stack)
+        view.addSubview(scroll)
+        let content = scroll.contentLayoutGuide, frame = scroll.frameLayoutGuide
+        let centred = stack.centerYAnchor.constraint(equalTo: content.centerYAnchor)
+        let fits = content.heightAnchor.constraint(equalTo: frame.heightAnchor)
+        fits.priority = .defaultLow
+        let wide = stack.widthAnchor.constraint(equalTo: frame.widthAnchor, constant: -64)
+        wide.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            content.widthAnchor.constraint(equalTo: frame.widthAnchor),
+            content.heightAnchor.constraint(greaterThanOrEqualTo: frame.heightAnchor),
+            fits, centred, wide,
+            stack.widthAnchor.constraint(lessThanOrEqualToConstant: 380),
+            stack.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            stack.topAnchor.constraint(greaterThanOrEqualTo: content.topAnchor, constant: 24),
+            stack.bottomAnchor.constraint(lessThanOrEqualTo: content.bottomAnchor, constant: -24),
+            badge.widthAnchor.constraint(equalToConstant: 84),
+            badge.heightAnchor.constraint(equalToConstant: 84),
+            buttons.widthAnchor.constraint(equalTo: stack.widthAnchor),
+        ])
+    }
+
+    private func style(_ b: UIButton, _ title: String, filled: Bool, action: Selector) {
+        b.setTitle(title, for: .normal)
+        b.titleLabel?.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: 16, weight: .semibold))
+        b.titleLabel?.adjustsFontForContentSizeCategory = true
+        b.titleLabel?.adjustsFontSizeToFitWidth = true
+        b.setTitleColor(filled ? Self.onMint : Self.mint, for: .normal)
+        b.backgroundColor = filled ? Self.mint : Self.mint.withAlphaComponent(0.12)
+        b.layer.cornerRadius = 14
+        b.layer.cornerCurve = .continuous
+        b.heightAnchor.constraint(greaterThanOrEqualToConstant: 52).isActive = true
+        b.addTarget(self, action: action, for: .touchUpInside)
     }
 
     /// Where the extension sends links: the live server, from Info.plist (SpotlistServer). A build of the app that
@@ -103,17 +145,19 @@ class ShareViewController: UIViewController {
         (Bundle.main.object(forInfoDictionaryKey: "SpotlistServer") as? String).flatMap(URL.init(string:))
     }
 
-    /// The extension's own key, made once and kept in its own settings. 32 random bytes, as hex.
-    static var shareKey: String {
-        let defaults = UserDefaults.standard
-        if let k = defaults.string(forKey: "share_key"), k.count >= 32 { return k }
-        let k = (0..<32).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
-        defaults.set(k, forKey: "share_key")
-        return k
-    }
+    /// The key it shares with the app. Its own settings hold the key from before they shared one, and stand in if the
+    /// keychain can't be used: then the button hands the key to the app.
+    static let shareKey: String = {
+        let own = UserDefaults.standard.string(forKey: "share_key")
+        if let key = ShareKey.readOrMake(seed: own) { return key }
+        if let own = own, own.count >= 32 { return own }
+        let key = ShareKey.random()
+        UserDefaults.standard.set(key, forKey: "share_key")
+        return key
+    }()
 
     private func save(_ text: String) {
-        guard let server = Self.server else { return handOff(text) }
+        guard let server = Self.server else { return showSignIn(text) }
         var req = URLRequest(url: server.appendingPathComponent("api/share"), timeoutInterval: 15)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -128,55 +172,86 @@ class ShareViewController: UIViewController {
                 case 200..<300:
                     self.showSaved(already: body?["already_saved"] as? Bool == true)
                 case 401:
-                    self.handOff(text) // the server doesn't know this key yet
+                    self.showSignIn(text) // the server doesn't know this key: nobody is signed in
                 case 400..<500 where code != 408:
-                    self.showFallback(
+                    self.showProblem(
                         title: "Couldn't save this",
                         detail: body?["detail"] as? String ?? "Spotlist couldn't save that link.")
                 default: // offline, timed out, or the server is down: the app offers to save it next time it opens
                     Self.leaveOnClipboard(text)
-                    self.showFallback(
+                    self.showProblem(
                         title: "Not saved yet",
-                        detail: "Spotlist couldn't reach its server. Open Spotlist in the next hour and it will offer "
-                            + "to save this link.")
+                        detail: "You seem to be offline. Share it again in a moment, or open Spotlist within the hour "
+                            + "and it will offer to save this link.")
                 }
             }
         }.resume()
     }
 
     private func showSaved(already: Bool) {
-        guard !finished, done.isHidden else { return }
-        spinner.stopAnimating()
-        spinner.isHidden = true
+        guard !finished, buttons.isHidden else { return }
         status.text = already ? "Already in Spotlist" : "Saved to Spotlist"
-        tick.isHidden = false
+        show("checkmark")
+        badge.backgroundColor = Self.mint
+        icon.tintColor = Self.onMint
         if !UIAccessibility.isReduceMotionEnabled {
-            tick.transform = CGAffineTransform(scaleX: 0.6, y: 0.6)
+            badge.transform = CGAffineTransform(scaleX: 0.7, y: 0.7)
             UIView.animate(
                 withDuration: 0.35, delay: 0, usingSpringWithDamping: 0.6, initialSpringVelocity: 0.8,
-                options: [], animations: { self.tick.transform = .identity })
+                options: [], animations: { self.badge.transform = .identity })
         }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         UIAccessibility.post(notification: .announcement, argument: status.text)
         // Long enough to see the tick, then back to whatever they were watching.
-        DispatchQueue.main.asyncAfter(deadline: .now() + (UIAccessibility.isVoiceOverRunning ? 2.5 : 1.0)) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + (UIAccessibility.isVoiceOverRunning ? 2.5 : 0.8)) {
             [weak self] in self?.finish()
         }
     }
 
-    /// The server doesn't know this share sheet yet: open Spotlist with the link and the key, as before.
-    private func handOff(_ text: String) {
-        guard let url = Self.appURL(for: text) else {
-            return showFallback(title: "Nothing to save", detail: "Share a link to a reel, video, article or place.")
-        }
-        status.text = "Opening Spotlist…"
+    private func show(_ symbol: String) {
+        spinner.stopAnimating()
+        spinner.isHidden = true
+        icon.image = UIImage(
+            systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 34, weight: .bold))
+        icon.tintColor = Self.mint
+        icon.isHidden = false
+    }
+
+    /// Nobody is signed in to Spotlist on this phone. Say so here, and leave opening it to them.
+    private func showSignIn(_ text: String) {
         Self.leaveOnClipboard(text)
-        let asked = openContainingApp(url) { [weak self] opened in
-            DispatchQueue.main.async { opened ? self?.finish() : self?.showOpenSpotlist() }
+        showProblem(
+            title: "Sign in to Spotlist first",
+            detail: "Open Spotlist once and it saves this link. After that you never have to leave the app you're in.",
+            offerToOpen: true)
+    }
+
+    private func showProblem(title: String, detail text: String, offerToOpen: Bool = false) {
+        guard !finished, buttons.isHidden, icon.isHidden else { return }
+        show(offerToOpen ? "person.fill" : "exclamationmark")
+        status.text = title
+        detail.text = text
+        detail.isHidden = false
+        open.isHidden = !offerToOpen
+        done.setTitle(offerToOpen ? "Not now" : "OK", for: .normal)
+        buttons.isHidden = false
+        UIAccessibility.post(notification: .screenChanged, argument: status)
+    }
+
+    /// The only way this opens Spotlist: someone tapped the button.
+    @objc private func openSpotlist() {
+        guard let url = Self.appURL(for: shared) else { return finish() }
+        open.isEnabled = false
+        let stuck = { [weak self] in
+            guard let self = self, !self.finished else { return }
+            self.detail.text = "Open Spotlist from your Home Screen, and it will offer to save this link."
+            self.open.isHidden = true
         }
-        if !asked { showOpenSpotlist() }
-        // If iOS neither opens the app nor answers, don't leave a spinner up.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in self?.showOpenSpotlist() }
+        let asked = openContainingApp(url) { [weak self] opened in
+            DispatchQueue.main.async { opened ? self?.finish() : stuck() }
+        }
+        if !asked { return stuck() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: stuck) // iOS neither opened it nor answered
     }
 
     static func appURL(for text: String) -> URL? {
@@ -200,24 +275,6 @@ class ShareViewController: UIViewController {
                 UTType.utf8PlainText.identifier: text,
             ]],
             options: [.expirationDate: Date().addingTimeInterval(3600)])
-    }
-
-    private func showOpenSpotlist() {
-        showFallback(
-            title: "Almost there",
-            detail: "Open Spotlist to finish saving this link. After that, sharing saves without leaving the app "
-                + "you're in.")
-    }
-
-    private func showFallback(title: String, detail text: String) {
-        guard !finished, done.isHidden, tick.isHidden else { return }
-        spinner.stopAnimating()
-        spinner.isHidden = true
-        status.text = title
-        detail.text = text
-        detail.isHidden = false
-        done.isHidden = false
-        UIAccessibility.post(notification: .screenChanged, argument: status)
     }
 
     @objc private func finish() {

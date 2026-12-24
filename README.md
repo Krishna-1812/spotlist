@@ -101,7 +101,7 @@ needs reinstalling the same way. Friends' iPhones need the $99/year Apple Develo
 1. Xcode > Settings > Accounts: add your Apple ID.
 2. Open `app/ios/Runner.xcworkspace`. For both the Runner and ShareExtension targets, Signing & Capabilities: tick
    "Automatically manage signing" and pick your "(Personal Team)". If Xcode says the bundle ID is taken, change
-   `app.spotlist.spotlist` to something of your own on both (keep `.ShareExtension` on the extension's).
+   `com.krishna.spotlist` to something of your own on both (keep `.ShareExtension` on the extension's).
 3. Plug in the iPhone, trust the Mac, and turn on Developer Mode (Settings > Privacy & Security).
 4. Build and install:
 

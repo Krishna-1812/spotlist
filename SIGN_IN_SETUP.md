@@ -24,7 +24,7 @@ Create the project, then:
 | Type | What to enter |
 |---|---|
 | Web application | Name: Spotlist server. No origins or redirect URIs needed. |
-| iOS | Bundle ID: `app.spotlist.spotlist` |
+| iOS | Bundle ID: `com.krishna.spotlist` (Android keeps the older `app.spotlist.spotlist`) |
 | Android | Package: `app.spotlist.spotlist`, SHA-1: `B8:AF:99:F2:1E:37:B3:3A:2A:0C:0A:3D:DD:5E:3A:21:BF:91:71:53` |
 
 Make a second Android client with the debug SHA-1 if you want Google to work on

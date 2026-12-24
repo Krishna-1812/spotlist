@@ -51,8 +51,13 @@ Future<void> openUrl(
   if (!ok && context.mounted) toast(context, "Couldn't open that link");
 }
 
-/// Opens the place in Google Maps (app if installed, else web).
+/// Opens the place in Google Maps (app if installed, else web). A place someone pinned themself is on no map under
+/// its name, so that one opens by its spot.
 String mapsLinkFor(Place p) {
+  if (p.hasLocation &&
+      (p.provider == 'own' || p.address.isEmpty && p.city.isEmpty)) {
+    return 'https://www.google.com/maps/search/?api=1&query=${p.lat}%2C${p.lng}';
+  }
   final where = p.address.isNotEmpty ? p.address : p.where;
   return 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent('${p.name}, $where')}';
 }

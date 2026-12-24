@@ -18,6 +18,7 @@ import 'package:spotlist/haptics.dart';
 import 'package:spotlist/map_tiles.dart';
 import 'package:spotlist/models.dart';
 import 'package:spotlist/offline.dart';
+import 'package:spotlist/plan.dart';
 import 'package:spotlist/screens/account.dart';
 import 'package:spotlist/screens/add_link.dart';
 import 'package:spotlist/screens/ask.dart';
@@ -28,6 +29,7 @@ import 'package:spotlist/screens/home.dart';
 import 'package:spotlist/screens/import.dart';
 import 'package:spotlist/screens/onboarding.dart';
 import 'package:spotlist/screens/place_sheet.dart';
+import 'package:spotlist/screens/plan.dart';
 import 'package:spotlist/screens/rate.dart';
 import 'package:spotlist/screens/safety.dart';
 import 'package:spotlist/screens/search.dart';
@@ -124,6 +126,40 @@ void main() {
       },
     ],
   };
+  // the same list as a trip: starting the day after tomorrow, and one without dates and with days still free
+  final soon = DateTime.now().add(const Duration(days: 2));
+  final trip = {
+    'days': 3,
+    'start': soon.toIso8601String().substring(0, 10),
+    'rev': 4,
+  };
+  Map<String, dynamic> planned(int id, Object plan, List<int?> days) {
+    final list = _demo['/api/collections/2'] as Map<String, dynamic>;
+    final items = (list['items'] as List).cast<Map<String, dynamic>>();
+    return {
+      ...list,
+      'id': id,
+      'plan': plan,
+      'items': [
+        for (final (i, p) in items.indexed)
+          {
+            ...p,
+            if (days[i] != null) ...{'day': days[i], 'pos': i},
+          },
+      ],
+    };
+  }
+
+  _demo['/api/collections/97'] = planned(97, trip, [1, 1, 1, 1, 2, null]);
+  _demo['/api/collections/96'] = planned(96, {
+    'days': 12,
+    'start': null,
+    'rev': 1,
+  }, List.filled(6, null));
+  _demo['/api/collections'] = [
+    for (final l in (_demo['/api/collections'] as List).cast<Map>())
+      l['id'] == 2 ? {...l, 'plan': trip} : l,
+  ];
   _demo['/api/blocks'] = [
     {'id': 7, 'display_name': 'Bartholomew Featherstonehaugh', 'username': 'b'},
     {'id': 8, 'display_name': 'Zo', 'username': ''},
@@ -171,6 +207,27 @@ void main() {
     'password': () => _Opens((c) => showPasswordSheet(c)),
     'keep it safe': () => _Opens((c) => showSecureSheet(c)),
     'a shared list': () => const CollectionScreen(id: 99),
+    'a plan': () => const PlanScreen(id: 97),
+    'an open plan': () => const PlanScreen(id: 96),
+    'planning a trip': () => _Opens((c) => showTripSetup(c, places: 17)),
+    'changing the dates': () => _Opens(
+      (c) => showTripSetup(
+        c,
+        places: 3,
+        now: TripPlan(days: 5, start: DateTime(2027, 9, 22)),
+      ),
+    ),
+    'a long route': () => _Opens((c) {
+      final all = c.read<AppState>().places.where((p) => p.hasLocation);
+      showModalBottomSheet(
+        context: c,
+        isScrollControlled: true,
+        builder: (_) => RouteSheet(
+          parts: routeParts(all.take(25).toList()),
+          apple: true,
+        ),
+      );
+    }),
     'ground rules': () => const TermsGate(),
     'on hold': () => const SuspendedScreen(),
     'blocked people': () => const BlockedScreen(),

@@ -13,6 +13,7 @@ import '../haptics.dart';
 import '../map_pins.dart';
 import '../map_tiles.dart';
 import '../models.dart';
+import '../plan.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../ui.dart';
@@ -24,6 +25,7 @@ import 'collections.dart';
 import 'friends.dart';
 import 'import.dart';
 import 'place_sheet.dart';
+import 'plan.dart';
 import 'search.dart';
 import 'settings.dart';
 import 'vote.dart';
@@ -914,6 +916,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       return [SliverToBoxAdapter(child: _FirstSave(onAdd: _openAddLink))];
     }
     return [
+      // on the trip, or about to go: the plan is one tap away
+      if (nextTrip(s.collections, DateTime.now(), within: 3) case final t?)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
+            child: TripTicket(list: t, onTap: () => _openTrip(t)),
+          ),
+        ),
       if (s.showPasswordNudge)
         const SliverToBoxAdapter(child: _PasswordNudge()),
       SliverToBoxAdapter(
@@ -1087,6 +1097,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _fitTo(s.places.where((p) => p.city == city).toList());
   }
 
+  void _openTrip(Collection list) {
+    Haptics.tap();
+    openPlan(context, list).then((_) {
+      if (mounted) {
+        context.read<AppState>().refreshCollections().catchError((_) {});
+      }
+    });
+  }
+
   List<Widget> _listsTab(AppState s) {
     void open(Collection c) => Navigator.push(
       context,
@@ -1127,6 +1146,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           ),
         ),
       ),
+      if (nextTrip(s.collections, DateTime.now(), within: 366) case final t?)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: TripTicket(list: t, onTap: () => _openTrip(t)),
+          ),
+        ),
       if (s.places.length >= 2)
         SliverToBoxAdapter(
           child: Padding(

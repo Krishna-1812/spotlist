@@ -178,6 +178,51 @@ List<List<Place>> spreadOverDays(List<Place> places, int days) {
 /// A first guess at how long a trip is: about five places a day.
 int daysFor(int places) => (places / 5).ceil().clamp(1, 7);
 
+/// Where [p] fits into a day with the least going out of the way: its spot in the order, and how much further it makes
+/// the day (metres in a straight line).
+(int, double) slotFor(List<Place> day, Place p) {
+  if (!p.hasLocation || day.isEmpty) return (day.length, 0);
+  double d(Place a, Place b) => metresApart(a, b) ?? 0;
+  var best = day.length, least = d(day.last, p);
+  // before everything else, unless the day starts from where they're staying
+  if (day.first.type != 'accommodation' && d(p, day.first) < least) {
+    best = 0;
+    least = d(p, day.first);
+  }
+  for (var i = 1; i < day.length; i++) {
+    final detour = d(day[i - 1], p) + d(p, day[i]) - d(day[i - 1], day[i]);
+    if (detour < least) {
+      best = i;
+      least = detour;
+    }
+  }
+  return (best, least);
+}
+
+/// Puts [more] onto the days they suit: next to what is close by, or on a free day when nothing is.
+List<List<Place>> fitIn(List<List<Place>> days, List<Place> more) {
+  final out = [
+    for (final d in days) [...d],
+  ];
+  for (final p in more) {
+    if (!p.hasLocation) continue;
+    var day = -1, at = 0;
+    var least = double.infinity;
+    for (final (i, d) in out.indexed) {
+      final (slot, far) = d.isEmpty ? (0, 5000.0) : slotFor(d, p);
+      // a full day counts as further away, so one day doesn't take everything
+      final cost = far + 150 * d.length;
+      if (cost < least) {
+        least = cost;
+        day = i;
+        at = slot;
+      }
+    }
+    if (day >= 0) out[day].insert(at, p);
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------ dates
 /// Days counted on the calendar, not by the clock, so a clock change never makes a day too many or too few.
 int daysBetween(DateTime from, DateTime to) => DateTime.utc(

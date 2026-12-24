@@ -123,6 +123,44 @@ void main() {
     });
   });
 
+  group('one more place', () {
+    final day = [_p(1, 12.90, 77.6), _p(2, 12.92, 77.6), _p(3, 12.96, 77.6)];
+    test('goes where it is least out of the way', () {
+      expect(slotFor(day, _p(9, 12.94, 77.6)).$1, 2);
+      expect(slotFor(day, _p(9, 12.89, 77.6)).$1, 0);
+      expect(slotFor(day, _p(9, 12.97, 77.6)).$1, 3);
+      expect(slotFor([], _p(9, 12.97, 77.6)), (0, 0));
+      expect(slotFor(day, _p(9, null, null)).$1, 3);
+    });
+
+    test('never goes before the hotel', () {
+      final stay = [_p(1, 12.90, 77.6, type: 'accommodation'), day[1]];
+      expect(slotFor(stay, _p(9, 12.89, 77.6)).$1, isNot(0));
+    });
+
+    test('lands on the day that is nearby, or a free one', () {
+      final days = [
+        day,
+        [_p(4, 13.4, 77.6)],
+        <Place>[],
+      ];
+      final got = fitIn(days, [
+        _p(9, 13.41, 77.6),
+        _p(10, 15.0, 74.0), // nowhere near anything
+        _p(11, null, null),
+      ]);
+      expect(
+        [for (final d in got) _ids(d)],
+        [
+          [1, 2, 3],
+          [4, 9],
+          [10],
+        ],
+      );
+      expect(days[1], hasLength(1)); // the old plan is untouched, for Undo
+    });
+  });
+
   test('distances say how sure they are', () {
     expect(legLabel(20), 'Next door');
     expect(legLabel(400), 'About 7 min on foot'); // 520 m of street

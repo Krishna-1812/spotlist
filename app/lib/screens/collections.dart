@@ -15,6 +15,7 @@ import '../ui.dart';
 import '../widgets.dart';
 import 'friends.dart' show Avatar;
 import 'place_sheet.dart';
+import 'plan.dart';
 import 'safety.dart';
 import 'vote.dart';
 
@@ -489,22 +490,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
     }
   }
 
-  void _invite(Collection col) {
-    Haptics.tap();
-    final s = context.read<AppState>();
-    // iOS anchors the share sheet to a point; without one newer versions can drop it
-    final box = context.findRenderObject() as RenderBox?;
-    SharePlus.instance.share(
-      ShareParams(
-        sharePositionOrigin: box == null
-            ? null
-            : Rect.fromLTWH(box.size.width / 2 - 22, 120, 44, 44),
-        // the link opens a page whose preview card shows the list (see /i/<code>)
-        text:
-            'Join my list "${col.title}" ${col.displayEmoji} on Spotlist\n${s.api.inviteUrl(col.inviteCode)}',
-      ),
-    );
-  }
+  void _invite(Collection col) => inviteToList(context, col);
 
   /// Takes a place out of the list at once, with a moment to put it back.
   Future<void> _takeOut(Collection col, Place p) async {
@@ -534,6 +520,14 @@ class _CollectionScreenState extends State<CollectionScreen> {
         },
       );
     }
+    s.refreshCollections().catchError((_) {});
+    if (mounted) _load();
+  }
+
+  Future<void> _plan(Collection col) async {
+    Haptics.tap();
+    final s = context.read<AppState>();
+    await openPlan(context, col);
     s.refreshCollections().catchError((_) {});
     if (mounted) _load();
   }
@@ -1004,6 +998,13 @@ class _CollectionScreenState extends State<CollectionScreen> {
                   ],
                 ),
               ),
+              if (col.plan != null || col.items.length > 1)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: col.plan == null
+                      ? _PlanCard(onTap: () => _plan(col))
+                      : TripTicket(list: col, onTap: () => _plan(col)),
+                ),
               if (col.items.any((p) => p.hasLocation))
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
@@ -1071,6 +1072,67 @@ class _CollectionScreenState extends State<CollectionScreen> {
     return others.length <= 3
         ? others.join(', ')
         : '${others.take(2).join(', ')} and ${others.length - 2} more';
+  }
+}
+
+/// The way into planning: what it does, in a line.
+class _PlanCard extends StatelessWidget {
+  final VoidCallback onTap;
+  const _PlanCard({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Pressable(
+      onTap: onTap,
+      scale: 0.98,
+      label: 'Plan the days',
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 13, 12, 13),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: theme.colorScheme.outlineVariant),
+        ),
+        child: Row(
+          children: [
+            Stamp(
+              size: 44,
+              tilt: -5,
+              color: actionColor(context),
+              child: Icon(
+                Icons.route_rounded,
+                size: 22,
+                color: inkOn(actionColor(context)),
+              ),
+            ),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Plan the days',
+                    style: display(17, weight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Nearby places, same day',
+                    style: TextStyle(
+                      color: theme.hintColor,
+                      fontSize: 13.5,
+                      height: 1.3,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: theme.hintColor),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -1393,6 +1455,25 @@ class _PeopleSheetState extends State<_PeopleSheet> {
       ),
     );
   }
+}
+
+/// Sends a list's invite link. It opens a page with every place on it, day by day once the list is planned, and
+/// whoever has Spotlist can join from there.
+void inviteToList(BuildContext context, Collection col) {
+  Haptics.tap();
+  final s = context.read<AppState>();
+  // iOS anchors the share sheet to a point; without one newer versions can drop it
+  final box = context.findRenderObject() as RenderBox?;
+  SharePlus.instance.share(
+    ShareParams(
+      sharePositionOrigin: box == null
+          ? null
+          : Rect.fromLTWH(box.size.width / 2 - 22, 120, 44, 44),
+      // the link opens a page whose preview card shows the list (see /i/<code>)
+      text:
+          '${col.plan == null ? 'Join my list "${col.title}"' : 'The plan for "${col.title}"'} ${col.displayEmoji} on Spotlist\n${s.api.inviteUrl(col.inviteCode)}',
+    ),
+  );
 }
 
 /// Join a friend's list with the code from their invite.

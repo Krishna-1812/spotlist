@@ -177,7 +177,7 @@ flow; the test fakes the share plugin and location there.
 ## 6. What is built (all live unless marked)
 
 **Version 1.4.0 (8), 2026-12-24: what the best rival apps have and people ask for. Server live since 2026-12-24 11:53 IST
-(rehearsed on test data, back to the old version too); the app isn't on any phone yet and nothing is pushed.**
+(rehearsed on test data, back to the old version too); the app is on the owner's iPhone since the same day (expires 2026-12-30). Not pushed yet.**
 - Trips: a list can be planned over days (`plans.py`, `lib/plan.dart`, `lib/screens/plan.dart`): day chips, numbered stops
   joined on a map, drag to reorder, walking time between stops (a guess from the straight line, not a real route), "Best
   order" with Undo, dates, and "Open route" in Google Maps (9 stops between at most) or Apple Maps. `rev` on a plan stops

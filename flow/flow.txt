@@ -1,0 +1,238 @@
+Resolving dependencies...
+Downloading packages...
+  archive 4.7.1 (4.8.3 available)
+  cross_file 0.3.5+5 (0.4.1 available)
+  dbus 0.7.15 (0.8.1 available)
+  file_picker 11.0.3 (13.6.3 available)
+  flutter_map_maplibre 0.1.0 (0.2.0 available)
+  geolocator 14.0.2 (14.2.0 available)
+  geolocator_android 5.3.0 (5.3.1 available)
+  geolocator_linux 0.2.4 (0.3.0 available)
+  geolocator_windows 0.2.5 (0.3.1 available)
+  gsettings 0.2.8 (0.2.9 available)
+  image_picker_android 0.8.13+25 (0.8.13+26 available)
+  jni 1.2.1 (1.3.0 available)
+  jni_flutter 1.1.0 (1.1.1 available)
+  jni_util 1.0.0 (1.0.1 available)
+  latlong2 0.9.1 (0.10.1 available)
+  maplibre 0.4.1 (0.5.0 available)
+  maplibre_native 0.4.1 (0.5.0 available)
+  maplibre_native_ffi 0.202611.0 (0.202612.5 available)
+  maplibre_platform_interface 0.4.1 (0.5.0 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  mgrs_dart 2.0.0 (3.0.0 available)
+  package_info_plus 9.0.1 (10.2.2 available)
+  package_info_plus_platform_interface 3.2.1 (4.1.0 available)
+  path_provider 2.1.6 (2.1.7 available)
+  path_provider_android 2.3.1 (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+  petitparser 7.3.0 (7.4.0 available)
+  proj4dart 2.1.0 (3.0.1 available)
+  share_plus 11.1.0 (13.3.1 available)
+  share_plus_platform_interface 6.1.0 (7.2.0 available)
+  test_api 0.7.14 (0.7.16 available)
+  unicode 0.3.1 (1.1.9 available)
+  url_launcher_android 6.3.35 (6.3.36 available)
+  vector_math 2.4.3 (2.4.4 available)
+  win32 5.15.0 (6.4.0 available)
+  xml 7.2.0 (7.4.0 available)
+Got dependencies!
+38 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Installing build/app/outputs/flutter-apk/app-debug.apk...           5.8s
+Error: ADB exited with exit code 1
+Performing Streamed Install
+
+adb: failed to install build/app/outputs/flutter-apk/app-debug.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package app.spotlist.spotlist signatures do not match newer version; ignoring!]
+Uninstalling old version...
+Installing build/app/outputs/flutter-apk/app-debug.apk...           3.5s
+I/flutter ( 4317): The Dart VM service is listening on http://127.0.0.1:44959/w-RDFOY14Ak=/
+D/FlutterGeolocator( 4317): Attaching Geolocator to activity
+D/FlutterRenderer( 4317): Width is zero. 0,0
+D/FlutterRenderer( 4317): Width is zero. 0,0
+D/FlutterJNI( 4317): Sending viewport metrics to the engine.
+D/FlutterGeolocator( 4317): Creating service.
+D/FlutterGeolocator( 4317): Binding to location service.
+D/FlutterGeolocator( 4317): Geolocator foreground service connected
+D/FlutterGeolocator( 4317): Initializing Geolocator services
+D/FlutterGeolocator( 4317): Flutter engine connected. Connected engine count 1
+D/FlutterJNI( 4317): Sending viewport metrics to the engine.
+I/otlist.spotlist( 4317): Compiler allocated 5174KB to compile void android.view.ViewRootImpl.performTraversals()
+I/TextToSpeech( 4317): Connected to TTS engine
+I/TextToSpeech( 4317): Setting up the connection to TTS engine...
+I/Choreographer( 4317): Skipped 98 frames!  The application may be doing too much work on its main thread.
+D/ProfileInstaller( 4317): Installing profile for app.spotlist.spotlist
+VMServiceFlutterDriver: Connecting to Flutter application at http://127.0.0.1:44835/fPBQnQPkJoY=/
+VMServiceFlutterDriver: Isolate found with number: 4316651386599599
+VMServiceFlutterDriver: Isolate 4316651386599599 is runnable.
+VMServiceFlutterDriver: Isolate is paused at start.
+VMServiceFlutterDriver: Attempting to resume isolate
+I/flutter ( 4317): 00:00 +0: a new person can sign up, save a place, make a list and delete their account
+VMServiceFlutterDriver: Connected to Flutter application.
+I/Choreographer( 4317): Skipped 35 frames!  The application may be doing too much work on its main thread.
+I/otlist.spotlist( 4317): Background concurrent mark compact GC freed 7315KB AllocSpace bytes, 3(60KB) LOS objects, 49% free, 2956KB/5912KB, paused 72us,5.159ms total 46.783ms
+W/otlist.spotlist( 4317): ApkAssets: Deleting an ApkAssets object '<empty> and /product/app/GoogleTTS/GoogleTTS.apk' with 1 weak references
+I/Choreographer( 4317): Skipped 85 frames!  The application may be doing too much work on its main thread.
+I/HWUI    ( 4317): Davey! duration=1667ms; Flags=1, FrameTimelineVsyncId=9160, IntendedVsync=121528759125, Vsync=122945425735, InputEventId=0, HandleInputStart=122951518959, AnimationStart=122951520662, PerformTraversalsStart=122951521233, DrawStart=122958662433, FrameDeadline=121545425791, FrameInterval=122947963834, FrameStartTime=16666666, SyncQueued=122959456828, SyncStart=122959899059, IssueDrawCommandsStart=122960688144, SwapBuffers=123001272447, FrameCompleted=123197145343, DequeueBufferDuration=6499517, QueueBufferDuration=1250847, GpuCompleted=123197145343, SwapBuffersCompleted=123191736524, DisplayPresentTime=72904454231359566, CommandSubmissionCompleted=123001272447, 
+VMServiceFlutterDriver: request_data message is taking a long time to complete...
+D/EGL_emulation( 4317): app_time_stats: avg=1008.88ms min=32.91ms max=4141.92ms count=6
+D/EGL_emulation( 4317): app_time_stats: avg=86.03ms min=52.29ms max=107.28ms count=11
+D/EGL_emulation( 4317): app_time_stats: avg=101.44ms min=68.77ms max=172.94ms count=10
+D/EGL_emulation( 4317): app_time_stats: avg=131.01ms min=78.50ms max=165.35ms count=8
+I/otlist.spotlist( 4317): NativeAlloc concurrent mark compact GC freed 537KB AllocSpace bytes, 4(208KB) LOS objects, 49% free, 3000KB/6001KB, paused 1.458ms,12.047ms total 129.058ms
+D/EGL_emulation( 4317): app_time_stats: avg=242.54ms min=55.21ms max=1063.29ms count=9
+D/EGL_emulation( 4317): app_time_stats: avg=69.18ms min=51.34ms max=119.92ms count=15
+D/EGL_emulation( 4317): app_time_stats: avg=90.79ms min=57.24ms max=166.55ms count=12
+D/EGL_emulation( 4317): app_time_stats: avg=4718.05ms min=376.33ms max=8706.67ms count=3
+D/EGL_emulation( 4317): app_time_stats: avg=130.66ms min=69.57ms max=585.19ms count=12
+D/EGL_emulation( 4317): app_time_stats: avg=349.56ms min=71.28ms max=2010.18ms count=8
+D/EGL_emulation( 4317): app_time_stats: avg=130.10ms min=92.64ms max=317.94ms count=8
+D/EGL_emulation( 4317): app_time_stats: avg=93.53ms min=82.70ms max=105.02ms count=11
+D/EGL_emulation( 4317): app_time_stats: avg=102.54ms min=90.90ms max=132.35ms count=10
+D/EGL_emulation( 4317): app_time_stats: avg=6763.60ms min=6763.60ms max=6763.60ms count=1
+I/otlist.spotlist( 4317): NativeAlloc concurrent mark compact GC freed 308KB AllocSpace bytes, 16(2300KB) LOS objects, 49% free, 3020KB/6041KB, paused 140us,4.747ms total 275.661ms
+D/EGL_emulation( 4317): app_time_stats: avg=153.69ms min=92.83ms max=446.88ms count=7
+I/ImeTracker( 4317): app.spotlist.spotlist:b63b924a: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
+I/ImeTracker( 4317): app.spotlist.spotlist:b63b924a: onFailed at PHASE_CLIENT_VIEW_SERVED
+W/InputMethodManager( 4317): Ignoring showSoftInput() as view=io.flutter.embedding.android.FlutterView{d14e5fd VFE...... .F....ID 0,0-1080,2400 #1} is not served.
+I/ImeTracker( 4317): app.spotlist.spotlist:2b294ef5: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
+I/ImeTracker( 4317): app.spotlist.spotlist:2b294ef5: onFailed at PHASE_CLIENT_VIEW_SERVED
+W/InputMethodManager( 4317): Ignoring showSoftInput() as view=io.flutter.embedding.android.FlutterView{d14e5fd VFE...... .F....ID 0,0-1080,2400 #1} is not served.
+I/AssistStructure( 4317): Flattened final assist data: 488 bytes, containing 1 windows, 3 views
+D/EGL_emulation( 4317): app_time_stats: avg=1929.58ms min=1929.58ms max=1929.58ms count=1
+D/EGL_emulation( 4317): app_time_stats: avg=183.53ms min=99.05ms max=334.13ms count=6
+D/EGL_emulation( 4317): app_time_stats: avg=115.24ms min=96.57ms max=150.38ms count=9
+I/ImeTracker( 4317): app.spotlist.spotlist:ae26021d: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
+I/ImeTracker( 4317): app.spotlist.spotlist:ae26021d: onFailed at PHASE_CLIENT_VIEW_SERVED
+W/InputMethodManager( 4317): Ignoring showSoftInput() as view=io.flutter.embedding.android.FlutterView{d14e5fd VFE...... .F...... 0,0-1080,2400 #1 aid=1073741824} is not served.
+D/EGL_emulation( 4317): app_time_stats: avg=106.85ms min=98.90ms max=122.87ms count=10
+D/EGL_emulation( 4317): app_time_stats: avg=2493.49ms min=2493.49ms max=2493.49ms count=1
+I/otlist.spotlist( 4317): Background concurrent mark compact GC freed 340KB AllocSpace bytes, 17(3244KB) LOS objects, 49% free, 3556KB/7113KB, paused 54us,5.260ms total 27.190ms
+W/otlist.spotlist( 4317): ApkAssets: Deleting an ApkAssets object '<empty> and /product/app/talkback/talkback.apk' with 1 weak references
+W/otlist.spotlist( 4317): ApkAssets: Deleting an ApkAssets object '/vendor/overlay/EmulatorTalkBackOverlay/EmulatorTalkBackOverlay.apk' with 1 weak references
+D/EGL_emulation( 4317): app_time_stats: avg=181.01ms min=109.15ms max=421.95ms count=6
+D/EGL_emulation( 4317): app_time_stats: avg=110.53ms min=91.92ms max=128.92ms count=10
+D/EGL_emulation( 4317): app_time_stats: avg=110.10ms min=99.08ms max=120.87ms count=10
+D/EGL_emulation( 4317): app_time_stats: avg=116.07ms min=97.22ms max=139.27ms count=9
+D/EGL_emulation( 4317): app_time_stats: avg=108.95ms min=99.91ms max=117.78ms count=10
+D/EGL_emulation( 4317): app_time_stats: avg=115.32ms min=97.94ms max=140.63ms count=9
+W/WindowOnBackDispatcher( 4317): sendCancelIfRunning: isInProgress=false callback=io.flutter.embedding.android.FlutterActivity$1@d792f2c
+I/ImeTracker( 4317): app.spotlist.spotlist:73599e23: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT fromUser false
+I/ImeTracker( 4317): app.spotlist.spotlist:73599e23: onFailed at PHASE_CLIENT_VIEW_SERVED
+D/EGL_emulation( 4317): app_time_stats: avg=539.20ms min=350.10ms max=728.29ms count=2
+I/MapLibreNative( 4317): [INFO] {otlist.spotlist}[General]: GPU Identifier: Android Emulator OpenGL ES Translator (Google SwiftShader)
+D/TrafficStats( 4317): tagSocket(197) with statsTag=0xffffffff, statsUid=-1
+D/EGL_emulation( 4317): app_time_stats: avg=203.09ms min=113.31ms max=329.72ms count=5
+D/EGL_emulation( 4317): app_time_stats: avg=176.73ms min=110.84ms max=438.19ms count=6
+D/EGL_emulation( 4317): app_time_stats: avg=125.68ms min=108.16ms max=157.33ms count=9
+D/EGL_emulation( 4317): app_time_stats: avg=1253.78ms min=480.04ms max=1824.29ms count=3
+D/TrafficStats( 4317): tagSocket(209) with statsTag=0xffffffff, statsUid=-1
+D/TrafficStats( 4317): tagSocket(202) with statsTag=0xffffffff, statsUid=-1
+D/TrafficStats( 4317): tagSocket(210) with statsTag=0xffffffff, statsUid=-1
+D/EGL_emulation( 4317): app_time_stats: avg=136.77ms min=120.15ms max=151.47ms count=8
+D/EGL_emulation( 4317): app_time_stats: avg=126.12ms min=107.98ms max=155.42ms count=8
+D/EGL_emulation( 4317): app_time_stats: avg=1659.29ms min=1659.29ms max=1659.29ms count=1
+W/otlist.spotlist( 4317): Long monitor contention with owner Thread-24 (4614) at boolean com.android.okhttp.okio.AsyncTimeout.cancelScheduledTimeout(com.android.okhttp.okio.AsyncTimeout)(AsyncTimeout.java:123) waiters=1 in void java.lang.Object.wait(long, int) for 164ms
+D/EGL_emulation( 4317): app_time_stats: avg=125.72ms min=106.77ms max=144.14ms count=9
+D/EGL_emulation( 4317): app_time_stats: avg=1786.24ms min=1786.24ms max=1786.24ms count=1
+D/EGL_emulation( 4317): app_time_stats: avg=125.08ms min=107.15ms max=147.28ms count=9
+D/EGL_emulation( 4317): app_time_stats: avg=141.24ms min=112.73ms max=191.35ms count=8
+D/EGL_emulation( 4317): app_time_stats: avg=15921.98ms min=15921.98ms max=15921.98ms count=1
+D/EGL_emulation( 4317): app_time_stats: avg=2040.73ms min=2040.73ms max=2040.73ms count=1
+D/EGL_emulation( 4317): app_time_stats: avg=529.49ms min=141.32ms max=917.66ms count=2
+D/EGL_emulation( 4317): app_time_stats: avg=405.90ms min=88.68ms max=675.05ms count=3
+D/EGL_emulation( 4317): app_time_stats: avg=159.33ms min=126.34ms max=247.91ms count=7
+D/EGL_emulation( 4317): app_time_stats: avg=70.39ms min=34.07ms max=155.38ms count=15
+I/ImeTracker( 4317): app.spotlist.spotlist:be7bcd34: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
+I/ImeTracker( 4317): app.spotlist.spotlist:be7bcd34: onFailed at PHASE_CLIENT_VIEW_SERVED
+W/InputMethodManager( 4317): Ignoring showSoftInput() as view=io.flutter.embedding.android.FlutterView{d14e5fd VFE...... .F...... 0,0-1080,2400 #1 aid=1073741824} is not served.
+I/ImeTracker( 4317): app.spotlist.spotlist:7110cbfe: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
+I/ImeTracker( 4317): app.spotlist.spotlist:7110cbfe: onFailed at PHASE_CLIENT_VIEW_SERVED
+W/InputMethodManager( 4317): Ignoring showSoftInput() as view=io.flutter.embedding.android.FlutterView{d14e5fd VFE...... .F...... 0,0-1080,2400 #1 aid=1073741824} is not served.
+I/AssistStructure( 4317): Flattened final assist data: 504 bytes, containing 1 windows, 3 views
+D/EGL_emulation( 4317): app_time_stats: avg=4085.34ms min=4085.34ms max=4085.34ms count=1
+D/EGL_emulation( 4317): app_time_stats: avg=85.54ms min=30.84ms max=329.60ms count=14
+I/ImeTracker( 4317): app.spotlist.spotlist:7ab41cde: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT fromUser false
+I/ImeTracker( 4317): app.spotlist.spotlist:7ab41cde: onFailed at PHASE_CLIENT_VIEW_SERVED
+D/EGL_emulation( 4317): app_time_stats: avg=78.20ms min=51.19ms max=198.68ms count=13
+D/EGL_emulation( 4317): app_time_stats: avg=94.58ms min=48.13ms max=302.61ms count=12
+D/EGL_emulation( 4317): app_time_stats: avg=207.06ms min=67.34ms max=608.73ms count=5
+I/otlist.spotlist( 4317): NativeAlloc concurrent mark compact GC freed 889KB AllocSpace bytes, 8(1096KB) LOS objects, 49% free, 3700KB/7401KB, paused 113us,38.316ms total 353.738ms
+W/otlist.spotlist( 4317): ApkAssets: Deleting an ApkAssets object '<empty> and /product/app/talkback/talkback.apk' with 1 weak references
+W/otlist.spotlist( 4317): ApkAssets: Deleting an ApkAssets object '/vendor/overlay/EmulatorTalkBackOverlay/EmulatorTalkBackOverlay.apk' with 1 weak references
+D/EGL_emulation( 4317): app_time_stats: avg=80.75ms min=70.39ms max=96.69ms count=13
+D/EGL_emulation( 4317): app_time_stats: avg=5045.70ms min=5045.70ms max=5045.70ms count=1
+D/EGL_emulation( 4317): app_time_stats: avg=422.19ms min=72.60ms max=2263.23ms count=7
+D/EGL_emulation( 4317): app_time_stats: avg=218.20ms min=72.58ms max=1182.21ms count=8
+D/EGL_emulation( 4317): app_time_stats: avg=4463.38ms min=500.53ms max=8426.23ms count=2
+W/WindowOnBackDispatcher( 4317): sendCancelIfRunning: isInProgress=false callback=io.flutter.embedding.android.FlutterActivity$1@d792f2c
+D/EGL_emulation( 4317): app_time_stats: avg=1072.95ms min=1072.95ms max=1072.95ms count=1
+D/EGL_emulation( 4317): app_time_stats: avg=148.14ms min=70.43ms max=517.67ms count=8
+D/EGL_emulation( 4317): app_time_stats: avg=161.84ms min=143.55ms max=204.53ms count=7
+D/EGL_emulation( 4317): app_time_stats: avg=1086.92ms min=203.90ms max=1969.94ms count=2
+D/EGL_emulation( 4317): app_time_stats: avg=264.03ms min=151.11ms max=544.93ms count=4
+D/EGL_emulation( 4317): app_time_stats: avg=149.95ms min=132.67ms max=168.60ms count=7
+D/EGL_emulation( 4317): app_time_stats: avg=2356.78ms min=2356.78ms max=2356.78ms count=1
+D/EGL_emulation( 4317): app_time_stats: avg=167.25ms min=130.96ms max=221.50ms count=6
+D/EGL_emulation( 4317): app_time_stats: avg=170.64ms min=137.64ms max=257.07ms count=6
+D/EGL_emulation( 4317): app_time_stats: avg=150.96ms min=136.23ms max=166.48ms count=7
+D/EGL_emulation( 4317): app_time_stats: avg=158.63ms min=136.55ms max=193.61ms count=7
+D/EGL_emulation( 4317): app_time_stats: avg=4564.33ms min=4564.33ms max=4564.33ms count=1
+D/EGL_emulation( 4317): app_time_stats: avg=167.02ms min=143.09ms max=256.97ms count=7
+D/EGL_emulation( 4317): app_time_stats: avg=159.34ms min=145.64ms max=179.11ms count=7
+D/EGL_emulation( 4317): app_time_stats: avg=158.50ms min=151.09ms max=176.46ms count=7
+D/EGL_emulation( 4317): app_time_stats: avg=150.48ms min=134.03ms max=161.38ms count=7
+D/EGL_emulation( 4317): app_time_stats: avg=14806.42ms min=14806.42ms max=14806.42ms count=1
+D/EGL_emulation( 4317): app_time_stats: avg=4400.52ms min=4400.52ms max=4400.52ms count=1
+D/EGL_emulation( 4317): app_time_stats: avg=264.44ms min=138.36ms max=631.58ms count=5
+D/EGL_emulation( 4317): app_time_stats: avg=148.09ms min=134.09ms max=160.54ms count=7
+D/EGL_emulation( 4317): app_time_stats: avg=129.29ms min=114.71ms max=158.42ms count=8
+D/EGL_emulation( 4317): app_time_stats: avg=1359.36ms min=232.05ms max=2486.67ms count=2
+D/EGL_emulation( 4317): app_time_stats: avg=207.49ms min=149.95ms max=417.70ms count=5
+D/EGL_emulation( 4317): app_time_stats: avg=134.31ms min=107.93ms max=179.48ms count=8
+I/ImeTracker( 4317): app.spotlist.spotlist:48886633: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
+I/ImeTracker( 4317): app.spotlist.spotlist:48886633: onFailed at PHASE_CLIENT_VIEW_SERVED
+W/InputMethodManager( 4317): Ignoring showSoftInput() as view=io.flutter.embedding.android.FlutterView{d14e5fd VFE...... .F...... 0,0-1080,2400 #1 aid=1073741824} is not served.
+I/ImeTracker( 4317): app.spotlist.spotlist:74508025: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
+I/ImeTracker( 4317): app.spotlist.spotlist:74508025: onFailed at PHASE_CLIENT_VIEW_SERVED
+W/InputMethodManager( 4317): Ignoring showSoftInput() as view=io.flutter.embedding.android.FlutterView{d14e5fd VFE...... .F...... 0,0-1080,2400 #1 aid=1073741824} is not served.
+I/AssistStructure( 4317): Flattened final assist data: 504 bytes, containing 1 windows, 3 views
+D/EGL_emulation( 4317): app_time_stats: avg=2091.31ms min=2091.31ms max=2091.31ms count=1
+D/EGL_emulation( 4317): app_time_stats: avg=160.99ms min=110.63ms max=343.21ms count=7
+I/ImeTracker( 4317): app.spotlist.spotlist:19d01232: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
+I/ImeTracker( 4317): app.spotlist.spotlist:19d01232: onFailed at PHASE_CLIENT_VIEW_SERVED
+W/InputMethodManager( 4317): Ignoring showSoftInput() as view=io.flutter.embedding.android.FlutterView{d14e5fd VFE...... .F...... 0,0-1080,2400 #1 aid=1073741824} is not served.
+D/EGL_emulation( 4317): app_time_stats: avg=112.03ms min=108.92ms max=114.57ms count=9
+D/EGL_emulation( 4317): app_time_stats: avg=118.08ms min=107.66ms max=133.73ms count=9
+D/EGL_emulation( 4317): app_time_stats: avg=8264.67ms min=8264.67ms max=8264.67ms count=1
+W/otlist.spotlist( 4317): ApkAssets: Deleting an ApkAssets object '<empty> and /product/app/talkback/talkback.apk' with 1 weak references
+W/otlist.spotlist( 4317): ApkAssets: Deleting an ApkAssets object '/vendor/overlay/EmulatorTalkBackOverlay/EmulatorTalkBackOverlay.apk' with 1 weak references
+D/EGL_emulation( 4317): app_time_stats: avg=183.75ms min=107.36ms max=509.98ms count=6
+I/ImeTracker( 4317): app.spotlist.spotlist:907c17cc: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT fromUser false
+I/ImeTracker( 4317): app.spotlist.spotlist:907c17cc: onFailed at PHASE_CLIENT_VIEW_SERVED
+D/EGL_emulation( 4317): app_time_stats: avg=115.96ms min=31.54ms max=352.77ms count=9
+D/EGL_emulation( 4317): app_time_stats: avg=69.97ms min=63.87ms max=116.40ms count=15
+D/EGL_emulation( 4317): app_time_stats: avg=66.58ms min=63.78ms max=69.31ms count=16
+D/EGL_emulation( 4317): app_time_stats: avg=4418.66ms min=4418.66ms max=4418.66ms count=1
+D/EGL_emulation( 4317): app_time_stats: avg=149.97ms min=23.02ms max=357.69ms count=7
+D/EGL_emulation( 4317): app_time_stats: avg=122.58ms min=116.15ms max=135.36ms count=9
+D/EGL_emulation( 4317): app_time_stats: avg=122.83ms min=117.70ms max=128.89ms count=9
+D/EGL_emulation( 4317): app_time_stats: avg=88.30ms min=23.19ms max=193.35ms count=12
+D/EGL_emulation( 4317): app_time_stats: avg=4783.20ms min=4783.20ms max=4783.20ms count=1
+D/EGL_emulation( 4317): app_time_stats: avg=68.74ms min=24.06ms max=283.18ms count=15
+D/EGL_emulation( 4317): app_time_stats: avg=48.45ms min=22.03ms max=69.85ms count=22
+D/EGL_emulation( 4317): app_time_stats: avg=1565.76ms min=1565.76ms max=1565.76ms count=1
+D/EGL_emulation( 4317): app_time_stats: avg=72.98ms min=20.04ms max=330.41ms count=14
+D/EGL_emulation( 4317): app_time_stats: avg=1814.93ms min=1814.93ms max=1814.93ms count=1
+D/EGL_emulation( 4317): app_time_stats: avg=87.16ms min=33.85ms max=332.59ms count=14
+W/WindowOnBackDispatcher( 4317): sendCancelIfRunning: isInProgress=false callback=io.flutter.embedding.android.FlutterActivity$1@d792f2c
+D/EGL_emulation( 4317): app_time_stats: avg=72.02ms min=25.72ms max=157.25ms count=14
+D/EGL_emulation( 4317): app_time_stats: avg=69.95ms min=57.62ms max=115.37ms count=15
+D/EGL_emulation( 4317): app_time_stats: avg=3369.09ms min=3369.09ms max=3369.09ms count=1
+I/otlist.spotlist( 4317): Background concurrent mark compact GC freed 372KB AllocSpace bytes, 22(2504KB) LOS objects, 49% free, 4404KB/8809KB, paused 137us,5.373ms total 22.483ms
+D/EGL_emulation( 4317): app_time_stats: avg=76.26ms min=40.45ms max=245.39ms count=16
+I/flutter ( 4317): 01:31 +1: (tearDownAll)
+I/flutter ( 4317): 01:31 +2: All tests passed!
+All tests passed.

@@ -1,0 +1,296 @@
+getpwuid_r did not find a match for uid 501
+Timestamp               Ty Process[PID:TID]
+2026-12-30 06:13:34.332 Df Runner[25644:13a72] [com.apple.xpc:connection] [0x105f5da60] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-30 06:13:34.332 Df Runner[25644:13a5c] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-30 06:13:34.333 Df Runner[25644:13a74] [com.apple.BoardServices:XPCErrors] [C:1] Alloc com.apple.frontboard.systemappservices
+2026-12-30 06:13:34.335 Df Runner[25644:13a74] [com.apple.xpc:connection] [0x105f62460] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-30 06:13:34.338 A  Runner[25644:13a72] (CoreFoundation) Loading Preferences From User Session CFPrefsD
+2026-12-30 06:13:34.352 Df Runner[25644:13a5c] [com.apple.UIKit:Application] Deactivation reason added: 10; deactivation reasons: 0 -> 1024; animating application lifecycle event: 0
+2026-12-30 06:13:34.353 Df Runner[25644:13a5c] [com.apple.runningboard:connection] Initializing connection
+2026-12-30 06:13:34.353 Df Runner[25644:13a5c] [com.apple.runningboard:process] Removing all cached process handles
+2026-12-30 06:13:34.353 Df Runner[25644:13a5c] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.open
+2026-12-30 06:13:34.354 Df Runner[25644:13a5c] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.workspace-service
+2026-12-30 06:13:34.355 Df Runner[25644:13a71] [com.apple.UIKit:BackgroundTask] Creating new assertion because there is no existing background assertion.
+2026-12-30 06:13:34.356 Df Runner[25644:13a71] [com.apple.UIKit:BackgroundTask] Creating new background assertion
+2026-12-30 06:13:34.357 Df Runner[25644:13a71] [com.apple.UIKit:BackgroundTask] Created new background assertion <BKSProcessAssertion: 0x106614000>
+2026-12-30 06:13:34.357 Df Runner[25644:13a71] [com.apple.runningboard:connection] Creating connection to com.apple.runningboard
+2026-12-30 06:13:34.357 Df Runner[25644:13a71] [com.apple.xpc:connection] [0x1065b83c0] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-30 06:13:34.357 Df Runner[25644:13a5c] [com.apple.FrontBoard:Common] FBSWorkspace registering source: com.apple.frontboard.systemappservices
+2026-12-30 06:13:34.358 Df Runner[25644:13a73] [com.apple.runningboard:connection] Sending handshake request attempt #1 to server
+2026-12-30 06:13:34.360 Df Runner[25644:13a73] [com.apple.runningboard:connection] Handshake succeeded
+2026-12-30 06:13:34.360 Df Runner[25644:13a73] [com.apple.runningboard:connection] Identity resolved as app<com.krishna.spotlist((null))>
+2026-12-30 06:13:34.361 Df Runner[25644:13a71] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x106614000>
+2026-12-30 06:13:34.361 Df Runner[25644:13a71] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x1064ecf40>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 892 (elapsed = 0).
+2026-12-30 06:13:34.361 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UIApplicationSceneKeyboardSettings on FBSSceneSettings
+2026-12-30 06:13:34.362 Df Runner[25644:13a5c] [com.apple.FrontBoard:Common] FBSWorkspace connected to endpoint : <BSServiceConnectionEndpoint: 0x106580880; target: com.apple.frontboard.systemappservices; service: com.apple.frontboard.workspace-service>
+2026-12-30 06:13:34.362 Df Runner[25644:13a5c] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x106558500 com.apple.frontboard.systemappservices> attempting immediate handshake from activate
+2026-12-30 06:13:34.362 Df Runner[25644:13a5c] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x106558500 com.apple.frontboard.systemappservices> sent handshake
+2026-12-30 06:13:34.379 Df Runner[25644:13a5c] [com.apple.runningboard:general] Added observer for process assertions expiration warning: <_RBSExpirationWarningClient: 0x1065809a0>
+2026-12-30 06:13:34.379 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneOcclusionSettings> on FBSSceneSettings
+2026-12-30 06:13:34.380 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneInterfaceProtectionSettings> on FBSSceneSettings
+2026-12-30 06:13:34.381 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferencesHostSettingsExtension on FBSSceneSettings
+2026-12-30 06:13:34.384 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneSafeAreaSettingsExtension on FBSSceneSettings
+2026-12-30 06:13:34.390 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferenceClientSettingsExtension on FBSSceneClientSettings
+2026-12-30 06:13:34.391 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UIHomeAffordanceHostSceneSettings> on FBSSceneSettings
+2026-12-30 06:13:34.392 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISystemShellSceneHostingEnvironmentSettings on FBSSceneSettings
+2026-12-30 06:13:34.393 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneRenderingEnvironmentSettings on FBSSceneSettings
+2026-12-30 06:13:34.394 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneRenderingEnvironmentClientSettings> on FBSSceneClientSettings
+2026-12-30 06:13:34.395 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneTransitioningHostSettings> on FBSSceneSettings
+2026-12-30 06:13:34.395 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneFocusSystemSettings> on FBSSceneSettings
+2026-12-30 06:13:34.395 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneOrientationSettingsExtension on FBSSceneSettings
+2026-12-30 06:13:34.396 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneOrientationClientSettingsExtension on FBSSceneClientSettings
+2026-12-30 06:13:34.397 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneWindowingControlClientSettings on FBSSceneClientSettings
+2026-12-30 06:13:34.400 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingContentSizePreferenceClientSettings> on FBSSceneClientSettings
+2026-12-30 06:13:34.400 Df Runner[25644:13a5c] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x1065b8280> for initial
+2026-12-30 06:13:34.401 Df Runner[25644:13a5c] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x1065b8280> for CADisplay KVO
+2026-12-30 06:13:34.402 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneHostingTraitCollectionPropagationSettings on FBSSceneSettings
+2026-12-30 06:13:34.405 Df Runner[25644:13a5c] [com.apple.Accessibility:AXSupportCommon] Read CategoryName: per-app = 1, category name = (null)
+2026-12-30 06:13:34.406 Df Runner[25644:13a5c] [com.apple.Accessibility:AXSupportCommon] Read CategoryName: per-app = 0, category name = (null)
+2026-12-30 06:13:34.408 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationSettings> on FBSSceneSettings
+2026-12-30 06:13:34.410 A  Runner[25644:13a77] (RunningBoardServices) didChangeInheritances
+2026-12-30 06:13:34.410 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationClientSettings> on FBSSceneClientSettings
+2026-12-30 06:13:34.412 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingEventDeferringSettings> on FBSSceneSettings
+2026-12-30 06:13:34.414 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneSettings
+2026-12-30 06:13:34.418 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneClientSettings
+2026-12-30 06:13:34.418 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingViewControllerPreferencePropagationClientSettings> on FBSSceneClientSettings
+2026-12-30 06:13:34.419 Df Runner[25644:13a71] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneZoomTransitionSettings> on FBSSceneSettings
+2026-12-30 06:13:34.421 Df Runner[25644:13a74] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneSettingsCore on FBSSceneSettings
+2026-12-30 06:13:34.422 Df Runner[25644:13a74] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneClientSettingsCore on FBSSceneClientSettings
+2026-12-30 06:13:34.452 Df Runner[25644:13a74] [com.apple.FrontBoard:SceneExtension] UIMutableApplicationSceneSettings setting counterpart class: UIApplicationSceneSettings
+2026-12-30 06:13:34.452 Df Runner[25644:13a74] [com.apple.FrontBoard:SceneExtension] UIMutableApplicationSceneClientSettings setting counterpart class: UIApplicationSceneClientSettings
+2026-12-30 06:13:34.453 Df Runner[25644:13a74] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneTransitionContextCore on FBSSceneTransitionContext
+2026-12-30 06:13:34.453 Df Runner[25644:13a5c] [com.apple.FileURL:default] kExcludedFromBackupXattrName set on path: /Users/runner/Library/Developer/CoreSimulator/Devices/6021438A-F2FE-4FAB-8823-F0743BA54C91/data/Containers/Data/Application/74076D6C-68F6-4140-A7A5-5763233C9F13/Library/Caches//flutter_callback_cache.json
+2026-12-30 06:13:34.454 Df Runner[25644:13a5c] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-30 06:13:34.454 Df Runner[25644:13a5c] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-30 06:13:34.454 Df Runner[25644:13a5c] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-30 06:13:34.454 Df Runner[25644:13a5c] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-30 06:13:34.455 Df Runner[25644:13a5c] [com.apple.UIKit:Application] Deactivation reason added: 11; deactivation reasons: 1024 -> 3072; animating application lifecycle event: 0
+2026-12-30 06:13:34.470 Df Runner[25644:13a5c] (UIKitCore) Warning: Unable to create restoration in progress marker file
+2026-12-30 06:13:34.471 Df Runner[25644:13a5c] [com.apple.UIKit:Application] Deactivation reason removed: 10; deactivation reasons: 3072 -> 2048; animating application lifecycle event: 0
+2026-12-30 06:13:34.472 Df Runner[25644:13a5c] [com.apple.UIKit:EventBus] Event Timing Profile for Touch: not found, path="/System/Library/EventTimingProfiles/Sim.Touch.plist"
+2026-12-30 06:13:34.472 Df Runner[25644:13a5c] [com.apple.UIKit:EventBus] Event Timing Profile for Pencil: not found, path="/System/Library/EventTimingProfiles/Sim.Pencil.plist"
+2026-12-30 06:13:34.472 Df Runner[25644:13a5c] [com.apple.UIKit:UpdateScheduler] Selected display: name=LCD (PurpleMain), id=1
+2026-12-30 06:13:34.480 Df Runner[25644:13a5c] [com.apple.xpc:connection] [0x1065b8a00] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-30 06:13:34.516 Df Runner[25644:13a5c] [com.apple.BoardServices:XPCErrors] [C:2] Alloc com.apple.backboard.hid-services.xpc
+2026-12-30 06:13:34.516 Df Runner[25644:13a5c] [com.apple.xpc:connection] [0x1065b8c80] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-30 06:13:34.518 Df Runner[25644:13a5c] [com.apple.app_launch_measurement:ApplicationLaunch] alm_acquire_pageins_recording_assertion: acquired pageins recording assertion!
+2026-12-30 06:13:34.521 Df Runner[25644:13a5c] [com.apple.UIKit:BackgroundTask] Will add backgroundTask with taskName: Persistent SceneSession Map Update, expirationHandler: <__NSGlobalBlock__: 0x1e78c84e8>
+2026-12-30 06:13:34.522 Df Runner[25644:13a5c] [com.apple.UIKit:BackgroundTask] Reusing background assertion <BKSProcessAssertion: 0x106614000>
+2026-12-30 06:13:34.522 Df Runner[25644:13a5c] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x106614000>
+2026-12-30 06:13:34.522 Df Runner[25644:13a5c] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x1066a1d00>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 892 (elapsed = 0).
+2026-12-30 06:13:34.522 Df Runner[25644:13a5c] [com.apple.UIKit:Application] Deactivation reason added: 5; deactivation reasons: 2048 -> 2080; animating application lifecycle event: 1
+2026-12-30 06:13:34.523 Df Runner[25644:13a5c] [com.apple.UIKit:InterfaceStyle] Should send trait collection or coordinate space update, interface style 1 -> 1, <UIWindowScene: 0x1067ac000> (BDF9078B-6CE1-4520-A6A9-775E24F48EF9)
+2026-12-30 06:13:34.523 Df Runner[25644:13a76] [com.apple.BackBoard:EventDelivery] BKSHIDEventDeliveryManager - connection activation
+2026-12-30 06:13:34.524 Df Runner[25644:13a5c] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x1067ac000> (BDF9078B-6CE1-4520-A6A9-775E24F48EF9)
+2026-12-30 06:13:34.524 Df Runner[25644:13a5c] [com.apple.UIKit:HomeAffordanceObservation] Initializing: <_UIHomeAffordanceSceneNotifier: 0x1066c9490>; with scene: <UIWindowScene: 0x1067ac000>
+2026-12-30 06:13:34.524 Df Runner[25644:13a5c] [com.apple.BacklightServices:scenes] 0x106476a90 setDelegate:<0x1064774b0 _UIBacklightEnvironment> hasDelegate:YES for environment:sceneID:com.krishna.spotlist-default
+2026-12-30 06:13:34.525 Df Runner[25644:13a5c] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x1067ac000> (BDF9078B-6CE1-4520-A6A9-775E24F48EF9)
+2026-12-30 06:13:34.525 Df Runner[25644:13a5c] [com.apple.UIKit:EventDeferring] [0x1066c9420] Initialized with scene: <UIWindowScene: 0x1067ac000>; behavior: <_UIEventDeferringBehavior_iOS: 0x1067b0260>; availableForProcess: 1, systemShellManagesKeyboardFocus: 1
+2026-12-30 06:13:34.527 Df Runner[25644:13a5c] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x1064b52c0; process scope; status: target> was:none
+2026-12-30 06:13:34.527 Df Runner[25644:13a5c] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to LastOneWins
+2026-12-30 06:13:34.527 Df Runner[25644:13a5c] [com.apple.UIKit:KeyWindow] Scene target of keyboard event deferring environment did change: 1; scene: UIWindowScene: 0x1067ac000; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.krishna.spotlist-default
+2026-12-30 06:13:34.528 Df Runner[25644:13a72] [com.apple.BackBoard:EventDelivery] BKSHIDEventObserver - connection activation
+2026-12-30 06:13:34.528 Df Runner[25644:13a5c] [com.apple.UIKit:EventDeferring] [0x1066c9420] Scene target of event deferring environments did update: scene: 0x1067ac000; current systemShellManagesKeyboardFocus: 1; systemShellManagesKeyboardFocusForScene: 1; eligibleForRecordRemoval: 1;
+2026-12-30 06:13:34.528 Df Runner[25644:13a5c] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x1067ac000; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.krishna.spotlist-default
+2026-12-30 06:13:34.528 Df Runner[25644:13a5c] [com.apple.UIKit:KeyWindow] Stack[KeyWindow] 0x106476640: Taking no further action for migration from LastOneWins -> SystemShellManaged as there are no scenes
+2026-12-30 06:13:34.528 Df Runner[25644:13a5c] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to SystemShellManaged
+2026-12-30 06:13:34.529 Df Runner[25644:13a5c] [com.apple.UIKit:KeyWindow] Key window needs update: 0; currentKeyWindowScene: 0x0; evaluatedKeyWindowScene: 0x1067ac000; currentApplicationKeyWindow: 0x0; evaluatedApplicationKeyWindow: 0x0; reason: UIWindowScene: 0x1067ac000: Window scene became target of keyboard environment
+2026-12-30 06:13:34.529 Df Runner[25644:13a5c] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x1067ac000> (BDF9078B-6CE1-4520-A6A9-775E24F48EF9)
+2026-12-30 06:13:34.530 Df Runner[25644:13a5c] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x1067ac000> (BDF9078B-6CE1-4520-A6A9-775E24F48EF9)
+2026-12-30 06:13:34.531 Df Runner[25644:13a5c] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x1067ac000> (BDF9078B-6CE1-4520-A6A9-775E24F48EF9)
+2026-12-30 06:13:34.601 E  Runner[25644:13a5c] [com.apple.UIKit:UIFocus] FlutterView implements focusItemsInRect: - caching for linear focus movement is limited as long as this view is on screen.
+2026-12-30 06:13:34.619 Df Runner[25644:13a5c] [com.apple.xpc:connection] [0x1065b97c0] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-30 06:13:34.619 Df Runner[25644:13a5c] [com.apple.xpc:connection] [0x1065b9900] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-30 06:13:34.619 Df Runner[25644:13a5c] [com.apple.xpc:connection] [0x1065b9a40] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-30 06:13:34.641 Df Runner[25644:13a5c] (Flutter) [IMPORTANT:flutter/shell/platform/darwin/graphics/FlutterDarwinContextMetalImpeller.mm(45)] Using the Impeller rendering backend (Metal).
+2026-12-30 06:13:34.646 E  Runner[25644:13a5c] (libCoreFSCache.dylib) fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-30 06:13:34.646 Df Runner[25644:13a5c] (libCoreFSCache.dylib) Invalidating cache
+2026-12-30 06:13:34.646 Df Runner[25644:13a5c] [com.apple.xpc:connection] [0x1065b9b80] activating connection: mach=false listener=false peer=false name=com.apple.MTLCompilerService
+2026-12-30 06:13:34.672 Df Runner[25644:13a5c] [com.apple.xpc:connection] [0x1065b9cc0] activating connection: mach=false listener=false peer=false name=com.apple.MTLCompilerService
+2026-12-30 06:13:34.672 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:34.673 E  Runner[25644:13a5c] (libCoreFSCache.dylib) fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-30 06:13:34.673 Df Runner[25644:13a5c] (libCoreFSCache.dylib) Invalidating cache
+2026-12-30 06:13:34.673 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:34.709 Df Runner[25644:13a77] [com.apple.xpc:connection] [0x1065b9e00] activating connection: mach=true listener=false peer=false name=com.apple.fontservicesd
+2026-12-30 06:13:34.732 Df Runner[25644:13a5c] [com.apple.network:] networkd_settings_read_from_file_locked initialized networkd settings by reading plist directly
+2026-12-30 06:13:34.732 Df Runner[25644:13a5c] [com.apple.network:] networkd_settings_read_from_file_locked initialized networkd settings by reading plist directly
+2026-12-30 06:13:34.738 A  Runner[25644:13a5c] (Security) SecItemDelete_ios
+2026-12-30 06:13:34.738 Df Runner[25644:13a5c] [com.apple.securityd:secitemratelimit] Not internal release, disabling SIRL
+2026-12-30 06:13:34.738 Df Runner[25644:13a5c] [com.apple.securityd:thread-local-client-debug] SecSecurityClientGet new thread!
+2026-12-30 06:13:34.739 Df Runner[25644:13a5c] [com.apple.securityd:keychain] System Keychain Always Supported set via feature flag to disabled
+2026-12-30 06:13:34.739 Df Runner[25644:13a5c] [com.apple.xpc:connection] [0x1065b9f40] activating connection: mach=true listener=false peer=false name=com.apple.securityd
+2026-12-30 06:13:35.023 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.037 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.041 Df Runner[25644:13a76] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 2
+2026-12-30 06:13:35.042 Df Runner[25644:13a76] [com.apple.UIKit:BackgroundTask] Ending task with identifier 2 and description: <_UIBackgroundTaskInfo: 0x1066a1d00>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 892 (elapsed = 0), _expireHandler: <__NSGlobalBlock__: 0x1e78c84e8>
+2026-12-30 06:13:35.042 Df Runner[25644:13a76] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x106614000> (used by background task with identifier 2: <_UIBackgroundTaskInfo: 0x1066a1d00>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 892 (elapsed = 0))
+2026-12-30 06:13:35.051 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.052 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.055 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.058 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.061 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.062 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.066 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.067 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.069 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.071 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.074 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.075 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.078 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.080 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.083 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.085 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.088 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.090 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.095 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.096 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.099 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.101 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.103 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.103 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.106 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.106 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.109 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.109 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.112 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.113 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.116 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.116 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.119 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.119 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.121 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.124 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.127 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.129 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.133 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.136 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.137 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.140 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.143 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.146 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.148 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.148 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.151 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.152 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.153 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.154 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.156 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.156 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.159 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.159 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.162 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.162 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.164 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.164 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.166 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.166 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.169 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.169 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.171 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.172 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.175 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.176 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.178 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.179 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.181 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.181 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.184 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.184 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.186 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.186 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.188 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.189 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.191 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.192 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.194 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.194 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.197 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.197 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.199 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.200 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.201 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.202 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.203 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.204 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.206 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.206 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.209 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.209 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.211 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.211 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.212 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.214 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.214 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.216 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.216 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.218 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.218 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.220 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.220 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.221 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.221 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.223 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.223 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.224 A  Runner[25644:13a72] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.224 A  Runner[25644:13a73] (Metal) Metal Compiling Shader
+2026-12-30 06:13:35.258 Df Runner[25644:13a91] (Flutter) flutter: The Dart VM service is listening on http://127.0.0.1:51789/NHGvemL1EC0=/
+2026-12-30 06:13:35.377 Df Runner[25644:13a77] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 1
+2026-12-30 06:13:35.377 Df Runner[25644:13a77] [com.apple.UIKit:BackgroundTask] Ending task with identifier 1 and description: <_UIBackgroundTaskInfo: 0x1064ecf40>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 892 (elapsed = 1), _expireHandler: (null)
+2026-12-30 06:13:35.377 Df Runner[25644:13a77] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x106614000> (used by background task with identifier 1: <_UIBackgroundTaskInfo: 0x1064ecf40>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 892 (elapsed = 1))
+2026-12-30 06:13:35.377 Df Runner[25644:13a77] [com.apple.UIKit:BackgroundTask] Will invalidate assertion: <BKSProcessAssertion: 0x106614000> for task identifier: 1
+2026-12-30 06:13:35.567 A  Runner[25644:13a79] (RunningBoardServices) didChangeInheritances
+2026-12-30 06:13:35.908 Df Runner[25644:13a5c] [com.apple.UIKit:Orientation] <UIWindowScene: 0x1067ac000> (BDF9078B-6CE1-4520-A6A9-775E24F48EF9) Scene updated orientation preferences: none -> ( Pu )
+2026-12-30 06:13:35.926 Df Runner[25644:13a5c] [com.apple.UIKit:KeyWindow] Key window API is scene-level: YES
+2026-12-30 06:13:35.926 Df Runner[25644:13a5c] [com.apple.UIKit:KeyWindow] UIWindowScene: 0x1067ac000: Window became key in scene: UIWindow: 0x106628400; contextId: 0xCBB5F2B8: reason: UIWindowScene: 0x1067ac000: Window requested to become key in scene: 0x106628400
+2026-12-30 06:13:35.926 Df Runner[25644:13a5c] [com.apple.UIKit:KeyWindow] Key window needs update: 1; currentKeyWindowScene: 0x0; evaluatedKeyWindowScene: 0x1067ac000; currentApplicationKeyWindow: 0x0; evaluatedApplicationKeyWindow: 0x106628400; reason: UIWindowScene: 0x1067ac000: Window requested to become key in scene: 0x106628400
+2026-12-30 06:13:35.926 Df Runner[25644:13a5c] [com.apple.UIKit:KeyWindow] Window did become application key: UIWindow: 0x106628400; contextId: 0xCBB5F2B8; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.krishna.spotlist-default
+2026-12-30 06:13:35.927 Df Runner[25644:13a5c] [com.apple.UIKit:EventDeferring] [0x1066c9420] Begin local event deferring requested for token: 0x1066453e0; environments: 1; reason: UIWindowScene: 0x1067ac000: Begin event deferring in keyboardFocus for window: 0x106628400
+2026-12-30 06:13:35.929 Df Runner[25644:13a5c] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x1067ac000> (BDF9078B-6CE1-4520-A6A9-775E24F48EF9)
+2026-12-30 06:13:35.930 Df Runner[25644:13a77] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x1064b52c0; token: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.krishna.spotlist-default; status: ancestor> was:target
+2026-12-30 06:13:35.955 Df Runner[25644:13a5c] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.krishna.spotlist-default  persistentID: BDF9078B-6CE1-4520-A6A9-775E24F48EF9
+2026-12-30 06:13:35.955 Df Runner[25644:13a5c] [com.apple.UIKit:Application] Ignoring already applied deactivation reason: 5; deactivation reasons: 2080
+2026-12-30 06:13:35.955 Df Runner[25644:13a5c] [com.apple.UIKit:Application] Deactivation reason added: 12; deactivation reasons: 2080 -> 6176; animating application lifecycle event: 1
+2026-12-30 06:13:35.958 Df Runner[25644:13a5c] [com.apple.UIKit:Application] Deactivation reason removed: 11; deactivation reasons: 6176 -> 4128; animating application lifecycle event: 1
+2026-12-30 06:13:35.959 Df Runner[25644:13a5c] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneIntelligenceSupportSettings> on FBSSceneSettings
+2026-12-30 06:13:35.963 Df Runner[25644:13a77] [com.apple.UIIntelligenceSupport:xpc] establishing connection to agent
+2026-12-30 06:13:35.963 Df Runner[25644:13a5c] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x1067ac000> (BDF9078B-6CE1-4520-A6A9-775E24F48EF9)
+2026-12-30 06:13:35.963 Df Runner[25644:13a77] [com.apple.xpc:session] [0x108084460] Session created.
+2026-12-30 06:13:35.963 Df Runner[25644:13a77] [com.apple.xpc:session] [0x108084460] Session created from connection [0x11c1a8000]
+2026-12-30 06:13:35.963 Df Runner[25644:13a77] [com.apple.xpc:connection] [0x11c1a8000] activating connection: mach=true listener=false peer=false name=com.apple.uiintelligencesupport.agent
+2026-12-30 06:13:35.964 Df Runner[25644:13a77] [com.apple.xpc:session] [0x108084460] Session activated
+2026-12-30 06:13:35.965 Df Runner[25644:13a5c] [com.apple.xpc:connection] [0x11c1aa1c0] activating connection: mach=true listener=false peer=false name=com.apple.IOSurface.Remote
+2026-12-30 06:13:35.970 Df Runner[25644:13a5c] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:1 [D0D4C673-FD2F-4D1D-B3BA-254D006877BF] (reporting strategy default)>
+2026-12-30 06:13:35.970 Df Runner[25644:13a5c] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:2 [57F9E48B-DD28-4676-8F58-74B5C2171EEF] (reporting strategy default)>
+2026-12-30 06:13:35.970 Df Runner[25644:13a5c] [com.apple.network:activity] Set activity <nw_activity 50:1 [D0D4C673-FD2F-4D1D-B3BA-254D006877BF] (reporting strategy default)> as the global parent
+2026-12-30 06:13:35.971 Df Runner[25644:13a5c] [com.apple.UIKit:UpdateScheduler] Target list changed: <CADisplay:LCD PurpleMain>
+2026-12-30 06:13:35.971 Df Runner[25644:13a5c] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.krishna.spotlist-default  persistentID: BDF9078B-6CE1-4520-A6A9-775E24F48EF9
+2026-12-30 06:13:35.972 Df Runner[25644:13a5c] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x1067ac000> (BDF9078B-6CE1-4520-A6A9-775E24F48EF9)
+2026-12-30 06:13:35.973 Df Runner[25644:13a5c] [com.apple.Accessibility:AXCommon] Read Per-App on Init: Smart invert = (null)
+2026-12-30 06:13:35.973 Df Runner[25644:13a5c] [com.apple.UIKit:EventDeferring] [0x1066c9420] Scene target of event deferring environments did update: scene: 0x1067ac000; current systemShellManagesKeyboardFocus: 1; systemShellManagesKeyboardFocusForScene: 1; eligibleForRecordRemoval: 1;
+2026-12-30 06:13:35.973 Df Runner[25644:13a5c] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x1067ac000; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.krishna.spotlist-default
+2026-12-30 06:13:35.974 Df Runner[25644:13a5c] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x1067ac000> (BDF9078B-6CE1-4520-A6A9-775E24F48EF9)
+2026-12-30 06:13:35.975 Df Runner[25644:13a5c] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.krishna.spotlist-default  persistentID: BDF9078B-6CE1-4520-A6A9-775E24F48EF9
+2026-12-30 06:13:35.975 Df Runner[25644:13a5c] [com.apple.UIKit:Application] Deactivation reason removed: 12; deactivation reasons: 4128 -> 32; animating application lifecycle event: 1
+2026-12-30 06:13:35.975 Df Runner[25644:13a5c] [com.apple.KeyboardArbiter:Client] Send setDeactivating: N (-DeactivationReason:SuspendedEventsOnly)
+2026-12-30 06:13:35.975 Df Runner[25644:13a5c] [com.apple.UIKit:Application] Deactivation reason removed: 5; deactivation reasons: 32 -> 0; animating application lifecycle event: 0
+2026-12-30 06:13:35.987 A  Runner[25644:13a79] (RunningBoardServices) didChangeInheritances
+2026-12-30 06:13:35.993 A  Runner[25644:13a77] (RunningBoardServices) didChangeInheritances
+2026-12-30 06:13:36.360 Df Runner[25644:13a5c] [com.apple.KeyboardArbiter:Client] startConnection
+2026-12-30 06:13:36.363 Df Runner[25644:13a5c] [com.apple.xpc:connection] [0x11c1a8280] activating connection: mach=true listener=false peer=false name=com.apple.UIKit.KeyboardManagement.hosted
+2026-12-30 06:13:36.366 Df Runner[25644:13a5c] [com.apple.FrontBoard:SceneClient] [(FBSceneManager):sceneID:com.krishna.spotlist-default] Sending action(s) in update: <_UIOrientationRequestAction: 0x642c0000>
+2026-12-30 06:13:36.374 Df Runner[25644:13a5c] [com.apple.FrontBoard:SceneExtension] Realizing settings extension SBUISecureRenderingSettingsExtension on FBSSceneSettings
+2026-12-30 06:13:36.376 Df Runner[25644:13a5c] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x1067ac000> (BDF9078B-6CE1-4520-A6A9-775E24F48EF9)
+2026-12-30 06:13:36.377 Df Runner[25644:13a5c] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.krishna.spotlist-default  persistentID: BDF9078B-6CE1-4520-A6A9-775E24F48EF9
+2026-12-30 06:13:36.378 Df Runner[25644:13a5c] [com.apple.KeyboardArbiter:Client] handleKeyboardChange: set currentKeyboard:N (wasKeyboard:N)
+2026-12-30 06:13:36.397 Df Runner[25644:13a5c] [com.apple.UIKit:KeyboardSceneDelegate] forceReloadInputViews
+2026-12-30 06:13:36.398 Df Runner[25644:13a5c] [com.apple.UIKit:KeyboardSceneDelegate] Reloading input views for key-window scene responder: <(null): 0x0; > force:Y
+2026-12-30 06:13:36.403 Df Runner[25644:13a5c] [com.apple.UIKit:KeyboardArbiterClientLog] isWritingToolsHandlingKeyboardTracking:Y (WT ready:Y, Arbiter ready:Y)
+2026-12-30 06:13:36.464 Df Runner[25644:13a5c] [com.apple.network:activity] <nw_activity 50:1 [D0D4C673-FD2F-4D1D-B3BA-254D006877BF] (global parent) (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 3155ms
+2026-12-30 06:13:36.465 Df Runner[25644:13a5c] [com.apple.network:activity] <nw_activity 50:2 [57F9E48B-DD28-4676-8F58-74B5C2171EEF] (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 3156ms
+2026-12-30 06:13:36.465 Df Runner[25644:13a5c] [com.apple.network:activity] Unsetting the global parent activity <nw_activity 50:1 [D0D4C673-FD2F-4D1D-B3BA-254D006877BF] (global parent) (reporting strategy default) complete (reason success)>
+2026-12-30 06:13:36.465 Df Runner[25644:13a5c] [com.apple.network:activity] Unset the global parent activity
+2026-12-30 06:13:36.465 Df Runner[25644:13a5c] [com.apple.app_launch_measurement:ApplicationLaunch] alm_release_pageins_recording_assertion: releasing pageins recording assertion
+2026-12-30 06:13:37.571 E  Runner[25644:13a5c] [com.apple.UIKit:UIFocus] FlutterSemanticsScrollView implements focusItemsInRect: - caching for linear focus movement is limited as long as this view is on screen.
+2026-12-30 06:13:37.650 Df Runner[25644:13a5c] [com.apple.runningboard:connection] Creating side-channel connection to com.apple.runningboard
+2026-12-30 06:13:37.650 Df Runner[25644:13a5c] [com.apple.xpc:connection] [0x11c1aa300] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-30 06:13:37.652 Df Runner[25644:13a5c] [com.apple.runningboard:process] Hit the server for a process handle 191cba890000642c that resolved to: [app<com.krishna.spotlist((null))>:25644]
